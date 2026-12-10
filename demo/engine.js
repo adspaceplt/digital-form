@@ -116,7 +116,7 @@
     post_versions: 'id post_id round platform format title caption caption_zh media replaced_at replaced_by replaced_by_id',
     posts: 'id batch_id platform format handle caption caption_zh title media position created_at review_reset_at review_reset_note round cover_for content_version',
     push_outbox: 'id created_at audience target message url tag claimed_at sent_at sent failed',
-    push_subscriptions: 'id endpoint p256dh auth audience team_member_id campaign_id creator_id target lang created_at seen_at',
+    push_subscriptions: 'id endpoint p256dh auth audience team_member_id campaign_id creator_id target lang created_at seen_at session_id',
     reviews: 'id post_id decision note reviewer created_at round suggested_caption suggested_caption_zh source undone_at undone_by seen',
     s3_sweeps: 'id ran_at mode prefix listed listed_bytes young young_bytes kept kept_bytes would_delete would_delete_bytes deleted deleted_bytes failed note sample',
     services: 'slug category name rate unit position active note detail min_months spec sku',
@@ -128,9 +128,9 @@
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
     sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
-    team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at left_on last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
+    team_members: 'id name email role active created_at updated_at is_admin access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at left_on last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
     access_grid: 'id department_id level jobs ai_on email_on whatsapp_on client_scope',
-    team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
+    team_roles: 'slug name is_admin position created_at access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
   };
   var LIVE_FNS = {
 
@@ -399,7 +399,7 @@
     supplier_link: 'p_id p_reset',
     supplier_link_close: 'p_id',
     bukku_config: '', bukku_config_set: 'p_client p_supplier p_creator', bukku_link_get: 'p_kind p_id',
-    bukku_prepare: 'p_kind p_id', bukku_creator_link_prep: 'p_id', bukku_linked: 'p_kind p_id p_contact p_code', bukku_contact_check: 'p_kind p_id p_contact', bukku_link_only: 'p_kind p_id p_contact p_code', bukku_unlink: 'p_kind p_id', bukku_unlink_undo: 'p_kind p_id p_stamp',
+    bukku_prepare: 'p_kind p_id', bukku_creator_link_prep: 'p_id', bukku_linked: 'p_kind p_id p_contact p_code', bukku_contact_check: 'p_kind p_id p_contact', bukku_contacts_held: 'p_kind p_id p_contacts', bukku_match_gaps: 'p_kind p_id', bukku_link_only: 'p_kind p_id p_contact p_code', bukku_unlink: 'p_kind p_id', bukku_unlink_undo: 'p_kind p_id p_stamp',
     bukku_read_may: 'p_kind p_id p_level', bukku_prepare_with: 'p_kind p_id p_values',
     client_entities_list: 'p_client', billing_entities_find: 'p_q', client_entity_add: 'p_client p_entity p_values', client_entity_from_bukku: 'p_client p_contact p_code p_values', client_entity_save: 'p_client p_entity p_values p_expected', client_entity_main: 'p_client p_entity', client_entity_contact: 'p_client p_entity p_contact p_every', client_entity_remove: 'p_client p_entity', client_entities_removed: 'p_client', client_entity_delete: 'p_client p_entity p_name',
     supplier_save: 'p_id p_values p_form',
@@ -1668,6 +1668,17 @@
     }
     return true;
   }
+
+  function scopeFreeStub(level) {
+    var m = opsMe(); if (!m) return true;
+    var a = opsAccess(m); if (a.admin) return true;
+    var role = DB.team_roles.filter(function (x) { return x.slug === m.role; })[0];
+    if ((m.client_scope || (role && role.client_scope) || 'all') === 'own') return false;
+    return ['clients.leads', 'clients.past'].every(function (k) { var h = a.map[k]; if (h === undefined) h = a.map.clients;
+      return (RANK[h || 'none'] || 0) >= RANK[level || 'view']; });
+  }
+
+  function posSeen(x) { return x.client_id ? scopeSeen(x.client_id, 'view') : scopeFreeStub('view'); }
   function scopeSeen(clientId, level) {
     if (!clientId) return true;
     var c = scopeOne('clients', clientId);
@@ -2483,8 +2494,17 @@
     api.single = function () { single = 'one'; return api; };
     api.maybeSingle = function () { single = 'maybe'; return api; };
 
+    var roHeld = function (verb) {
+      var A = window.ADspaceAPI;
+      if (!(A && A.readOnly && A.readOnly())) return false;
+      mode = 'refused'; rows = [];
+      api.__err = { code: '25006', message: 'cannot execute ' + verb + ' in a read-only transaction' };
+      (window.__readOnlyRefused = window.__readOnlyRefused || []).push(table + ':' + verb);
+      return true;
+    };
     var FN_ONLY = { campaign_confirmations: 1, reviews: 1, option_reviews: 1, creator_profiles: 1, campaign_option_platforms: 1, platforms: 1 };
     api.insert = function (row) { api.__wrote = true;
+      if (roHeld('INSERT')) return api;
       if (FN_ONLY[table]) { rows = []; api.__err = { code: '42501', message: 'new row violates row-level security policy for table "' + table + '"' }; return api; }
 
       if (window.__refuseInsert && window.__refuseInsert[table]) { rows = []; api.__err = { code: '42501', message: 'new row violates row-level security policy for table "' + table + '"' }; return api; }
@@ -2627,6 +2647,7 @@
     };
 
     api.upsert = function (row, opts) {
+      if (roHeld('INSERT')) return api;
       var arr = Array.isArray(row) ? row : [row];
 
       var keys = String((opts && opts.onConflict) || 'id').split(',').map(function (k) { return k.trim(); });
@@ -2657,6 +2678,7 @@
       return api;
     };
     api.update = function (patch) {
+      if (roHeld('UPDATE')) return api;
       var refused = schemaRefusal(table, patch);
       if (refused) { mode = 'refused'; rows = []; api.__err = refused; return api; }
       if (FN_ONLY[table]) { mode = 'refused'; rows = []; return api; }
@@ -2664,6 +2686,7 @@
       mode = 'update'; pending = patch; return api;
     };
     api.delete = function () {
+      if (roHeld('DELETE')) return api;
       if (FN_ONLY[table] || !policyOk(table, 'd')) { mode = 'refused'; rows = []; return api; }
       mode = 'delete'; return api;
     };
@@ -3302,7 +3325,8 @@ function cardSlugFree(name, self, email) {
       if (!me || !regMay('hr', 'work')) return { error: 'denied' };
       var nrec = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {};
       var nv = String((nrec.data || {}).nric || '').trim();
-      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
+      var nmay = opsAllowed('team.personnel', 'work');
+      return { ok: true, held: nmay && Boolean(nv), ends: nmay && nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
     }
     if (name === 'doc_template_issue') {
       if (!me) return { error: 'denied' };
@@ -3323,7 +3347,8 @@ function cardSlugFree(name, self, email) {
       var nric0 = '';
       if (mb0) {
         nric0 = String((a.p_values || {}).nric || '').replace(/\s/g, '').toUpperCase();
-        if (!nric0) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
+
+        if (!nric0 && opsAllowed('team.personnel', 'work')) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
         if (!nric0) return { error: 'no-nric' };
         if (/^\d{6}-?\d{2}-?\d{4}$/.test(nric0)) nric0 = nric0.replace(/^(\d{6})-?(\d{2})-?(\d{4})$/, '$1-$2-$3');
         else if (!/^[A-Z][A-Z0-9]{5,14}$/.test(nric0)) return { error: 'bad-nric' };
@@ -4785,7 +4810,7 @@ function cardSlugFree(name, self, email) {
 
     vic_lead_followup_hours: 24, vic_proposal_followup_days: 7,
 
-    health_keep_months: 24, health_leaver_months: 6, health_cap_default: 45, health_near_pct: 90, health_task_hours: 2, health_remind_days: 2, health_alert: 1, abroad_days: 14, abroad_remind_hours: 2, session_idle_days: 30, reveal_seconds: 30,
+    health_keep_months: 24, health_leaver_months: 6, health_cap_default: 45, health_near_pct: 90, health_task_hours: 2, health_remind_days: 2, health_alert: 1, abroad_days: 14, abroad_remind_hours: 2, session_idle_days: 30, reveal_seconds: 30, key_tries_max: 5, key_tries_minutes: 15,
 
     hiring_invite_days: 14, hiring_reply_days: 3, hiring_link_days: 30, hiring_pool_months: 12, hiring_keep_months: 12, feedback_quiet_months: 6, feedback_reuse_minutes: 10,
 
@@ -4807,20 +4832,20 @@ function cardSlugFree(name, self, email) {
     asset_dispute_days: ['Dispute window', ' days'], asset_deduct_months: ['Salary deduction, maximum months', ' months'], asset_deduct_max: ['Salary deduction, maximum per month', ''],
     asset_check_month: ['Yearly check month', ''], asset_check_days: ['Yearly check, days to answer', ' days'], team_mail_on: ['Team email reminders', ''], team_mail_at: ['Team email reminders time', ''],
     team_mail_urgent_hours: ['Urgent team email after', ' hours'], team_mail_default: ['Team email reminders default', ''], lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
-    fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'], sst_pct: ['SST', '%'],
-    term_1_3: ['Under 3 months', '%'], term_4_5: ['3-month commitment', '%'], term_6_11: ['6-month commitment', '%'], term_12_23: ['12-month commitment', '%'], term_18_23: ['18-month commitment', '%'],
-    term_24: ['24-month commitment', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
+    fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'],
+    term_1_3: ['Term discount, under 3 months', '%'], term_4_5: ['Term discount, 3 to 5 months', '%'], term_6_11: ['Term discount, 6 to 11 months', '%'], term_12_23: ['Term discount, 12 to 17 months', '%'], term_18_23: ['Term discount, 18 to 23 months', '%'],
+    term_24: ['Term discount, 24 months', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
     ai_price_in: ['AI input price per million tokens', ''], ai_price_out: ['AI output price per million tokens', ''], ai_price_search: ['AI web search price per thousand searches', ''], ai_price_image: ['AI price per scene picture', ''], meta_checks: ['Meta checks', ''], client_email_on: ['Send by email', ''], reach_allowance_pct: ['Reach allowance', '%'],
     approval_reminder_days: ['Approval reminder', ' days'],
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
     task_remind_hours: ['Task reminders', ' hours'], task_start_days: ['Not started reminder', ' days'], task_past_days: ['Past dates on new tasks', ' days'], stage_back_days: ['Past dates on stage moves', ' days'], quote_valid_days: ['Quotation validity', ' days'], details_form_days: ['Details form open', ' days'],
     wa_repeat_hours: ['WhatsApp sent again', ' hours'], quote_wa_day: ['Quotation portal on WhatsApp', ' per day'],
-    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Time to complete voice screening', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_wrap_s: ['Call wrap-up starts at', ' seconds left'], voice_close_s: ['Call ends at', ' seconds left'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'], feedback_reuse_minutes: ['Same feedback request by email within', ' minutes'],
+    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], key_tries_max: ['Invalid links and codes, locked after', ' attempts'], key_tries_minutes: ['Invalid links and codes, locked for', ' minutes'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Time to complete voice screening', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_wrap_s: ['Call wrap-up starts at', ' seconds left'], voice_close_s: ['Call ends at', ' seconds left'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'], feedback_reuse_minutes: ['Same feedback request by email within', ' minutes'],
     work_start: ['Working hours start', ''], work_end: ['Working hours end', ''], work_lunch_min: ['Lunch', ' minutes'], work_weekend: ['Saturday and Sunday', ''],
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
     cash_recurring_months: ['Cash flow: recurring after', ' months in a row'], cash_risk_days: ['Cash flow: high risk from average days late', ' days'],
-    cash_risk_late_pct: ['Cash flow: high risk from share paid late', '%'], cash_risk_top: ['Cash flow: high-risk payers highlighted', ' payers'],
+    cash_risk_late_pct: ['Cash flow: high risk from share of invoices paid late', '%'], cash_risk_top: ['Cash flow: high-risk payers highlighted', ' payers'],
     bench_cpr_low: ['Property cost per result, tier 1 from', ''], bench_cpr_mid: ['Property cost per result, tier 2 from', ''],
     bench_cpr_high: ['Property cost per result, tier 3 from', ''], bench_cpr_top: ['Property cost per result, tier 3 up to', ''],
     bench_msg_min: ['Messaging cost per result, low', ''], bench_msg_target: ['Messaging cost per result, target', ''], bench_msg_max: ['Messaging cost per result, high', ''],
@@ -4828,6 +4853,11 @@ function cardSlugFree(name, self, email) {
     bench_cpm_min: ['Cost per 1,000 impressions, low', ''], bench_cpm_max: ['Cost per 1,000 impressions, high', ''], bench_cpl_rise: ['Yearly rise in cost per lead', '%'],
     ad_prepay_pct: ['Next month\'s budget requested at', '%'], ad_credit_fee_pct: ['Agency Credit Term Fee', '%'],
     bench_reels_share: ['Reels share of impressions', '%'], bench_ad_spend_pct: ['Ad spend share of the budget', '%'], bench_adset_daily: ['Minimum daily budget per ad set', ''] };
+
+  Object.defineProperty(APP_WORD, 'sst_pct', { enumerable: true, get: function () {
+    var o = (typeof DB !== 'undefined' && DB.agency_profile) || {};
+    return [o.tax_label || (window.ADspaceAgency || {}).tax_label, '%'];
+  } });
   var APP_PRE = function (k) { return k === 'fx_sgd' ? 'RM ' : /^ai_price_/.test(k) ? 'US$' : /^bench_/.test(k) && APP_WORD[k][1] === '' ? 'RM ' : ''; };
   function appDb() {
     if (!DB.app_settings) DB.app_settings = [];
@@ -5774,7 +5804,7 @@ function cardSlugFree(name, self, email) {
           (/^priority_.*_hours$/.test(k) && (v < 1 || v > 720 || v % 1)) ||
           (k === 'task_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'task_start_days' && (v < 0 || v > 30 || v % 1)) || (k === 'task_past_days' && (v < 0 || v > 365 || v % 1)) || ((k === 'quote_valid_days' || k === 'details_form_days') && (v < 1 || v > 90 || v % 1)) ||
           (k === 'wa_repeat_hours' && (v < 0 || v > 168 || v % 1)) || (k === 'quote_wa_day' && (v < 0 || v > 500 || v % 1)) ||
-          (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) ||
+          (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) || (k === 'key_tries_max' && (v < 3 || v > 50 || v % 1)) || (k === 'key_tries_minutes' && (v < 5 || v > 1440 || v % 1)) ||
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
           (k === 'watch_on' && v !== 0 && v !== 1) ||
@@ -7633,6 +7663,8 @@ function cardSlugFree(name, self, email) {
     if (!m || moduleOn(m)) return null;
     return name === 'handbook_due' ? { ok: true, due: [] } : { error: 'module-off' };
   }
+
+  function qsFigures(q) { return q ? JSON.stringify([q.lines || null, q.totals || null, q.valid_until || null]) : null; }
   function opsAllowed(key, level) {
     if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
@@ -8249,7 +8281,7 @@ function cardSlugFree(name, self, email) {
       if (['receipt', 'photo', 'handover', 'return', 'damage', 'police', 'quote', 'proof'].indexOf(a.p_kind) < 0) return { error: 'bad-kind' };
       if (!new RegExp('^private/assets/' + fa.id + '/[0-9a-f-]{36}\\.(jpg|png|pdf)$').test(String(a.p_key || ''))) return { error: 'bad-key' };
       var fr = { id: nid('asf'), asset_id: fa.id, assignment_id: null, kind: a.p_kind, key: a.p_key, name: String(a.p_name || 'File').slice(0, 160), size: a.p_size || null,
-        made_by: me.name, created_at: now, removed_at: null };
+        made_by: me.name, made_by_id: me.id, created_at: now, removed_at: null };
       DB.asset_files.push(fr);
       logAct('asset.file', fa.ref, fa.name + ': ' + (a.p_kind === 'receipt' ? 'receipt' : 'photo') + ' added');
       return { ok: true, id: fr.id };
@@ -8375,6 +8407,9 @@ function cardSlugFree(name, self, email) {
       return { ok: true, id: r.id, ref: r.ref };
     };
     if (name === 'asset_report_mine') {
+
+      if ((a.p_files || []).some(function (fid) { return !DB.asset_files.some(function (x) { return x.id === fid && x.asset_id === a.p_asset &&
+          x.made_by_id === me.id && !x.removed_at && !x.report_id && !x.repair_id && !x.disposal_id; }); })) return { error: 'bad-file' };
       var holds = DB.asset_assignments.some(function (h) { return h.asset_id === a.p_asset && h.member_id === me.id && !h.returned_on; }) ||
         (DB.asset_loans || []).some(function (l) { return l.asset_id === a.p_asset && l.out_to === me.id && !l.back_at; });
       if (!holds) return { error: 'not-held' };
@@ -8496,6 +8531,8 @@ function cardSlugFree(name, self, email) {
       logAct('asset.report_deleted', r.ref, 'Damage report deleted');
       return { ok: true };
     }
+
+    if ((name === 'asset_report_recommend' || name === 'asset_report_decide' || name === 'asset_report_pay') && r.member_id === me.id) return { error: 'own-report' };
     if (name === 'asset_report_recommend' || name === 'asset_report_decide') {
       if (a.p_expected && r.updated_at !== a.p_expected) return { error: 'stale', row: astRepJson(r, true) };
       if (r.final) return { error: 'decided' };
@@ -8545,6 +8582,7 @@ function cardSlugFree(name, self, email) {
       return { ok: true };
     }
     if (name === 'asset_deduction_done') {
+      if (DB.asset_payments.some(function (p) { return (a.p_ids || []).indexOf(p.id) > -1 && (rep(p.report_id) || {}).member_id === me.id; })) return { error: 'own-report' };
       var n = 0;
       DB.asset_payments.forEach(function (p) { if ((a.p_ids || []).indexOf(p.id) > -1 && p.kind === 'salary' && !!p.done_at !== !!a.p_done) { p.done_at = a.p_done ? now : null; p.done_by = a.p_done ? me.name : null; n++; } });
       if (n) logAct('asset.deducted', 'Deductions', n + (n === 1 ? ' line' : ' lines') + (a.p_done ? ' marked as deducted' : ' unmarked'));
@@ -9075,6 +9113,8 @@ function cardSlugFree(name, self, email) {
     if (window.__persist) window.__persist();
   };
   function vsLive(c) { return !!c && !c.removed_at && ['new', 'invited', 'interview', 'offer'].indexOf(c.stage) > -1; }
+  function vsCap(s) { return s.call_cap == null ? 6 : s.call_cap; }
+  function vsAsked(s) { return Boolean(s.asked_at) || (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === s.id && a.source === 'voice'; }); }
   function vsScreenOf(c) {
     if (!vsLive(c)) return undefined;
 
@@ -9091,6 +9131,9 @@ function cardSlugFree(name, self, email) {
     if (st === 'written' && s.written_why) o.why = s.written_why;
 
     if (st === 'open' && s.trouble) o.trouble = s.trouble;
+
+    if (st === 'open' && vsAsked(s)) o.asked = true;
+    if (st === 'open' && s.state !== 'calling' && (s.calls || 0) >= vsCap(s)) o.used = true;
     if ((st === 'open' || st === 'declined') && vsRecLive()) o.record = true;
     if ((st === 'open' || st === 'written' || st === 'expired' || st === 'declined') && s.due_at) o.due_at = s.due_at;
     if (st === 'written') o.written_minutes = s.written_limit_s ? s.written_limit_s / 60 : Number(appSet('voice_written_minutes', appToday())) || 18;
@@ -13928,6 +13971,18 @@ function opsCodeRange(cid, period, ty, src, seq) {
     return rpcInner(name, args);
   }
 
+  function stubKeyTry(scope, found) {
+    var at = DB.key_tries || (DB.key_tries = {});
+    var a = at[scope] || (at[scope] = { fails: 0, last: 0, until: 0 });
+    var now = Date.now(), max = 5, mins = 15;
+    if (a.until > now) return Math.max(1, Math.ceil((a.until - now) / 6e4));
+    if (found) return 0;
+    a.fails = a.until || a.last < now - mins * 6e4 ? 1 : a.fails + 1;
+    a.last = now; a.until = 0;
+    if (a.fails >= max) { a.until = now + mins * 6e4; return mins; }
+    return 0;
+  }
+  function stubKeyLocked(m, extra) { return Promise.resolve({ data: Object.assign({ error: 'locked', minutes: m }, extra || {}), error: null }); }
   function stubPass(kind, token, stored, given) {
     if (!stored) return 'ok';
     var at = DB.link_attempts || (DB.link_attempts = []);
@@ -14030,6 +14085,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (name === 'delete_code_set') return Promise.resolve({ data: !!window.__deleteCode, error: null });
     if (name === 'delete_client') {
       if (!opsAllowed('clients', 'manage')) return Promise.resolve({ data: null, error: { code: '42501', message: 'not allowed' } });
+
+      if (window.__deleteCode) {
+        var dcLock = stubKeyTry('delete-code', args.p_code === window.__deleteCode);
+        if (dcLock) return Promise.resolve({ data: 'locked', error: null });
+      }
       if (window.__deleteCode && args.p_code !== window.__deleteCode) return Promise.resolve({ data: 'wrong-code', error: null });
       var dcRow = DB.clients.filter(function (x) { return x.id === args.p_client; })[0];
       if (!dcRow) return Promise.resolve({ data: 'not-found', error: null });
@@ -16176,6 +16236,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return t.until ? { locked: left() } : {};
     }
     if (name === 'reset_creator_code') {
+      if (!opsMe() || !opsAllowed('campaigns.creators', 'work')) return Promise.resolve({ data: { error: 'not-allowed' }, error: null });
       var cc = DB.creators.filter(function (c) { return c.id === args.p_creator; })[0];
       if (!cc) return Promise.resolve({ data: { error: 'not-found' }, error: null });
       var alpha = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', out = '';
@@ -16258,7 +16319,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (/^creator_sheet_/.test(name)) {
       var csA = args || {}, csOut;
-      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: '1UDXqCkUZQ-cyfB5j7dEvf2p7fmJZeIYZiWL6_byi-HA', tab: null };
+      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: 'SHEET_ID_EXAMPLE_0000000000000000000000', tab: null };
       DB.creator_sheet_rows = DB.creator_sheet_rows || [];
       var csS = DB.creator_sheet_settings;
       if (name === 'creator_sheet_claim' || name === 'creator_sheet_done') return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for function ' + name } });
@@ -16852,6 +16913,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (name === 'get_review_feed') {
 
       var rc = (DB.clients || []).filter(function (c) { return c.access_token === args.p_token && c.active !== false && !c.review_hidden; })[0];
+      var rcLock = stubKeyTry('review', !!rc);
+      if (rcLock) return stubKeyLocked(rcLock, { key: true });
       if (!rc) return Promise.resolve({ data: { error: 'not_found' }, error: null });
       var rcPass = stubPass('review', rc.access_token, rc.passcode, args.p_passcode);
       if (rcPass === 'locked') return Promise.resolve({ data: { error: 'locked', minutes: stubLockMinutes('review', rc.access_token) }, error: null });
@@ -16976,6 +17039,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'get_campaign') {
       var c = DB.campaigns.filter(function (x) { return x.access_token === args.p_token; })[0];
+      var cLockK = stubKeyTry('selection', !!c);
+      if (cLockK) return stubKeyLocked(cLockK, { key: true });
       if (!c) return Promise.resolve({ data: { error: 'not-found' }, error: null });
 
       var cPast = stubPast(c);
@@ -17099,6 +17164,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return fbOk({ kind: fr.kind, client: fcl.name, requested_at: fr.created_at, manager: fr.manager_name, lang: fct.lang || 'en',
             questions: fbQs(fr.kind, fr.manager_name) });
         }
+
+        if (opsMe()) return fbNo('colleague');
         var fa = args.p_answers || {}, ld = fbLead(fr.kind), lv = fa[ld.key];
         if (lv == null || !/^[0-9]{1,2}$/.test(String(lv))) return fbNo('required', { key: ld.key });
         lv = Number(lv);
@@ -18995,6 +19062,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       if (name === 'quote_sign_code') {
         var scq = qsByKey(args.p_key);
+        if (scq) { var scs = qsShown(scq); if (scs && args.p_payload && 'figures' in args.p_payload && args.p_payload.figures !== qsFigures(scs)) return qtOk({ error: 'changed' }); }
         if (!scq) return qtOk({ error: 'not-found' });
         var sco = qsOpen(scq);
         if (sco.error) return qtOk({ error: sco.error });
@@ -19010,7 +19078,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var scIp = window.__callerIp || null;
         if (scIp && DB.quote_sign_codes.filter(function (r) { return r.caller_ip === scIp && new Date(r.created_at).getTime() > hour; }).length >= 10) return qtOk({ error: 'too-many' });
         var code = String(100000 + Math.floor(Math.random() * 900000));
-        DB.quote_sign_codes.push({ id: nid('sc'), quotation_id: sco.q.id, code: code, email: c2.contact.email, tries: 0, used_at: null, caller_ip: scIp,
+        DB.quote_sign_codes.push({ id: nid('sc'), quotation_id: sco.q.id, code: code, email: c2.contact.email, tries: 0, used_at: null, caller_ip: scIp, figures: qsFigures(sco.q),
           created_at: qtNow.toISOString(), expires_at: new Date(qtNow.getTime() + 15 * 60e3).toISOString(),
           payload: { company: c1.company, contact: c2.contact, signer: c3.signer, signature: c3.signature, device: sealDevice(pl.device) } });
 
@@ -19031,6 +19099,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var sfr = (DB.quote_sign_codes || []).filter(function (r) { return r.quotation_id === sfo.q.id && !r.used_at; })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
         if (!sfr) return qtOk({ error: 'no-code' });
+
+        if (sfr.figures !== qsFigures(sfo.q)) { sfr.used_at = qtNow.toISOString(); return qtOk({ error: 'changed' }); }
         if (new Date(sfr.expires_at) <= qtNow) return qtOk({ error: 'code-expired' });
         if (sfr.tries >= 5) return qtOk({ error: 'locked' });
         if (String(args.p_code || '').replace(/\s+/g, '') !== sfr.code) { sfr.tries++; return qtOk({ error: 'wrong', left: Math.max(0, 5 - sfr.tries) }); }
@@ -19390,6 +19460,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         var wq = /^[a-z0-9]{8}$/.test(String(args.p_key || '')) && DB.quotations.filter(function (q) {
           return q.access_key === args.p_key && (q.source === 'website' || name === 'quote_website_read') && !q.removed_at; })[0];
+        if (/^[a-z0-9]{8}$/.test(String(args.p_key || ''))) {
+          var wLock = stubKeyTry('quote', DB.quotations.some(function (q) { return q.access_key === args.p_key && !q.removed_at; }));
+          if (wLock) return stubKeyLocked(wLock);
+        }
         if (!wq) return qtOk({ error: 'not-found' });
         if (name === 'quote_website_read') {
           var wqc = DB.clients.filter(function (c) { return c.id === wq.client_id; })[0];
@@ -19444,7 +19518,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
             fx_sgd: !wUnsent && !wHeld && wqc && wqc.market === 'SG' && (wsh.totals || {}).currency !== 'SGD'
               ? (Number(appSet('fx_sgd', new Date(Date.parse(wsh.issued_at) + 8 * 3600e3).toISOString().slice(0, 10))) || null) : null,
             valid_until: wUnsent ? null : wsh.valid_until, lines: wUnsent ? null : wsh.lines,
-            totals: wUnsent ? null : wsh.totals, reply_due: wstage === 'review' ? wsh.reply_due : null, selection: wq.selection,
+            totals: wUnsent ? null : wsh.totals,
+
+            figures: wUnsent ? null : qsFigures(wsh), reply_due: wstage === 'review' ? wsh.reply_due : null, selection: wq.selection,
             details_at: wstage === 'review' ? wsh.details_at || null : null,
             ask: wstage === 'details' ? (function () {
               var fl = (wsh.details_ask || {}).fields || [], k = wsh.contact || {}, kn = {}, put = function (g, keys) { if (fl.indexOf(g) >= 0) keys.forEach(function (x) { if (k[x] != null) kn[x] = k[x]; }); };
@@ -20699,7 +20775,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!sendOk('whatsapp')) return false;
         if (purpose === 'report') return opsAllowed('reports', 'view');
         if (purpose === 'feedback') return opsAllowed('clients', 'view');
-        if (purpose === 'creator') return opsAllowed('campaigns', 'view');
+        if (purpose === 'creator') return opsAllowed('campaigns', 'view') && opsAllowed('campaigns.creators', 'view');
         if (purpose === 'approval') return kind === 'contact' &&
           (opsAllowed('review.sets', 'view') || opsAllowed('campaigns.campaigns', 'view'));
         if (purpose === 'quotation') return kind === 'contact' && opsAllowed('clients.quotes', 'view');
@@ -20779,7 +20855,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
                    to_number: '', client_id: w.client_id || null, client: c ? c.name : null, state: 'copied', error: null,
                    created_at: w.created_at, sent_at: w.created_at, created_by: t ? t.name : null, delivered_at: null, read_at: null, failed_at: null,
                    fail_code: null, fail_title: null, ref_kind: w.feedback_id ? 'feedback' : w.quotation_id ? 'quotation' : null,
-                   ref_id: w.feedback_id || w.quotation_id || null, by_hand: true, body: w.body };
+                   ref_id: w.feedback_id || w.quotation_id || null, by_hand: true,
+
+                   body: ['feedback', 'details', 'details_form'].indexOf(w.purpose) < 0
+                     || (w.purpose === 'feedback' && opsAllowed('clients', 'work') && w.client_id && scopeSeen(w.client_id, 'work'))
+                     || (w.purpose === 'details_form' && opsAllowed('clients.billing', 'work') && w.client_id && scopeSeen(w.client_id, 'work'))
+                     || (w.purpose === 'details' && opsAllowed('clients.quotes', 'work') && (!w.client_id || scopeSeen(w.client_id, 'work')))
+                     ? w.body : String(w.body || '').replace(/(https?:\/\/)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}\/\S*/g, '[Link not shown]') };
         })).sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); }).slice(0, 2000);
         var wmSent = DB.wa_outbox.filter(function (o) { return wmIn(o) && o.state === 'sent' && !o.failed_at; });
         var wmCount = function (c) { return wmSent.filter(function (o) { return o.category === c; }).length; };
@@ -21056,6 +21138,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var dk = String(args.p_key || '');
         if (!/^[a-z0-9]{8}$/.test(dk)) return dfNo('not_found');
         var df = DB.client_detail_forms.filter(function (x) { return x.access_key === dk && !x.voided_at; })[0];
+        var dLock = stubKeyTry('details-form', !!df);
+        if (dLock) return stubKeyLocked(dLock);
         if (!df) return dfNo('not_found');
         if (df.submitted_at) return Promise.resolve({ data: { error: 'submitted', request_ref: df.request_ref || null }, error: null });
         if (Date.parse(df.expires_at) <= dfNow.getTime()) return dfNo('expired');
@@ -21495,6 +21579,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var psWeek = psDay - (((psNow.getUTCDay() + 6) % 7) * 864e5);
         var psFrom = psA.p_range === 'all' ? -Infinity : psA.p_range === 'week' ? psWeek : psDay;
         var psQ = String(psA.p_q || '').trim().toLowerCase();
+        psRows = psRows.filter(posSeen);
         var psList = psRows.filter(function (x) { return !x.removed_at && Date.parse(x.created_at) >= psFrom &&
           (!psQ || [x.ref, x.client, x.payer_name, x.payer_email, x.invoice_no, x.by].join(' ').toLowerCase().indexOf(psQ) >= 0); })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
@@ -21509,6 +21594,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'pos_clients') return Promise.resolve({ data: { ok: true, rows: (DB.clients || []).filter(function (c) { return c.active !== false; })
         .map(function (c) { return { id: c.id, name: c.name }; }).sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; }) }, error: null });
       if (!psOne) return psNo('not-found');
+      if (!posSeen(psOne)) return psNo('denied');
       var psSt = posState(psOne);
       if (name === 'pos_get') return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
       if (name === 'pos_check') {
@@ -22402,6 +22488,29 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return bkOk({ records: gone.length });
       }
       if (name === 'bukku_contact_check') return Promise.resolve({ data: bkTaken(args.p_kind, args.p_id, args.p_contact) ? { error: 'taken' } : { ok: true }, error: null });
+
+      if (name === 'bukku_match_gaps') {
+        if (!bkMay(args.p_kind, 'view', args.p_id)) return bkNo('denied');
+        var mgPd = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === args.p_id; })[0];
+        return bkOk({ gaps: args.p_kind === 'member' && !String((mgPd && mgPd.data && mgPd.data.full_name) || '').trim() ? ['nric-name'] : [] });
+      }
+      if (name === 'bukku_contacts_held') {
+        if (!bkMay(args.p_kind, 'view', args.p_id)) return bkNo('denied');
+        var bhNames = scopeFreeStub('view');
+        var bhName = function (l) {
+          var one = function (t) { return (DB[t] || []).filter(function (x) { return x.id === l.record_id; })[0] || {}; };
+          return l.kind === 'client' ? one('clients').name || null : l.kind === 'entity' ? one('billing_entities').legal_name || 'Billing entity'
+            : l.kind === 'member' ? one('team_members').name || null : l.kind === 'creator' ? one('creators').name || one('creators').creator_code || null
+            : one('suppliers').name || one('suppliers').code || null;
+        };
+        var bhIds = [];
+        (Array.isArray(args.p_contacts) ? args.p_contacts : []).slice(0, 50).forEach(function (c) { if (c != null && bhIds.indexOf(Number(c)) < 0) bhIds.push(Number(c)); });
+        return bkOk({ held: bhIds.sort(function (x, y) { return x - y; }).filter(function (c) { return bkTaken(args.p_kind, args.p_id, c); }).map(function (c) {
+          var l = (DB.bukku_links || []).filter(function (y) { return Number(y.contact_id) === c && !(y.kind === args.p_kind && y.record_id === args.p_id); })
+            .sort(function (x, y) { return x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : String(x.record_id) < String(y.record_id) ? -1 : 1; })[0];
+          return { contact: c, by: bhNames && l ? bhName(l) : null };
+        }) });
+      }
       if ((name === 'bukku_linked' || name === 'bukku_link_only') && bkTaken(args.p_kind, args.p_id, args.p_contact))
         return Promise.resolve({ data: { error: 'taken' }, error: null });
       if (name === 'bukku_linked' || name === 'bukku_link_only') {
@@ -23097,6 +23206,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var ck = String(args.p_key || ''), cbox = mailSendersFull().careers.reply_to;
         if (!/^[a-z0-9]{8}$/.test(ck)) return hNo('not_found', { contact: cbox });
         var cc = DB.hiring_candidates.filter(function (x) { return x.link_key === ck && !x.removed_at; })[0];
+        var cLock = stubKeyTry('careers', !!cc);
+        if (cLock) return stubKeyLocked(cLock, { contact: cbox });
         if (!cc) return hNo('not_found', { contact: cbox });
         if (Date.parse(cc.last_step_at) + hDays * 864e5 <= Date.now()) return hNo('expired', { contact: cbox });
         var ci = hIvOf(cc.id)[0], civ = null;
@@ -24441,6 +24552,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var fk = String(args.p_key || '');
         if (!/^[a-z0-9]{8}$/.test(fk)) return spNo('not_found');
         var ff = DB.supplier_forms.filter(function (x) { return x.access_key === fk && !x.voided_at; })[0];
+        var fLock = stubKeyTry('supplier-form', !!ff);
+        if (fLock) return stubKeyLocked(fLock);
         if (!ff) return spNo('not_found');
         if (ff.submitted_at) return spNo('submitted', { request_ref: ff.request_ref || null });
         if (Date.parse(ff.expires_at) <= spNow.getTime()) return spNo('expired');
@@ -24749,6 +24862,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (name === 'get_scripts') {
         var vsCl = args.p_token ? DB.clients.filter(function (c) { return c.script_key === args.p_token && c.active !== false; })[0] : null;
+        var vsLock = name === 'get_scripts' ? stubKeyTry('script', !!vsCl) : 0;
+        if (vsLock) return stubKeyLocked(vsLock);
         if (!vsCl) return vsNo('not_found');
         if (name === 'get_scripts') {
           var shared = DB.video_scripts.filter(function (x) { return x.client_id === vsCl.id && x.status === 'shared'; });
@@ -25766,7 +25881,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var cccPerson = String(args.p_person || '').trim() || meCc.name;
       var cccSrc = ['portal', 'whatsapp', 'email', 'call'].indexOf(args.p_source) > -1 ? args.p_source : 'whatsapp';
       var cccNow = new Date().toISOString();
-      DB.campaign_confirmations.push({ id: 'cf' + (DB.campaign_confirmations.length + 1), campaign_id: ccc.id, kind: cccSrc === 'portal' ? 'client' : 'keyed_in',
+      DB.campaign_confirmations.push({ id: 'cf' + (DB.campaign_confirmations.length + 1), campaign_id: ccc.id, kind: 'keyed_in',
         person: cccPerson, source: cccSrc, idem: cccKey, snapshot: cccOk.map(function (o) { return { id: o.id, rate: o.rate, as: o.state }; }), created_at: cccNow });
       cccOk.forEach(function (o) { o.state = 'confirmed'; o.confirmed_at = cccNow; o.confirmed_by = cccPerson; });
       ccc.state = 'production';
@@ -26061,6 +26176,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
       channel: rtChannel, removeChannel: function (ch) { return ch && ch.unsubscribe ? ch.unsubscribe() : Promise.resolve('ok'); },
       getChannels: function () { return RT_CH.slice(); }, realtime: { setAuth: function () { return Promise.resolve(); } },
       functions: { invoke: function fnInvoke(name, opts) {
+
+        var ROA = window.ADspaceAPI;
+        if (ROA && ROA.readOnly && ROA.readOnly() && !/^(sign-download|media-pass|analytics-read)$/.test(name)) {
+          (window.__readOnlyRefused = window.__readOnlyRefused || []).push('fn:' + name);
+          return Promise.resolve({ data: null, error: { name: 'FunctionsHttpError', message: 'read-only', context: { status: 403 } } });
+        }
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
 
         if (opts && opts.body && opts.body.preview === true && /^(supplier-mail|hiring-mail|doc-sign|pay-create)$/.test(name)) {
@@ -26693,6 +26814,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           if (vb.choice === 'written') {
             if (vsc3.state === 'declined') return vno('need-consent');
+            if (vsAsked(vsc3)) return vno('asked');
             if (vb.health !== true) return vno('need-declaration');
             vsc3.state = 'written'; vsc3.health_at = vnow; vsc3.written_at = vnow; vsc3.updated_at = vnow;
             return vyes({ mode: 'written', why: null });
@@ -26702,6 +26824,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           if (vb.consent !== true) return vno('need-consent');
           if (vsRecLive() && vb.record !== true) return vno('consent-changed');
+          if ((vsc3.calls || 0) >= vsCap(vsc3)) return vno('tries-used');
           var vlim = (JSON.parse(((DB.templates || []).filter(function (y) { return y.id === vsc3.template_id; })[0] || { body: '{}' }).body).limit || 10) * 60;
           if (vsc3.state === 'calling') {
             if (Date.parse(vsc3.call_started_at) + ((vsc3.limit_s || 600) + 120) * 1000 < Date.now()) return vno('calling');
@@ -27506,6 +27629,43 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (!p.field_id && p.kind !== 'member') return { data: { error: 'no-field' }, error: null };
             var byId = function (id) { return held.filter(function (c) { return c.id === Number(id); })[0]; };
             var nextC = function () { var f = (String(p.legal_name).match(/[A-Z0-9]/) || ['X'])[0]; return 'C-' + f + '0001'; };
+
+            var bkHeld = function (rows) {
+              if (!rows.length) return Promise.resolve(rows);
+              return rpc('bukku_contacts_held', { p_kind: bkb.kind, p_id: bkb.id, p_contacts: rows.map(function (x) { return Number(x.id); }) }).then(function (hr) {
+                var hd = hr.data || {};
+                if (hr.error || hd.error) return rows;
+                var by = {};
+                (hd.held || []).forEach(function (x) { by[x.contact] = x.by == null ? null : x.by; });
+                return rows.map(function (x) { return Object.prototype.hasOwnProperty.call(by, Number(x.id)) ? Object.assign({}, x, { taken: true, by: by[Number(x.id)] }) : x; });
+              });
+            };
+            var bkAll = function () { return rpc('invoice_scope', {}).then(function (sr) { return !sr.error && !!sr.data && sr.data.all === true; }); };
+            var bkQ = bkb.action === 'find' && typeof bkb.q === 'string' ? bkb.q.trim().slice(0, 80) : '';
+            if (bkQ) {
+              if (p.contact_id) return { data: { error: 'linked' }, error: null };
+              return bkAll().then(function (all) {
+                if (!all) return { data: { error: 'denied' }, error: null };
+                if (bkQ.length < 2) return { data: { ok: true, results: [], more: false }, error: null };
+                var low = function (v) { return String(v == null ? '' : v).toLowerCase(); };
+                var dg = function (v) { return String(v == null ? '' : v).replace(/[^0-9A-Za-z]/g, '').toUpperCase(); };
+                var lst = function (c, many, one) { return (Array.isArray(c[many]) ? c[many] : c[one] ? [c[one]] : []).map(function (x) { return String(x && typeof x === 'object' ? (x.email || x.phone || x.phone_no || x.number || x.value || '') : x || '').trim(); }).filter(Boolean); };
+                var toks = low(bkQ).split(/\s+/).filter(Boolean), qd = dg(bkQ), qn = bkQ.replace(/[^0-9]/g, ''), qp = qn.charAt(0) === '0' ? '60' + qn.slice(1) : qn;
+                var hits = held.filter(function (c) {
+                  var mails = lst(c, 'emails', 'email'), phones = lst(c, 'phones', 'phone_no');
+                  var hay = [c.legal_name, c.other_name, c.display_name, c.contact_code, c.reg_no, c.old_reg_no].concat(mails, phones).map(low).join('\n');
+                  if (toks.every(function (t) { return hay.indexOf(t) > -1; })) return true;
+                  if (qd.length >= 4 && [c.reg_no, c.old_reg_no, c.contact_code].some(function (v) { return dg(v).indexOf(qd) > -1; })) return true;
+                  return qn.length >= 6 && phones.some(function (ph) { var d = ph.replace(/[^0-9]/g, ''); return d.indexOf(qn) > -1 || d.indexOf(qp) > -1; });
+                });
+                var rk = function (c) { return (qd && dg(c.contact_code) === qd ? 0 : low(c.legal_name).indexOf(low(bkQ)) === 0 ? 2 : 4) + (c.is_archived ? 1 : 0); };
+                hits.sort(function (x, y) { return rk(x) - rk(y) || String(x.legal_name || '').localeCompare(String(y.legal_name || '')); });
+                return bkHeld(hits.slice(0, 20).map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, other: c.other_name || null,
+                  reg_no: c.reg_no || null, types: c.types || [], archived: !!c.is_archived, why: 'search' }; })).then(function (rows) {
+                  return { data: { ok: true, results: rows, more: hits.length > 20 }, error: null };
+                });
+              });
+            }
             if (bkb.action === 'find') {
               if (p.contact_id && byId(p.contact_id)) {
                 var lc = byId(p.contact_id);
@@ -27522,7 +27682,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 .map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, types: c.types, why: 'job', job: byJob[c.id] }; })
                 .concat(held.filter(function (c) { return !byJob[c.id] && ((p.reg_no && c.reg_no === p.reg_no) || c.legal_name === p.legal_name); })
                 .map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, types: c.types, why: p.reg_no && c.reg_no === p.reg_no ? 'brn' : 'name' }; }));
-              return { data: { ok: true, candidates: cands, next_code: nextC(), details: p.details !== false }, error: null };
+              var bkGaps = bkb.kind === 'member' ? rpc('bukku_match_gaps', { p_kind: bkb.kind, p_id: bkb.id }).then(function (g) {
+                return !g.error && g.data && Array.isArray(g.data.gaps) ? g.data.gaps : []; })
+                : Promise.resolve(/_COMPANY$/.test(String(p.entity_type || '')) && !String(p.reg_no || '').replace(/[^0-9A-Za-z]/g, '') ? ['reg-no'] : []);
+              return Promise.all([bkHeld(cands.slice(0, 5)), bkAll(), bkGaps]).then(function (ca) {
+                return { data: { ok: true, candidates: ca[0], next_code: nextC(), details: p.details !== false, search: ca[1], gaps: ca[2] }, error: null };
+              });
             }
             if (!bkb.contact && p.contact_id) return { data: { error: 'linked' }, error: null };
 

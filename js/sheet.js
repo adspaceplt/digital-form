@@ -351,10 +351,15 @@
     return !!(foot && foot.querySelector('.btn-primary, .btn-go') && sheet.querySelector('input, textarea, select'));
   }
   function keyOf(el) { return el.id || (el.name ? 'name:' + el.name : ''); }
+  /* A password, a code or a field opted out is never written down, not even
+     as the state the sheet opened in. */
+  function secret(el) {
+    var t = (el.type || '').toLowerCase();
+    return t === 'password' || el.hasAttribute('data-nodraft') || el.autocomplete === 'one-time-code';
+  }
   function keepable(el) {
     var t = (el.type || '').toLowerCase();
-    return !!keyOf(el) && t !== 'file' && t !== 'password' && t !== 'hidden' &&
-      !el.hasAttribute('data-nodraft') && el.autocomplete !== 'one-time-code';
+    return !!keyOf(el) && t !== 'file' && t !== 'hidden' && !secret(el);
   }
   function valueOf(el) {
     var t = (el.type || '').toLowerCase();
@@ -368,13 +373,31 @@
   }
   function snapshot(sheet) {
     var out = {};
-    fieldsOf(sheet).forEach(function (el) { out[keyOf(el)] = valueOf(el); });
+    fieldsOf(sheet).forEach(function (el) { if (!secret(el)) out[keyOf(el)] = valueOf(el); });
     return JSON.stringify(out);
   }
+  /* Whose draft: the account signed in to this tab (its Supabase session),
+     else nobody. A draft is put back only for the account that typed it. */
+  function who() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!/^sb-.+-auth-token$/.test(k)) continue;
+        var s = JSON.parse(localStorage.getItem(k) || 'null');
+        var u = s && (s.user || (s.currentSession && s.currentSession.user));
+        if (u && u.id) return String(u.id);
+      }
+    } catch (e) { /* private mode */ }
+    return '';
+  }
   function read(id) {
-    try { var s = sessionStorage.getItem(KEY + id); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+    try {
+      var s = sessionStorage.getItem(KEY + id), d = s ? JSON.parse(s) : null;
+      return d && (d.who || '') === who() ? d : null;
+    } catch (e) { return null; }
   }
   function write(id, d) {
+    if (d) d.who = who();
     try { if (d) sessionStorage.setItem(KEY + id, JSON.stringify(d)); else sessionStorage.removeItem(KEY + id); } catch (e) {}
   }
   function put(el, v) {

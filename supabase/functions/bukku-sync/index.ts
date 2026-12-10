@@ -173,7 +173,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
-import { resend, sender, queue } from '../_shared/mail.ts';
+import { resend, sender, queue, callerId } from '../_shared/mail.ts';
 import { renderMail, money, day, invoiceTable, partWord } from '../_shared/mailrender.ts';
 import { agencyProfile, homeCode, zoneDay } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
@@ -2130,6 +2130,16 @@ Deno.serve(async (req) => {
   }
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
+  /* What this function offers a colleague for one record, once its own
+     checks pass (BUKKU LINKS OFFERED, 2026-12-10): the database stores a
+     contact or an invoice for a record only as offered here, to the caller
+     whose token the database's own reads already accepted. */
+  const offer = async (kind: string, rec: string, ref: unknown, code?: string | null) => {
+    const user = callerId(req.headers.get('Authorization') ?? '');
+    if (!/^[0-9a-f-]{36}$/i.test(user) || !(Number(ref) > 0)) return;
+    await svcDb().rpc('bukku_offer', { p_user: user, p_kind: kind, p_id: rec, p_ref: Number(ref), p_code: code ?? null })
+      .then(() => null, () => null);
+  };
 
   try {
     if (action === 'fields') {
@@ -2392,6 +2402,7 @@ Deno.serve(async (req) => {
         const hit = ((r && r.transactions) || []).find((x: any) => x && String(x.number || '').toUpperCase() === num &&
           Number(x.contact_id) === Number(p.contact_id) && !['void', 'voided'].includes(String(x.status || '')));
         if (!hit) return json({ error: 'no-invoice', number: num }, 200, origin);
+        await offer('campaign-invoice', cid, hit.id, String(hit.number));
         const t = await db.rpc('campaign_invoice_take', { p_campaign: cid, p_bukku: Number(hit.id), p_number: String(hit.number), p_linked: true });
         if (t.error) return json({ error: 'needs-update' }, 200, origin);
         if (t.data && t.data.error) return json({ error: t.data.error, number: t.data.number }, 200, origin);
@@ -2402,6 +2413,7 @@ Deno.serve(async (req) => {
       try {
         const had = await invoiceHolding(Number(p.contact_id), String(p.ref));
         if (had) {
+          await offer('campaign-invoice', cid, had.id, String(had.number));
           await db.rpc('campaign_invoice_take', { p_campaign: cid, p_bukku: had.id, p_number: had.number, p_linked: true });
           return json({ ok: true, error: 'in-bukku', number: had.number }, 200, origin);
         }
@@ -2411,6 +2423,7 @@ Deno.serve(async (req) => {
         const made = await bukku('POST', '/sales/invoices', campaignInvoiceBody(p, model));
         const tx = (made && made.transaction) || {};
         const num = String(tx.number || '') || 'Created';
+        await offer('campaign-invoice', cid, tx.id, num);
         const t = await db.rpc('campaign_invoice_take', { p_campaign: cid, p_bukku: Number(tx.id || 0), p_number: num, p_linked: false });
         if (t.error || (t.data && t.data.error)) return json({ error: 'not-filed', number: num }, 200, origin);
         return json(Object.assign({ ok: true, made: num }, campaignInvoiceOf(Object.assign({ status: 'draft' }, tx), todayMY(), secret('BUKKU_SUBDOMAIN'))), 200, origin);
@@ -2695,6 +2708,7 @@ Deno.serve(async (req) => {
        nothing sent. */
     if (action === 'link') {
       if (!cur) return json({ error: 'bad-request' }, 400, origin);
+      await offer(kind, id, cur.id);
       const l = await db.rpc('bukku_link_only', { p_kind: kind, p_id: id, p_contact: cur.id, p_code: cur.contact_code || String(cur.id) });
       if (l.error) return json({ error: 'needs-update' }, 200, origin);
       if (l.data && l.data.error) return json({ error: l.data.error }, 200, origin);
@@ -2717,6 +2731,7 @@ Deno.serve(async (req) => {
     if (action === 'send' && !cur && body.guard === true && kind === 'entity' && digits(p.reg_no).length >= 4) {
       const same = (every || []).find((c) => !c.is_archived && digits(c.reg_no) === digits(p.reg_no));
       if (same) {
+        await offer(kind, id, same.id);
         const l = await db.rpc('bukku_link_only', { p_kind: kind, p_id: id, p_contact: same.id, p_code: same.contact_code || null });
         if (l.error) return json({ error: 'needs-update' }, 200, origin);
         if (l.data && l.data.error) return json({ error: l.data.error }, 200, origin);
@@ -2751,6 +2766,7 @@ Deno.serve(async (req) => {
         const had = claim.made ? (every || []).find((c) => Number(c.id) === Number(claim.made))
           : bySent && ['brn', 'name'].indexOf(matchOf(p, bySent)) > -1 ? bySent : null;
         if (had) {
+          await offer(kind, id, had.id);
           const l = await db.rpc('bukku_linked', { p_kind: kind, p_id: id, p_contact: had.id, p_code: had.contact_code || null });
           if (l.error || (l.data && l.data.error)) return json({ error: 'not-filed', contact: had.id, code: had.contact_code }, 200, origin);
           await db.rpc('bukku_send_release', { p_kind: kind, p_id: id }).then(() => null, () => null);
@@ -2782,6 +2798,7 @@ Deno.serve(async (req) => {
       const r = cur ? await bukku('PUT', `/contacts/${contact}`, keepAsHeld(next, cur, body.skip)) : await bukku('POST', '/contacts', next);
       const saved = r && r.contact;
       if (!saved || !saved.id) return json({ error: 'bukku-refused', message: 'Bukku did not return the contact. Please try again.' }, 200, origin);
+      await offer(kind, id, saved.id);
       const l = await db.rpc('bukku_linked', { p_kind: kind, p_id: id, p_contact: saved.id, p_code: saved.contact_code || code });
       if (l.error || (l.data && l.data.error)) {
         console.error('bukku-sync: sent but not filed', kind, id, saved.id, l.error ? l.error.message : l.data.error);

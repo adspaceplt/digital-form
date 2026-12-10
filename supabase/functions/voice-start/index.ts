@@ -69,6 +69,15 @@ async function signedUrl(agent: string): Promise<string | null> {
   }
 }
 
+// deno-lint-ignore no-explicit-any
+async function callerHeaders(req: Request, admin: any): Promise<Record<string, string>> {
+  const xff = (req.headers.get('x-forwarded-for') || '').split(',');
+  const ip = (req.headers.get('cf-connecting-ip') || '').trim() || xff[xff.length - 1].trim();
+  if (!/^[0-9A-Fa-f.:]{3,45}$/.test(ip)) return {};
+  const { data } = await admin.from('app_secrets').select('value').eq('key', 'ip_relay_secret').maybeSingle();
+  return data && data.value ? { 'x-adspace-ip': ip, 'x-adspace-relay': String(data.value) } : {};
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
@@ -80,7 +89,14 @@ Deno.serve(async (req) => {
   const choice = String(body.choice || '');
   if (!/^[a-z0-9]{8}$/.test(key) || !['voice', 'written', 'no-mic', 'answer', 'begin', 'decline'].includes(choice)) return json({ error: 'bad-request' }, 400, origin);
 
-  const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  /* The candidate's own address rides beside the relay secret, the only
+     way request_ip() takes it, so a key that matches nothing is counted
+     against the person who sent it, never this function's own address,
+     which every candidate shares (KEY TRIES, 2026-12-10). */
+  const admin = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false }, global: { headers: await callerHeaders(req, admin) }
+  });
   if (choice === 'answer') {
     const answers = Array.isArray(body.answers) ? body.answers.slice(0, 10).map((x) => String(x ?? '').slice(0, 4000)) : null;
     if (!answers) return json({ error: 'bad-request' }, 400, origin);

@@ -426,7 +426,7 @@
         return;
       }
       if (d.error === 'locked') {
-        showState(t().lockedTitle, window.ADspaceWords.lockedLine(t(), d.minutes), false);
+        showState(t().lockedTitle, window.ADspaceWords.lockedLine(t(), d.minutes, d.key ? t().keyLockedText : null), false);
         return;
       }
       if (d.error === 'passcode') {
@@ -1108,7 +1108,7 @@
         if ((r && r.error) || d.error) {
           lock(false);
           say(d.error === 'closed' ? t().closedText
-            : d.error === 'locked' ? window.ADspaceWords.lockedLine(t(), d.minutes)
+            : d.error === 'locked' ? window.ADspaceWords.lockedLine(t(), d.minutes, d.key ? t().keyLockedText : null)
             : d.error === 'too-long' ? t().tooLong : t().notSent, true);
           return;
         }
@@ -1592,7 +1592,7 @@
     var said = function (d) {
       var e = d && d.error;
       if (e === 'closed') { msg('confirmMsg', t().selectionClosed, 'err'); load(); }
-      else if (e === 'locked') msg('confirmMsg', window.ADspaceWords.lockedLine(t(), d.minutes), 'err');
+      else if (e === 'locked') msg('confirmMsg', window.ADspaceWords.lockedLine(t(), d.minutes, d.key ? t().keyLockedText : null), 'err');
       else if (e === 'prices') { msg('confirmMsg', t().ratesChanged, 'err'); reread(); }
       else if (e === 'over-slots') {
         /* Too many for the slots left: said in the client's words with how

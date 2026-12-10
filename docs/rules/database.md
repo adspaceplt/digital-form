@@ -4,7 +4,7 @@
 Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the lines only SQL meets. The page-side lines stay loaded.
 
 - A column added to a table a page reads through column grants
-  (`clients`, `team_members`, `quotations`, `campaign_options`: every column but `rate`) is granted in the same file
+  (`clients`, `team_members`, `quotations`, `campaign_options`: every column but `rate`; `campaign_confirmations`: every column but `snapshot`) is granted in the same file
   (2026-11-06: `quotations.sent_out_at` without its grant refused the
   whole Quotations list; `tests/sql.js` reads the list's columns against
   the schema's grants).
@@ -209,7 +209,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   it (`templates_guard` refuses the table's own update or delete of a live
   row, a colleague deleted clearing the id alone; `template_draft_save`,
   `template_publish`, `template_draft_delete` at Business settings Manage,
-  filed `team.changed` under Templates; `templatesql`).
+  filed `team.changed` under Templates; `templatesql`). A version's body may be empty (an email's cleared legal note or disclaimer, a subject-only key), its ceiling 20000: each writer holds its own floor (`templates_body_check`, release 13.2, 2026-12-10; `invoiceemailtplsql`).
 - A function comparing a value the page read (`p_expected`) to the row
   reads a key or column never saved as empty, `coalesce(…, '')` on both
   sides, as the page draws it: a null against `''` is no change by

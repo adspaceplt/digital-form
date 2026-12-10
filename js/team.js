@@ -886,7 +886,11 @@
     var standCan = amSuper() || !adminRow(m);
     /* No Edit: every value is changed where it is read on Overview; no Hand
        over work: it is the Work pane's button (MENU-5, 2026-10-22). */
+    /* View as (QR, 10 Dec 2026): an admin sees the console as this
+       colleague does, read only (ADspaceAdmin.viewAs). */
+    var A = window.ADspaceAdmin, viewAs = A && A.viewAsOk && !A.viewingAs() && amAdmin() && A.viewAsOk(m);
     return (m.active && m.card_key && m.card_on !== false ? menuItem('card', 'Open namecard') : '') +
+              (viewAs ? menuItem('viewas', 'View as ' + m.name) : '') +
               (may('team.invite', 'work') && m.active && m.email && !sysRow ? menuItem('invite', 'Send invitation') : '') +
               /* Access that ended on its date comes back from the Access until
                  pen, so the ⋯ offers no Extend access beside it (TEAM2-8). */
@@ -904,6 +908,11 @@
   }
   function wireActs(el, m) {
     wireMenu(el);
+    var va = el.querySelector('[data-a="viewas"]');
+    if (va) va.addEventListener('click', function () {
+      shutMenus();
+      window.ADspaceAdmin.viewAs(m);
+    });
     var nc = el.querySelector('[data-a="card"]');
     if (nc) nc.addEventListener('click', function () {
       shutMenus();

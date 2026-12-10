@@ -95,7 +95,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   for that record, else `not-offered`: the same registration no. (or a
   creator's job ID in its bills) to every colleague, a name alone only to
   one who sees every client (`invoice_scope` `all`; security audit
-  2026-11-07; 2026-11-24, a record renamed reached any contact). A new
+  2026-11-07; 2026-11-24, a record renamed reached any contact). The
+  database holds the same rule itself (`2026-12-10-bukku-links-offered.sql`):
+  `bukku_linked`, `bukku_link_only` and `bukku_send_sent`'s made contact
+  store a contact only as the record's own, for one who sees every client,
+  or as `bukku-sync` offered it to the caller for that record (`offer` →
+  `bukku_offer`, the service role's, ten minutes, `bukku_offers`), else
+  `not-offered`; a new link call in `bukku-sync` offers first. A supplier
+  that is also a client is sent, linked and unlinked only by one who may
+  act on that client's Bukku link (`bukku_may`, at every level but View). A new
   contact is made once a press: `bukku_send_claim` (two minutes,
   `bukku_send_claims`, RLS on, no policy) refuses a second `busy`, and
   `bukku_send_release` lets the caller's own claim go once the send is
@@ -255,9 +263,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   list again once the one on its way answers. Once every email has gone
   its foot holds Done alone, tonal, never blue (it only shuts the sheet;
   the user, 2026-11-10).
-  The words are Clients' Email templates, Overdue reminder (`invoice_email_template`,
-  `team.settings`; two subjects, the message holding `{invoices}`, the
-  legal note and the disclaimer, in the dark grey). Resend's word
+  The words are Clients' Email templates, Overdue reminder (`team.settings`;
+  two subjects, the message holding `{invoices}`, the legal note and the
+  disclaimer, in the dark grey), kept as `templates` rows
+  `invoice.reminder`, `.many`, `.legal` and `.disclaimer` (the invoice
+  email's `invoice.send…` alike), each read in force through
+  `invoice_tpl` and saved through `invoice_tpl_save`, the next version of
+  each part that moved, live from today; a cleared part is an empty
+  version (release 13.2, 2026-12-10). Resend's word
   reaches it through `supplier_email_status`. `invoice_emails` and the
   template have RLS on, no policy, no grant. A client's Billing (the
   user, 2026-10-28) holds Unpaid invoices (`#odClient`,
@@ -374,7 +387,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   sends share, `invoice_mail_begin`), from ADspace Finance with the same
   table and Bukku's own link (View PDF; Bukku's API holds no PDF to
   attach), and closed as Invoice emailed to … on the client. Its own
-  words (`invoice_send_template`, Clients' Email templates, Invoice email,
+  words (Clients' Email templates, Invoice email,
   `team.settings`; `invoice_send_template_get`, `_save`, filed under
   Invoice email) and its own Sent recently: a reminder never holds an
   invoice back, nor an invoice a reminder. The Email log reads it as
@@ -476,4 +489,4 @@ Moved from DESIGN.md §4 on 2026-11-23.
 | Need | Component |
 |---|---|
 | A record's link to another system (Bukku) | `.readgroup.bk-band`: a `--sunk` band, Bukku's own logo 16px high (`ADspaceBukku.mark`, `img/bukku-logo.png` from bukku.my/brand/bukku-logo.png at three times its size, the same file in both themes (never recoloured; the user, 2026-11-11), the word kept for a screen reader; the Settings row the same; never on a client page or an email), the code in the token face as a copy control (`.serial-copy`, pressed to copy it; the user, 2026-10-30), its state as `.chip-state`, one 12.5 mute line under it, the acts as `.btn-sm` and a ⋯ (Unlink) at the right edge, on their own line when the pane is tight. Not linked, it closes the details it would send (Link to Bukku on a client or entity, Send to Bukku on a supplier); linked, it leads them: Linked over Read {day, time} with Refresh, Differs from Bukku with Send to Bukku and Use Bukku's over a `.bk-diff` table (Field, Portal, Bukku; narrow, the field heads its row), Not read with the copy's time and Try again; a billing person Contacts lacks is the warn line with Add as contact (`.btn-sm`, its plus) at its right edge (`.bk-person`) |
-- A campaign's invoice (CAMPAIGN INVOICE FROM BUKKU, 2026-11-26): `campaigninvoice` `create`, `link` and `status`, as the caller through `campaign_invoice_prep`, `campaign_invoice_take`, `campaign_invoice_unlink` and `campaign_invoice_read` (Campaigns: Finance Work; reading at Campaigns View); the sample invoice's first line read by its number at each create (`modelLine`), never kept; the rest is `docs/rules/creator-campaigns.md`.
+- A campaign's invoice (CAMPAIGN INVOICE FROM BUKKU, 2026-11-26): `campaigninvoice` `create`, `link` and `status`, as the caller through `campaign_invoice_prep`, `campaign_invoice_take`, `campaign_invoice_unlink` and `campaign_invoice_read` (Campaigns: Finance Work; reading at Campaigns View; an invoice taken only as `bukku-sync` offered it, that id under that number, else `not-offered`); the sample invoice's first line read by its number at each create (`modelLine`), never kept; the rest is `docs/rules/creator-campaigns.md`.

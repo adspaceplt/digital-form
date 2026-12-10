@@ -312,7 +312,11 @@ async function runCheck(db: any, id: string, kind: string, r: Record<string, unk
   const got = (claim.data || {}) as Record<string, unknown>;
   if (got.error) return json(got, 200, origin);
   const pressId = String(got.id || '');
-  const done = (ok: boolean, result: unknown) => db.rpc('ai_check_done', { p_id: pressId, p_ok: ok, p_result: result, p_basis: ok ? basis : null })
+  /* The check is kept by this function alone, through the service role
+     (SECURITY LOWS G, 2026-12-10): the press is the one the caller's own
+     claim made above, and a page can never file a result of its own. */
+  const keeper = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const done = (ok: boolean, result: unknown) => keeper.rpc('ai_check_done', { p_id: pressId, p_ok: ok, p_result: result, p_basis: ok ? basis : null })
     .then(() => null, () => null);
 
   const spent: Anthropic.Message[] = [];

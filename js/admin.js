@@ -643,6 +643,14 @@
         if (/^adspace-[a-z]+-(notes|inputs):|^adspace_drafts_/.test(k)) localStorage.removeItem(k);
       });
     } catch (e) { /* private mode */ }
+    /* What this tab kept for the colleague signing out: the Assistant's
+       conversation and a phone sheet's unsent typing, never handed to
+       whoever signs in next in the same tab. */
+    try {
+      Object.keys(sessionStorage).forEach(function (k) {
+        if (/^adspace-(agent|draft):/.test(k)) sessionStorage.removeItem(k);
+      });
+    } catch (e) { /* private mode */ }
     /* A PDF kept by an earlier visit is let go even where this visit never
        fetched js/documents.js. */
     return need(['documents']).then(function () {
@@ -960,6 +968,82 @@
   }
   function isSystemMe() {
     return Boolean(me && SYSTEM.ids[me.id]);
+  }
+  /* View as (QR, 10 Dec 2026; #1768): an admin sees the console as one
+     colleague sees it. The colleague's team row stands in for `me`, so the
+     rail, the tabs, every control and every switch are drawn from their
+     access, and every request is read only (`ADspaceAPI.readOnly`, the
+     database's `request_read_only`). Held for the tab
+     (`sessionStorage` `adspace-view-as`), never in the address, so a link
+     copied never carries it; Exit returns to the colleague's record. */
+  var VIEW_AS = 'adspace-view-as', realMe = null, viewAsRole = '';
+  function viewAsId() { try { return sessionStorage.getItem(VIEW_AS) || ''; } catch (e) { return ''; } }
+  function viewAsDrop() { try { sessionStorage.removeItem(VIEW_AS); } catch (e) { /* nothing held */ } }
+  /* Who an admin may view as: an active colleague who is not an admin, a
+     system account or themselves. */
+  function viewAsOk(m) {
+    var who = realMe || me;
+    return Boolean(m && who && m.id !== who.id && m.active && !m.removed_at && !m.left_on &&
+      !m.is_admin && m.role !== 'admin' && !m.system && !SYSTEM.ids[m.id]);
+  }
+  /* Every database request marked read only, run so by the database
+     (`request_read_only`); a table write, a file write and a function that
+     is not a read never leave (`ADspaceAPI.readOnly`). */
+  function readOnlyHold(url, init, method) {
+    var read = /^(GET|HEAD)$/.test(method);
+    if (url.indexOf('/rest/v1/') >= 0) {
+      if (!read && url.indexOf('/rest/v1/rpc/') < 0) return null;
+      var h = new Headers((init && init.headers) || undefined);
+      h.set('x-adspace-read-only', '1');
+      return Object.assign({}, init, { headers: h });
+    }
+    if (url.indexOf('/functions/v1/') >= 0 ? !/\/functions\/v1\/(sign-download|media-pass|analytics-read)(\?|$)/.test(url)
+      : url.indexOf('/storage/v1/') >= 0 && !read && url.indexOf('/object/sign/') < 0) return null;
+    return init;
+  }
+  function viewAsTake() {
+    var id = viewAsId();
+    if (!id) return null;
+    if (!me || !isAdminMe()) { viewAsDrop(); return null; }
+    var API = window.ADspaceAPI;
+    return db.rpc('team_rows').then(function (r) {
+      var row = !r.error && Array.isArray(r.data) ? r.data.filter(function (x) { return x && x.id === id; })[0] : null;
+      if (!viewAsOk(row) || !API || !API.readOnly) { viewAsDrop(); return; }
+      return db.from('team_roles').select('slug, name').then(function (g) {
+        var hit = (!g.error && g.data || []).filter(function (x) { return x.slug === row.role; })[0];
+        viewAsRole = (hit && hit.name) || '';
+        return row;
+      }, function () { return row; });
+    }).then(function (row) {
+      if (!row) return;
+      realMe = me;
+      me = row;
+      API.readOnly(readOnlyHold);
+      document.documentElement.classList.add('is-viewas');
+    }).catch(function () { viewAsDrop(); });
+  }
+  function viewAsStart(m) {
+    if (realMe || !isAdminMe() || !viewAsOk(m)) return;
+    try { sessionStorage.setItem(VIEW_AS, m.id); } catch (e) { return; }
+    location.assign(location.pathname);
+  }
+  function viewAsExit() {
+    var id = me && me.id;
+    viewAsDrop();
+    location.replace(location.pathname + (id ? '?s=team&member=' + encodeURIComponent(id) : ''));
+  }
+  function viewAsBar() {
+    if (!realMe || $('viewAsBar')) return;
+    var up = $('upgradeBar');
+    if (!up) return;
+    var b = document.createElement('div');
+    b.id = 'viewAsBar'; b.className = 'upgradebar demobar viewasbar'; b.setAttribute('role', 'status');
+    var role = String(viewAsRole || '').trim();
+    b.innerHTML = '<span class="upgradebar-text"><b>Viewing as ' + esc(me.name || '') + '</b>' +
+      (role ? ' · ' + esc(role) : '') + ' · Read only</span>' +
+      '<button class="btn btn-sm" type="button" id="viewAsExit">Exit</button>';
+    up.parentNode.insertBefore(b, up);
+    $('viewAsExit').addEventListener('click', viewAsExit);
   }
   function isSystem(m) {
     if (!m) return false;
@@ -1424,6 +1508,8 @@
     }).then(function (r) {
       meFailed = Boolean(r.error);
       me = !r.error && r.data && r.data.id ? r.data : null;
+      return viewAsTake();
+    }).then(function () {
       /* First-visit guides (js/guide.js): which this colleague has met,
          on any device. */
       if (me && window.ADspaceGuide) window.ADspaceGuide.useServer(function () {
@@ -1776,6 +1862,7 @@
     /* The team row has arrived by now, so the account control can stop
        standing in with an address and name the person. */
     paintAcct(actor);
+    viewAsBar();
     /* What a Delete at Edit may request (js/delreq.js), read once. */
     if (window.ADspaceDelReq) window.ADspaceDelReq.load();
     /* A View group reads Content Review's access code and sets nothing: the
@@ -3793,6 +3880,7 @@
     'asset.check':           ['Yearly asset check', '', 'team'],
     'client.removed':        ['Client removed', 'is-danger', 'review'],
     'client.deleted':        ['Client deleted', 'is-danger', 'clients'],
+    'client.delete_refused': ['Incorrect delete code', 'is-danger', 'clients'],
     'review.removed':        ['Removed from review', 'is-warn', 'review'],
     'client.edited':         ['Client edited', '', 'clients'],
     'client.stage':          ['Stage changed', '', 'clients'],
@@ -7258,7 +7346,7 @@
   var SET_BOUND = { hours: [1, 720, true], days: [1, 365, true], due: [1, 60, true], pct: [0, 100, false], adj: [-100, 100, false], usd: [0, 1000, false], allow: [0, 5, false],
     every: [0, 24, true], ahead: [0, 30, true], quote: [1, 90, true], week: [0, 168, true], keep: [6, 120, true], leave: [1, 60, true],
     rm: [0, 10000, false], share: [1, 100, false], share0: [0, 100, false], pay: [1, 90, true], fx: [0.5, 10, false, 4, true], away: [1, 30, true],
-    month: [202308, 209912, true], chg: [1, 50, true], churn: [1, 100, true], recur: [1, 12, true], rtop: [1, 10, true], reply: [1, 10, true], cap: [0, 500, true], back: [0, 365, true], lateby: [0, 30, false, 1], idle: [0, 365, true], reveal: [10, 600, true],
+    month: [202308, 209912, true], chg: [1, 50, true], churn: [1, 100, true], recur: [1, 12, true], rtop: [1, 10, true], reply: [1, 10, true], cap: [0, 500, true], back: [0, 365, true], lateby: [0, 30, false, 1], idle: [0, 365, true], reveal: [10, 600, true], ktries: [3, 50, true], kmins: [5, 1440, true],
     clock: [0, 2345, true], lunch: [0, 180, true], weekend: [0, 2, true],
     caph: [1, 80, true], near: [50, 100, true], taskh: [0.5, 40, false, 1], hcrem: [0, 14, true], onoff: [0, 1, true],
     lat: [-90, 90, false, 6], lng: [-180, 180, false, 6], accm: [5, 500, true],
@@ -7444,6 +7532,7 @@
     outstation_remind_hours: [null, '', 'hours without activity'],
     session_idle_days: [null, '', 'days unused', '0 turns this off.'],
     reveal_seconds: [null, '', 'seconds'],
+    key_tries_max: [null, '', 'attempts'], key_tries_minutes: [null, '', 'minutes'],
     leave_notice_days: [null, '', 'days ahead'],
     hiring_invite_days: [null, '', 'days apart'], hiring_reply_days: [null, '', 'days'],
     hiring_decision_days: [null, '', 'working days'], hiring_link_days: [null, '', 'days'], voice_complete_days: [null, '', 'days'],
@@ -7607,7 +7696,11 @@
        often a waiting request reminds the admins (2026-10-24). */
     idle: { title: 'Sign-in and devices', keys: [['session_idle_days', 'Signed out after', 'idle', 'Signed-in devices', 'After', function (v) { return setPlural(v, 'day', 'days') + ' unused'; }],
       ['abroad_days', 'Longest approval period', 'away', 'Overseas approval', 'Up to', per('day')],
-      ['abroad_remind_hours', 'Reminder every', 'every', 'Overseas approval', 'Reminder every', per('hour')]] },
+      ['abroad_remind_hours', 'Reminder every', 'every', 'Overseas approval', 'Reminder every', per('hour')],
+      /* A connection that opens links or types codes matching nothing (KEY
+         TRIES, 2026-12-10). */
+      ['key_tries_max', 'Locked after', 'ktries', 'Invalid links and codes', 'Locked after', function (v) { return setPlural(v, 'attempt', 'attempts'); }],
+      ['key_tries_minutes', 'Locked for', 'kmins', 'Invalid links and codes', 'Locked for', per('minute')]] },
     /* Hidden personal details (2026-11-25): how long a value shown on an
        employee record stays shown (js/personnel.js). */
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },
@@ -8194,6 +8287,12 @@
     },
     // The signed-in person's team row, for sections that gate on it.
     me: function () { return me; },
+    /* Who is at the screen: the admin while viewing as a colleague (the
+       viewer's trace names them, never the colleague). */
+    viewer: function () { return realMe || me; },
+    viewingAs: function () { return realMe ? me : null; },
+    viewAsOk: viewAsOk,
+    viewAs: viewAsStart,
     live: live,
     /* Open a section from outside the rail: the bell opens the task a row
        names, after writing the address the section reads on entry. */

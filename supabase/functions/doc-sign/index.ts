@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
     const msg = { from: who.from, reply_to: who.reply_to, to: [m.to], subject: m.subject, html, text: m.body + '\n\n' + m.url };
     const sent = await resend(msg, 'doc-sign-' + kind + '-' + id + '-' + Date.now(), secret('RESEND_API_KEY'));
     await fileSent({ kind: kind === 'request' ? 'doc_sign_request' : 'doc_sign_copy', client: m.client || '', to: m.to,
-      to_name: m.to_name || '', subject: m.subject, body: m.body, reference: m.ref, by: callerEmail(auth),
+      to_name: m.to_name || '', subject: m.subject, body: m.body, reference: m.ref, ref: id, by: callerEmail(auth),
       status: sent.status, provider: sent.provider, error: sent.error });
     if (sent.status === 'failed') return json({ error: 'not-sent' }, 200, origin);
     return json({ ok: true, email: m.to, status: sent.status }, 200, origin);

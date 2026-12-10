@@ -31,3 +31,18 @@ single quiet run cannot clear it; the day's full gate reads each again.
   earlier the same day. The suite reads the real clock; its cause is in the
   suite, not the page.
 - Found reading code (audit 2 release 12c, 2026-12-10), no suite yet: a work order whose person in charge has left cannot be saved again. `js/workorders.js` still offers the former lead in the list, and `work_order_save` refuses a lead who is not active (`bad-lead`). To fix with the live-copy release that reads `work_orders.lead_name` from the colleague's row.
+- 2026-12-10, `levels`, found by the Bukku links release: "it runs twice, seeding 30 days once" and the 30-day sign-out checks fail on main since #1882; the suite's cut-down `job_beats` holds no `partly` column, which `job_beat` now writes. Its cause is in the suite's fixture, not the schema.
+- 2026-12-10 (MYT), `ops` (Security mediums C's run, and again on main at
+  7c8605a): "a post with only its post date is made…" and "a date typed
+  stands…" answer `no-tasks`; a later run of the same commit passed both.
+  Not reached by that release (it touches no My Work function); its cause,
+  a run-order or clock dependence in the suite or the post's template, is to
+  be found.
+- 2026-12-10 (MYT), `levels` (Security mediums D's run, on main's
+  fc8c2db merged): "it runs twice, seeding 30 days once" fails, the
+  sign-out job's run meeting a `job_beats` without `partly` and no
+  three-argument `job_beat`. Brought by the nightly Bukku retry (#1882),
+  which this release does not touch; the suite's replay of the older band
+  is to be brought up to that release.
+- 2026-12-10 (MYT), `newcompanysql`, `agencytracesql`, `idguard`, `guardself` (invoice emails release 13.2's run, and again on main at b277a7b): a new company's database fails at `relation "auth.sessions" does not exist` (the push band's trigger on `auth.sessions`, #1887, needs a first-run guard), and idguard counts `push_subscriptions.session_id` as a new uuid column with no reference (a key to `auth.sessions`, or its comment as a polymorphic or external id). Brought by #1887, which 13.2 does not touch.
+- 2026-12-10 (MYT), `hiringmailfn` (creator emails release 13.3's run, and again on main at 406cc05): throws `TypeError: admin.from is not a function` at its line 254, before any check; the suite's stand-in client lacks a `from` the hiring-mail function now calls. Not reached by 13.3 (SQL only).

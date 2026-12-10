@@ -24,7 +24,7 @@
 
   /* Who reads, and when (Malaysia's clock). */
   function reader() {
-    var A = window.ADspaceAdmin, m = A && A.me ? A.me() : null;
+    var A = window.ADspaceAdmin, m = A && A.viewer ? A.viewer() : A && A.me ? A.me() : null;
     if (!m || !m.email) return null;
     var C = window.ADspaceClock, now = new Date().toISOString();
     return { name: m.name || m.email, email: m.email, when: C ? (C.date(C.today()) + ', ' + C.clock(now)) : '' };

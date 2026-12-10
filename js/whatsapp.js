@@ -241,6 +241,8 @@
     if (purpose === 'representative') return may('clients.leads', 'view');
     /* An overdue reminder is a billing send, as its email is. */
     if (purpose === 'overdue') return may('clients.billing', 'work');
+    /* A booking carries the creator's own link: Creators read too. */
+    if (purpose === 'creator') return may('campaigns', 'view') && may('campaigns.creators', 'view');
     return Boolean(RECORD[purpose]) && may(RECORD[purpose], 'view');
   }
 

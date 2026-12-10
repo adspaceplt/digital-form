@@ -174,6 +174,7 @@
         'bad-industry': 'The industry you selected is no longer offered. Please select your industry again.',
         expired: 'This quotation has expired. Please request a new quotation.', 'not-proceeding': 'This quotation has been cancelled. Please request a new quotation.', 'not-sent': AGENCY.trading_name + ' will review this quotation and send it to you on WhatsApp.', unavailable: 'Online quotations are not available at the moment. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
         'not-found': 'This quotation could not be found. Please check the link, or request a new quotation.', 'bad-answer': 'Answer both questions to proceed.',
+        locked: 'Too many invalid links were opened from this network. Please try again later.',
         signed: 'This quotation has already been signed. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
         empty: 'Select at least one service.', 'nothing-priced': 'KOL campaigns and custom creator lists are quoted on request. Please add a service with a listed rate, or contact ' + AGENCY.trading_name + ' on WhatsApp.', 'no-card': 'Online quotations are not available at the moment. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
         any: 'Not sent. Please try again.',
@@ -206,7 +207,8 @@
           agree: 'Tick the box to confirm you are authorised to sign.', code: 'Enter the six-digit code.',
           wrong: 'The code is incorrect. {n} attempts remaining.', wrong1: 'The code is incorrect. 1 attempt remaining.',
           locked: 'Too many incorrect attempts. Please send a new code.', expired: 'This code has expired. Please send a new code.',
-          noCode: 'Please send a new code.', tooMany: window.ADspaceWords.en.codesMany
+          noCode: 'Please send a new code.', tooMany: window.ADspaceWords.en.codesMany,
+          changed: 'This quotation has been updated. Please review it and sign again.'
         }
       },
       lostT: 'Quotation not found', lostP: 'Please check the link, or request a new quotation.',
@@ -342,6 +344,7 @@
         'bad-industry': '您选择的行业已不再提供，请重新选择行业。',
         expired: '本报价已过期，请申请新的报价。', 'not-proceeding': '本报价已取消，请申请新的报价。', 'not-sent': AGENCY.trading_name + ' 将审核本报价，并通过 WhatsApp 发送给您。', unavailable: '目前暂不提供在线报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
         'not-found': '找不到此报价，请检查链接，或申请新的报价。', 'bad-answer': '请回答以上两个问题。',
+        locked: '此网络打开的无效链接过多。请稍后重试。',
         signed: '本报价已签署，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
         empty: '请至少选择一项服务。', 'nothing-priced': 'KOL 合作与自定创作者名单需另行报价。请加选有标价的服务，或通过 WhatsApp 联系 ' + AGENCY.trading_name + '。', 'no-card': '目前暂不提供在线报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
         any: '未能提交，请重试。',
@@ -373,7 +376,8 @@
           agree: '请勾选，确认您获授权签署。', code: '请输入六位数验证码。',
           wrong: '验证码不正确，还可尝试{n}次。', wrong1: '验证码不正确，还可尝试1次。',
           locked: '错误次数过多，请重新发送验证码。', expired: '验证码已过期，请重新发送。',
-          noCode: '请重新发送验证码。', tooMany: window.ADspaceWords.zh.codesMany
+          noCode: '请重新发送验证码。', tooMany: window.ADspaceWords.zh.codesMany,
+          changed: '此报价已更新，请查看后重新签署。'
         }
       },
       lostT: '找不到报价', lostP: '请检查链接，或申请新的报价。',
@@ -1802,7 +1806,7 @@
   function signGone(code) { return ['not-found', 'closed', 'unsent', 'signed', 'expired'].indexOf(code) >= 0; }
   function signRefused(code, d) {
     var w = t().sg.say;
-    if (signGone(code)) { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); }); return; }
+    if (signGone(code) || code === 'changed') { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); if (code === 'changed') say('qsSideMsg', w.changed); }); return; }
     var at = SG_SAY[code];
     if (at) {
       if (SG.step !== at[0]) signShow(at[0]);
@@ -1823,7 +1827,8 @@
       signature: SG.mode === 'type' ? { type: 'typed', text: SG.text } : { type: 'drawn', path: SG.path }, agree: true,
       /* The device as this browser reports it, kept with the signature
          (SIGNED DOCUMENT SEAL, 2026-11-17). */
-      device: window.ADspaceSeal ? window.ADspaceSeal.device() : undefined };
+      device: window.ADspaceSeal ? window.ADspaceSeal.device() : undefined,
+      figures: Q && Q.figures || undefined };
   }
   /* The code goes to the billing contact's email, made by the server; the
      page is told where it went. Send again rests a minute after each. */
@@ -1952,6 +1957,11 @@
     document.documentElement.setAttribute('lang', lang === 'zh' ? 'zh' : 'en');
     if ($('langToggle')) $('langToggle').textContent = t().lang;
     if (paint.lost) { cover(t().lostT, t().lostP, true, 'linkoff'); return; }
+    if (paint.locked) {
+      var lw = window.ADspaceWords.of({ en: {}, zh: {} })[lang === 'zh' ? 'zh' : 'en'];
+      cover(lw.lockedTitle, window.ADspaceWords.lockedLine(lw, paint.locked, lw.keyLockedText), false, 'clock');
+      return;
+    }
     if (!CAT && !Q) { if (paint.off) cover(t().offT, t().offP, false, 'alert'); return; }
     if (!BOOKS[termsId()]) {
       if (!paint.terms) {
@@ -2205,6 +2215,8 @@
     db.rpc('quote_website_read', { p_key: k }).then(function (r) {
       var d = r && r.data;
       if (r.error || !d) { paint.off = true; Q = null; CAT = null; paint(); return; }
+      /* Too many keys tried from this address (KEY TRIES, 2026-12-10). */
+      if (d.error === 'locked') { paint.locked = d.minutes || 15; paint(); return; }
       if (d.error) { paint.lost = true; paint(); return; }
       Q = d; paint();
       if (then) then(); else window.scrollTo(0, 0);
