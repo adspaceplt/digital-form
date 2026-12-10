@@ -172,7 +172,7 @@ begin
        the beat this check reads at 08:20 is the night's last try. */
     select case when b.job is null or b.ran_at < v_night then 'the nightly read from Bukku did not run'
                 when not b.ok then 'the nightly read from Bukku failed: ' || coalesce(b.detail, 'no reason given')
-                when b.partly then 'the nightly read from Bukku did not finish, as Bukku asked the portal to slow down' end
+                when b.partly then 'the nightly read from Bukku did not finish, as Bukku limited the number of requests, and will continue tonight' end
       into v_bukku
       from (select 1) one left join public.job_beats b on b.job = 'bukku-nightly';
     end if;
