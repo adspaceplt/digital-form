@@ -51,7 +51,7 @@
     'bad-payee_name': 'Enter the payee name.', 'bad-bank_name': 'Choose a bank.', 'bad-bank_account': 'Enter the account number, digits only.',
     'bad-swift': 'Enter a SWIFT code of 8 or 11 letters or digits.', 'bad-bank_address': 'Enter a bank address of up to 300 characters.',
     'incomplete': 'Approve once the details, the payment term and the bank account are saved.',
-    'own-bank': 'You changed the bank details. Ask another colleague to approve them.',
+    'own-bank': 'You changed the bank details. Ask another colleague to approve this supplier.',
     'no-email': 'Save the supplier\'s email first.', 'not-active': 'Approve the supplier first.',
     'bad-document': 'This letter is void or no longer belongs to this supplier. Choose another letter.', 'bad-purpose': 'Choose a template.',
     'bad-subject': window.ADspaceWords.line.subject, 'bad-body': window.ADspaceWords.line.message,

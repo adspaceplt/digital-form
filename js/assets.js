@@ -121,8 +121,8 @@
     'not-accepted': 'Record a payment once the colleague has accepted the decision.',
     'not-latest': 'Undo the latest payment first.',
     'own-report': 'This damage report is about you. Ask another colleague to act on it.',
-    'own': 'This asset is assigned to you. Ask another colleague to receive it back.',
-    'own-recommendation': 'You recommended this decision. Ask another admin to decide.',
+    'own': 'This asset is assigned to you. Ask another colleague to return it.',
+    'own-recommendation': 'You made this recommendation. Ask another admin to decide.',
     'bad-file': 'A file is no longer available. Remove it and add it again.'
   };
   /* A report about the reader is settled by someone else (`own-report`):
