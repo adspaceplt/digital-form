@@ -13109,3 +13109,8 @@ The feedback request emails (Service rating and Performance review, each in Engl
 ### 2026-12-10 · Quote emails on templates (audit 2 release 13.7)
 
 A website request's Ask for details (English and 中文) moves into `templates` as `quote.details` (subject and message) and `quote.details.button` (the button's words as body), in `en` and `zh` (`2026-12-10-quote-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (the button part named Button label, as 13.6); `quote_details_words` fills the version in force. Held by `quoteemailtplsql`.
+
+
+### 2026-12-10 · Pos emails on templates (audit 2 release 13.8)
+
+A payment's link and receipt emails (English) move into `templates` as `pos.link` and `pos.receipt` (subject and message) and `pos.link.button` (the link's button words as body; the receipt has no button and no key) (`2026-12-10-pos-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (the receipt's button null; the button part named Button label, as 13.6); `pos_mail` fills the version in force, its answer word for word the same. Held by `posemailtplsql`.

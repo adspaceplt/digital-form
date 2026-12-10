@@ -49,8 +49,9 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   recorded in Bukku on the row, with Record in Bukku again in its ⋯. The
   receipt goes by itself where the payer's email is known and Automatic
   emails is on.
-- The two emails (link, receipt) are templates (`pos_email_templates`,
-  Settings, Templates, Emails, Client email templates, Payments; fields
+- The two emails (link, receipt) are templates (`templates` rows
+  `pos.link`, `pos.link.button` and `pos.receipt`, English, release 13.8,
+  2026-12-10; Settings, Templates, Emails, Client email templates, Payments; fields
   `template_fields('pos')`), filled by `pos_mail`, sent from the finance
   sender through `_shared/mail.ts` and filed in Messages (`system_emails`
   kinds `pos_link`, `pos_receipt`, read at Clients: Billing View). The link
