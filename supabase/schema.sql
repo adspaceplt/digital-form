@@ -24087,25 +24087,6 @@ revoke all on function public.supplier_number_ok(text, boolean) from public, ano
 -- drop the eight functions and the two tables.
 -- ===========================================================================
 
-create table if not exists public.supplier_email_templates (
-  purpose     text primary key check (purpose in ('approved', 'document')),
-  subject     text not null,
-  body        text not null,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references public.team_members(id) on delete set null
-);
-alter table public.supplier_email_templates enable row level security;
-revoke all on table public.supplier_email_templates from public, anon, authenticated;
-
-insert into public.supplier_email_templates (purpose, subject, body)
-select x.purpose, x.subject, x.body from (values
-  ('approved', 'Supplier registration approved · ADspace',
-   E'Dear {contact name},\n\nThank you for completing your supplier registration. {supplier name} is now an approved supplier of ADSPACE PLT under Supplier ID {supplier id}.\n\nPayment is made on {payment term} terms in {currency}.\n\nYours sincerely,\n{sender name}\nADSPACE PLT'),
-  ('document', '{document title} {document reference} · ADspace',
-   E'Dear {contact name},\n\nPlease find attached our {document title} {document reference} for {supplier name} (Supplier ID {supplier id}), dated {document date}.\n\nYours sincerely,\n{sender name}\nADSPACE PLT')
-) as x (purpose, subject, body)
-where not exists (select 1 from public.supplier_email_templates);
-
 create table if not exists public.supplier_emails (
   id            uuid primary key default gen_random_uuid(),
   supplier_id   uuid references public.suppliers(id) on delete set null,
@@ -29910,26 +29891,6 @@ create unique index if not exists invoice_emails_provider_idx on public.invoice_
 alter table public.invoice_emails enable row level security;
 revoke all on table public.invoice_emails from public, anon, authenticated;
 
-create table if not exists public.invoice_email_template (
-  id            int primary key default 1 check (id = 1),
-  subject_one   text not null,
-  subject_many  text not null,
-  body          text not null,
-  legal         text not null default '',
-  disclaimer    text not null default '',
-  updated_at    timestamptz not null default now(),
-  updated_by    uuid references public.team_members(id) on delete set null
-);
-alter table public.invoice_email_template enable row level security;
-revoke all on table public.invoice_email_template from public, anon, authenticated;
-
-insert into public.invoice_email_template (id, subject_one, subject_many, body, legal, disclaimer)
-select 1, 'Payment reminder · Invoice {invoice no}', 'Payment reminder · {count} overdue invoices',
-  E'Dear {contact name},\n\nThis is a reminder that payment of {total} for {client} is now overdue.\n\n{invoices}\n\nWe would be grateful if payment could be arranged at your earliest convenience. If payment has already been made, please disregard this email.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\nADspace Finance',
-  'Legal note: All services rendered will be invoiced accordingly unless a written cancellation is provided and acknowledged in advance. All invoices must be settled promptly to avoid overdue interest charges.',
-  'This email and any attachment are private and confidential and intended solely for the addressee. If you have received it in error, please notify einvoice@adspacestudios.com and delete it. Any use, copying or disclosure by anyone else is not permitted.'
-where not exists (select 1 from public.invoice_email_template);
-
 /* Who a client's reminder goes to: the billing contact, else the live main
    contact, with their salutation; the finance email to copy where it
    differs; the registered name, else the brand. Internal. */
@@ -30104,22 +30065,6 @@ select 'quote_wa_day', date '2023-08-14', 30
 -- ROLLBACK: invoice_email_begin from OVERDUE INVOICE REMINDERS again, and the
 -- three seeds written back where they hold this file's words.
 -- ===========================================================================
-
-update public.invoice_email_template x set body =
-  E'Dear {contact name},\n\nThis is a reminder that payment of {total} due from {client} is now overdue.\n\n{invoices}\n\nWe would be grateful if payment could be arranged at your earliest convenience. If payment has already been made, please disregard this email.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\nADspace Finance',
-  updated_at = now()
- where x.id = 1 and x.body =
-  E'Dear {contact name},\n\nThis is a reminder that payment of {total} for {client} is now overdue.\n\n{invoices}\n\nWe would be grateful if payment could be arranged at your earliest convenience. If payment has already been made, please disregard this email.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\nADspace Finance';
-update public.invoice_email_template x set legal =
-  'Legal note: All services rendered will be invoiced accordingly unless a written cancellation is provided and acknowledged in advance. All invoices are to be settled in accordance with the agreed payment terms.',
-  updated_at = now()
- where x.id = 1 and x.legal =
-  'Legal note: All services rendered will be invoiced accordingly unless a written cancellation is provided and acknowledged in advance. All invoices must be settled promptly to avoid overdue interest charges.';
-update public.invoice_email_template x set disclaimer =
-  'This email and any attachments are confidential and may be privileged. If you are not the intended recipient, please do not disclose, copy or rely on it; notify the sender and delete it from your system.',
-  updated_at = now()
- where x.id = 1 and x.disclaimer =
-  'This email and any attachment are private and confidential and intended solely for the addressee. If you have received it in error, please notify einvoice@adspacestudios.com and delete it. Any use, copying or disclosure by anyone else is not permitted.';
 
 
 -- END OF OVERDUE REMINDER WORDING --------------------------------------------
@@ -32427,27 +32372,6 @@ insert into public.app_settings (key, from_date, value)
 select 'client_email_on', date '2023-08-14', 0
  where not exists (select 1 from public.app_settings s where s.key = 'client_email_on');
 
-create table if not exists public.client_email_templates (
-  kind        text primary key check (kind in ('quotation', 'offer', 'letter')),
-  subject     text not null,
-  body        text not null,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references public.team_members(id) on delete set null
-);
-alter table public.client_email_templates enable row level security;
-revoke all on table public.client_email_templates from public, anon, authenticated;
-
-insert into public.client_email_templates (kind, subject, body)
-select x.kind, x.subject, x.body from (values
-  ('quotation', 'Quotation {document reference} · ADspace',
-   E'Dear {contact name},\n\nThank you for your interest in ADspace. Please find attached our Quotation {document reference} for {client name}, dated {document date} and valid until {valid until}.\n\nShould you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\nADSPACE PLT'),
-  ('offer', 'Letter of Offer {document reference} · ADspace',
-   E'Dear {contact name},\n\nPlease find attached our Letter of Offer {document reference} for {client name}, dated {document date}.\n\nKindly sign the acceptance page and return it to us to confirm.\n\nYours sincerely,\n{sender name}\nADSPACE PLT'),
-  ('letter', '{document title} {document reference} · ADspace',
-   E'Dear {contact name},\n\nPlease find attached our {document title} {document reference} for {client name}, dated {document date}.\n\nYours sincerely,\n{sender name}\nADSPACE PLT')
-) as x (kind, subject, body)
-where not exists (select 1 from public.client_email_templates);
-
 create table if not exists public.client_emails (
   id            uuid primary key default gen_random_uuid(),
   client_id     uuid references public.clients(id) on delete set null,
@@ -33583,25 +33507,6 @@ do $$ begin
   end if;
 end $$;
 
-create table if not exists public.invoice_send_template (
-  id            int primary key default 1 check (id = 1),
-  subject_one   text not null,
-  subject_many  text not null,
-  body          text not null,
-  legal         text not null default '',
-  disclaimer    text not null default '',
-  updated_at    timestamptz not null default now(),
-  updated_by    uuid references public.team_members(id)
-);
-alter table public.invoice_send_template enable row level security;
-revoke all on table public.invoice_send_template from public, anon, authenticated;
-
-insert into public.invoice_send_template (id, subject_one, subject_many, body, legal, disclaimer)
-select 1, 'Invoice {invoice no} · ADspace', '{count} invoices · ADspace',
-  E'Dear {contact name},\n\nPlease find below the details of invoice {invoice no} for {client}, with a total of {total} due.\n\n{invoices}\n\nThe invoice may be viewed and downloaded through View PDF. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\nADspace Finance',
-  '', coalesce((select r.disclaimer from public.invoice_email_template r where r.id = 1), '')
-where not exists (select 1 from public.invoice_send_template);
-
 
 create or replace function public.invoice_reminders(p_contacts bigint[])
 returns jsonb
@@ -33878,12 +33783,6 @@ drop function if exists public.invoice_mail_begin(text, uuid, uuid, bigint, text
 --
 -- ROLLBACK: the seed written back where the message holds this file's words.
 -- ===========================================================================
-
-update public.invoice_send_template x set body =
-  E'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n{invoices}\n\nTo view or download the invoice, please select View PDF above. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\nADspace Finance',
-  updated_at = now()
- where x.id = 1 and x.body =
-  E'Dear {contact name},\n\nPlease find below the details of invoice {invoice no} for {client}, with a total of {total} due.\n\n{invoices}\n\nThe invoice may be viewed and downloaded through View PDF. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\nADspace Finance';
 
 -- END OF INVOICE EMAIL WORDING -----------------------------------------------
 
@@ -42113,22 +42012,6 @@ grant execute on function public.quotation_withdraw_undo(uuid) to authenticated;
 -- END OF QUOTATION WAYS OUT ----------------------------------------------------
 
 -- VERIFICATION CODE TEMPLATE — the one editable email for every code the portal sends.
-
-create table if not exists public.code_email_template (
-  id         integer primary key default 1 check (id = 1),
-  subject    text not null,
-  body       text not null,
-  foot       text not null default '',
-  updated_at timestamptz not null default now(),
-  updated_by uuid
-);
-alter table public.code_email_template enable row level security;
-revoke all on table public.code_email_template from public, anon, authenticated;
-insert into public.code_email_template (id, subject, body, foot)
-select 1, 'Your ADspace verification code {purpose}',
-  E'Dear {name},\n\nPlease enter the following code {purpose}:\n\n{code}\n\nThe code expires in {minutes} minutes.\n\nYours sincerely,\nADspace',
-  'The code may be used once. If you did not request it, please disregard this email; nothing is signed without the code.'
-where not exists (select 1 from public.code_email_template);
 
 
 -- END OF VERIFICATION CODE TEMPLATE -------------------------------------------
@@ -52644,36 +52527,6 @@ end $$;
 -- stay.
 -- ===========================================================================
 
-create table if not exists public.feedback_email_templates (
-  kind        text not null check (kind in ('quick', 'review')),
-  lang        text not null check (lang in ('en', 'zh')),
-  subject     text not null,
-  body        text not null,
-  button      text not null,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references public.team_members(id) on delete set null,
-  primary key (kind, lang)
-);
-alter table public.feedback_email_templates enable row level security;
-revoke all on table public.feedback_email_templates from public, anon, authenticated;
-
-insert into public.feedback_email_templates (kind, lang, subject, body, button)
-select x.kind, x.lang, x.subject, x.body, x.button from (values
-  ('quick', 'en', 'Service rating · ADspace',
-   E'Dear {contact name},\n\nADspace would be grateful for your feedback on the services provided to {client name}. The form takes about one minute to complete.\n\nThis link is intended for {client name} only.',
-   'Rate your experience'),
-  ('review', 'en', 'Performance review · ADspace',
-   E'Dear {contact name},\n\nADspace would be grateful for your feedback on the services provided to {client name}. The form takes about three minutes to complete.\n\nThis link is intended for {client name} only.',
-   'Rate your experience'),
-  ('quick', 'zh', '服务评分 · ADspace',
-   E'尊敬的{contact name}：\n\nADspace诚邀您对其为{client name}提供的服务作出评价，填写约需一分钟。\n\n此链接仅供{client name}使用。',
-   '请评价您的体验'),
-  ('review', 'zh', '绩效评估 · ADspace',
-   E'尊敬的{contact name}：\n\nADspace诚邀您对其为{client name}提供的服务作出评价，填写约需三分钟。\n\n此链接仅供{client name}使用。',
-   '请评价您的体验')
-) as x (kind, lang, subject, body, button)
-where not exists (select 1 from public.feedback_email_templates);
-
 
 -- END OF FEEDBACK EMAIL TEMPLATES --------------------------------------------
 
@@ -52839,10 +52692,6 @@ revoke all on function public.campaign_options_posted_mail() from public, anon, 
 create or replace trigger campaign_options_posted_mail after update of state on public.campaign_options
   for each row execute function public.campaign_options_posted_mail();
 
-
-update public.feedback_email_templates
-   set subject = '服务表现评估 · ADspace'
- where kind = 'review' and lang = 'zh' and subject = '绩效评估 · ADspace';
 
 -- END OF TONE SWEEP 8 --------------------------------------------------------
 
@@ -56123,30 +55972,6 @@ insert into public.app_settings (key, from_date, value)
 select 'quote_details_close_days', date '2023-08-14', 7
  where not exists (select 1 from public.app_settings s where s.key = 'quote_details_close_days');
 
-create table if not exists public.quote_email_templates (
-  kind        text not null check (kind in ('details')),
-  lang        text not null check (lang in ('en', 'zh')),
-  subject     text not null,
-  body        text not null,
-  button      text not null,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references public.team_members(id) on delete set null,
-  primary key (kind, lang)
-);
-alter table public.quote_email_templates enable row level security;
-revoke all on table public.quote_email_templates from public, anon, authenticated;
-
-insert into public.quote_email_templates (kind, lang, subject, body, button)
-select x.kind, x.lang, x.subject, x.body, x.button from (values
-  ('details', 'en', 'Details needed for your quotation {reference}',
-   E'Dear {contact name},\n\nThank you for your quotation request for {brand}. To prepare your quotation, ADspace requires the following details:\n\n{details}\n\nPlease provide them by {reply by}.',
-   'Provide details'),
-  ('details', 'zh', '您的报价 {reference} 需补充资料',
-   E'尊敬的{contact name}：\n\n感谢您为{brand}申请报价。为拟定报价，ADspace需要以下资料：\n\n{details}\n\n请于{reply by}前提供。',
-   '提供资料')
-) as x (kind, lang, subject, body, button)
-where not exists (select 1 from public.quote_email_templates);
-
 
 -- A day the reader waits on, with its weekday: 20 Nov 2026 (Friday), or
 -- 2026年11月20日（星期五）.
@@ -58559,9 +58384,6 @@ alter table public.bukku_send_claims add constraint bukku_send_claims_claimed_by
 alter table public.campaigns drop constraint if exists campaigns_invoice_claimed_by_fkey;
 alter table public.campaigns add constraint campaigns_invoice_claimed_by_fkey
   foreign key (invoice_claimed_by) references public.team_members(id) on delete set null not valid;
-alter table public.code_email_template drop constraint if exists code_email_template_updated_by_fkey;
-alter table public.code_email_template add constraint code_email_template_updated_by_fkey
-  foreign key (updated_by) references public.team_members(id) on delete set null not valid;
 alter table public.creator_email_templates drop constraint if exists creator_email_templates_updated_by_fkey;
 alter table public.creator_email_templates add constraint creator_email_templates_updated_by_fkey
   foreign key (updated_by) references public.team_members(id) on delete set null not valid;
@@ -58778,9 +58600,6 @@ alter table public.delete_requests add constraint delete_requests_requested_by_f
 alter table public.guide_seen drop constraint if exists guide_seen_team_member_id_fkey;
 alter table public.guide_seen add constraint guide_seen_team_member_id_fkey
   foreign key (team_member_id) references public.team_members(id) on delete cascade not valid;
-alter table public.invoice_send_template drop constraint if exists invoice_send_template_updated_by_fkey;
-alter table public.invoice_send_template add constraint invoice_send_template_updated_by_fkey
-  foreign key (updated_by) references public.team_members(id) on delete set null not valid;
 alter table public.ops_due_requests drop constraint if exists ops_due_requests_asked_by_fkey;
 alter table public.ops_due_requests add constraint ops_due_requests_asked_by_fkey
   foreign key (asked_by) references public.team_members(id) on delete cascade not valid;
@@ -62518,31 +62337,28 @@ language sql stable set search_path = public as $$
 revoke all on function public.template_agency_fields(text) from public, anon, authenticated;
 
 /* The client family, copied once from the table it was kept in. */
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select 'client.' || c.kind, 'client', 'en', 1,
-       public.template_agency_fields(c.subject), public.template_agency_fields(c.body), 'live',
-       (c.updated_at at time zone 'Asia/Kuala_Lumpur')::date,
-       c.updated_by, c.updated_at, c.updated_at, c.updated_by, c.updated_at
-  from public.client_email_templates c
- where not exists (select 1 from public.templates x where x.key = 'client.' || c.kind);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'client', v.language, 1, v.subject, v.body, 'live', (now() at time zone 'Asia/Kuala_Lumpur')::date
+  from (values
+    ('client.letter', 'en', E'{document title} {document reference} · {agency}',
+      E'Dear {contact name},\n\nPlease find attached our {document title} {document reference} for {client '
+      || E'name}, dated {document date}.\n\nYours sincerely,\n{sender name}\n{agency legal name}'),
+    ('client.offer', 'en', E'Letter of Offer {document reference} · {agency}',
+      E'Dear {contact name},\n\nPlease find attached our Letter of Offer {document reference} for {client '
+      || E'name}, dated {document date}.\n\nKindly sign the acceptance page and return it to us to confirm.\n\n'
+      || E'Yours sincerely,\n{sender name}\n{agency legal name}'),
+    ('client.quotation', 'en', E'Quotation {document reference} · {agency}',
+      E'Dear {contact name},\n\nThank you for your interest in {agency}. Please find attached our Quotation '
+      || E'{document reference} for {client name}, dated {document date} and valid until {valid until}.\n\n'
+      || E'Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n'
+      || E'{agency legal name}')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
-update public.supplier_email_templates x
-   set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
- where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
 update public.email_templates x
    set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
  where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
-update public.invoice_email_template x
-   set subject_one = public.template_agency_fields(x.subject_one), subject_many = public.template_agency_fields(x.subject_many),
-       body = public.template_agency_fields(x.body)
- where (x.subject_one, x.subject_many, x.body) is distinct from
-       (public.template_agency_fields(x.subject_one), public.template_agency_fields(x.subject_many), public.template_agency_fields(x.body));
-update public.invoice_send_template x
-   set subject_one = public.template_agency_fields(x.subject_one), subject_many = public.template_agency_fields(x.subject_many),
-       body = public.template_agency_fields(x.body)
- where (x.subject_one, x.subject_many, x.body) is distinct from
-       (public.template_agency_fields(x.subject_one), public.template_agency_fields(x.subject_many), public.template_agency_fields(x.body));
 update public.creator_email_templates x
    set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
  where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
@@ -68533,22 +68349,9 @@ select 'linkedin', a.value, 'LinkedIn', public.agency('trading_name')
 on conflict (slug) do nothing;
 
 -- Supplier emails: Details request.
-alter table public.supplier_email_templates drop constraint if exists supplier_email_templates_purpose_check;
-alter table public.supplier_email_templates add constraint supplier_email_templates_purpose_check
-  check (purpose in ('approved', 'document', 'request'));
 alter table public.supplier_emails drop constraint if exists supplier_emails_purpose_check;
 alter table public.supplier_emails add constraint supplier_emails_purpose_check
   check (purpose in ('approved', 'document', 'request'));
-
-insert into public.supplier_email_templates (purpose, subject, body)
-values ('request', 'Supplier details requested · {agency}',
-  E'Dear {contact name},\n\n'
-  || E'To register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n'
-  || E'1. Open the form with the button below.\n2. Enter your company, contact and bank details.\n'
-  || E'3. Check the details and submit the form.\n\n'
-  || E'Please provide the details by {reply by}. Should you have any questions, please reply to this email.\n\n'
-  || E'Yours sincerely,\n{sender name}\n{agency legal name}')
-on conflict (purpose) do nothing;
 
 -- The quotation's email, version 2: the steps to confirm it.
 insert into public.templates (key, kind, language, version, subject, body, status, effective_from, published_at)
@@ -71816,16 +71619,9 @@ declare
   v_fn text;
 begin
   for r in select * from (values
-      ('client_email_templates', 'x.kind', array['subject', 'body']),
-      ('feedback_email_templates', $k$x.kind || '/' || x.lang$k$, array['subject', 'body', 'button']),
       ('hiring_email_templates', 'x.kind', array['subject', 'body']),
       ('creator_email_templates', 'x.purpose', array['subject', 'body', 'to_email']),
-      ('code_email_template', 'x.id', array['subject', 'body', 'foot']),
-      ('quote_email_templates', $k$x.kind || '/' || x.lang$k$, array['subject', 'body', 'button']),
-      ('supplier_email_templates', 'x.purpose', array['subject', 'body']),
       ('email_templates', 'x.id', array['subject', 'body']),
-      ('invoice_email_template', 'x.id', array['subject_one', 'subject_many', 'body', 'legal', 'disclaimer']),
-      ('invoice_send_template', 'x.id', array['subject_one', 'subject_many', 'body', 'legal', 'disclaimer']),
       ('doc_types', 'x.id', array['title', 'salutation', 'closing', 'body_en', 'body_zh', 'body_ms', 'fields', 'schedule']),
       ('health_wordings', 'x.version', array['care', 'terms']),
       ('feedback_questions', $k$x.kind || '/' || x.key$k$, array['text_en', 'text_zh', 'low_en', 'low_zh', 'high_en', 'high_zh']),
@@ -75634,29 +75430,6 @@ grant execute on function public.pos_account_set(bigint, text) to authenticated;
    templates, Payments): its link, by hand, and its receipt, by itself once
    paid. Their words are the agency's, never typed in pay-create or
    pay-hook. English alone, as every email. */
-create table if not exists public.pos_email_templates (
-  kind        text not null check (kind in ('link', 'receipt')),
-  lang        text not null check (lang in ('en')),
-  subject     text not null,
-  body        text not null,
-  button      text,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references public.team_members(id) on delete set null,
-  primary key (kind, lang)
-);
-alter table public.pos_email_templates enable row level security;
-revoke all on table public.pos_email_templates from public, anon, authenticated;
-
-insert into public.pos_email_templates (kind, lang, subject, body, button)
-select x.kind, x.lang, x.subject, x.body, x.button from (values
-  ('link', 'en', 'Payment of {amount} to {agency}',
-   E'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThis link is valid until {expires}.',
-   'Pay now'),
-  ('receipt', 'en', 'Payment received: {reference}',
-   E'Dear {name},\n\nThank you. We have received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.',
-   null)
-) as x (kind, lang, subject, body, button)
-where not exists (select 1 from public.pos_email_templates);
 
 
 /* An email's words for one payment, filled (pay-create, pay-hook: the
@@ -76329,30 +76102,6 @@ revoke all on table public.document_sign_codes from public, anon, authenticated;
 
 /* The two emails' words: the request to sign and the signed copy, edited
    in Settings › Templates › Emails (Client email templates, Signing). */
-create table if not exists public.docsign_email_templates (
-  kind        text not null check (kind in ('request', 'copy')),
-  lang        text not null check (lang in ('en')),
-  subject     text not null,
-  body        text not null,
-  button      text not null,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references public.team_members(id) on delete set null,
-  primary key (kind, lang)
-);
-alter table public.docsign_email_templates enable row level security;
-revoke all on table public.docsign_email_templates from public, anon, authenticated;
-insert into public.docsign_email_templates (kind, lang, subject, body, button)
-select x.kind, x.lang, x.subject, x.body, x.button from (values
-  ('request', 'en', 'Please sign: {document} ({reference})',
-   E'Dear {name},\n\n{issued by} of {agency} has issued the {document} ({reference}) for {company} to sign.\n\n'
-     || E'You will confirm your signature with a code sent to this email address.',
-   'Read and sign'),
-  ('copy', 'en', 'Signed copy: {document} ({reference})',
-   E'Dear {name},\n\nThe {document} ({reference}), signed by {signed by} on {signed on}, is confirmed and sealed. '
-     || E'Keep this copy for your records.\n\nIts Document ID is {document id}.',
-   'Download signed copy')
-) as x (kind, lang, subject, body, button)
-where not exists (select 1 from public.docsign_email_templates);
 
 
 /* An address shown on the signing page: its first letter and its domain. */
@@ -76823,25 +76572,6 @@ revoke all on table public.team_mails from public, anon, authenticated;
 /* The two emails' words (Settings, Templates, Emails, Team email
    templates). English alone, as every email. {list} is where the daily
    email's items stand. */
-create table if not exists public.team_email_templates (
-  kind        text not null check (kind in ('digest', 'urgent')),
-  lang        text not null check (lang in ('en')),
-  subject     text not null,
-  body        text not null,
-  button      text not null,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references public.team_members(id) on delete set null,
-  primary key (kind, lang)
-);
-alter table public.team_email_templates enable row level security;
-revoke all on table public.team_email_templates from public, anon, authenticated;
-
-insert into public.team_email_templates (kind, lang, subject, body, button)
-select x.kind, x.lang, x.subject, x.body, x.button from (values
-  ('digest', 'en', '{count} waiting for you', '{list}', 'Open Dashboard'),
-  ('urgent', 'en', 'To acknowledge: {item}', E'Dear {first name},\n\n{item} has been waiting for your acknowledgement since {since}.', 'Open')
-) as x (kind, lang, subject, body, button)
-where not exists (select 1 from public.team_email_templates);
 
 /* Where a notification opens in the console: the bell's push and the
    reminder emails read the one copy. */
@@ -81489,11 +81219,6 @@ grant execute on function public.ops_month_links_missing() to authenticated;
 -- version 4 holding version 2's words, live from that day.
 -- ===========================================================================
 
-update public.invoice_send_template set
-  body = replace(body, 'To view or download the invoice, please select View PDF above.', 'The invoice is available to view and download in this email.'),
-  updated_at = now()
- where id = 1 and position('To view or download the invoice, please select View PDF above.' in body) > 0;
-
 insert into public.templates (key, kind, language, version, subject, body, status, effective_from, published_at)
 select t.key, t.kind, t.language, 3, t.subject,
   replace(t.body, E'1. Open the quotation with the button below.\n', E'1. Open the quotation.\n'),
@@ -81502,14 +81227,6 @@ select t.key, t.kind, t.language, 3, t.subject,
  where t.key = 'client.quotation' and t.language = 'en' and t.version = 2 and t.status = 'live'
    and position(E'1. Open the quotation with the button below.\n' in t.body) > 0
    and not exists (select 1 from public.templates x where x.key = 'client.quotation' and x.language = 'en' and x.version >= 3);
-
-update public.supplier_email_templates set
-  body = replace(body, E'1. Open the form with the button below.\n', E'1. Open the form.\n')
- where purpose = 'request' and position(E'1. Open the form with the button below.\n' in body) > 0;
-
-update public.pos_email_templates set
-  body = replace(body, 'Please pay {amount} using the button below.', 'Please make payment of {amount} through the payment link provided.')
- where kind = 'link' and lang = 'en' and position('Please pay {amount} using the button below.' in body) > 0;
 
 -- END OF PLAIN ACT IN EMAILS ------------------------------------------------
 
@@ -101116,13 +100833,27 @@ end $$;
 
 -- SUPPLIER EMAILS ON TEMPLATES -----------------------------------------------
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select 'supplier.' || s.purpose, 'supplier', 'en', 1, s.subject, s.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from public.supplier_email_templates s
- where not exists (select 1 from public.templates x where x.key = 'supplier.' || s.purpose);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'supplier', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('supplier.approved', 'en', E'Supplier registration approved · {agency}',
+      E'Dear {contact name},\n\nThank you for completing your supplier registration. {supplier name} is now an '
+      || E'approved supplier of {agency legal name} under Supplier ID {supplier id}.\n\n'
+      || E'Payment is made on {payment term} terms in {currency}.\n\nYours sincerely,\n{sender name}\n'
+      || E'{agency legal name}'),
+    ('supplier.document', 'en', E'{document title} {document reference} · {agency}',
+      E'Dear {contact name},\n\nPlease find attached our {document title} {document reference} for {supplier '
+      || E'name} (Supplier ID {supplier id}), dated {document date}.\n\nYours sincerely,\n{sender name}\n'
+      || E'{agency legal name}'),
+    ('supplier.request', 'en', E'Supplier details requested · {agency}',
+      E'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} '
+      || E'requires your company and bank details.\n\n1. Open the form.\n'
+      || E'2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\n'
+      || E'Please provide the details by {reply by}. Should you have any questions, please reply to this email.\n'
+      || E'\nYours sincerely,\n{sender name}\n{agency legal name}')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 create or replace function public.supplier_email_templates_list()
 returns jsonb
@@ -103935,21 +103666,41 @@ select public.functions_tidy();
 alter table public.templates drop constraint if exists templates_body_check;
 alter table public.templates add constraint templates_body_check check (length(body) <= 20000);
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select p.key, 'invoice', 'en', 1, p.subject, p.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from (select 'reminder' as which, x.subject_one, x.subject_many, x.body, x.legal, x.disclaimer, x.updated_at, x.updated_by
-          from public.invoice_email_template x where x.id = 1
-        union all
-        select 'send', x.subject_one, x.subject_many, x.body, x.legal, x.disclaimer, x.updated_at, x.updated_by
-          from public.invoice_send_template x where x.id = 1) s
- cross join lateral (values ('invoice.' || s.which, s.subject_one, s.body),
-                            ('invoice.' || s.which || '.many', s.subject_many, ''),
-                            ('invoice.' || s.which || '.legal', '', coalesce(s.legal, '')),
-                            ('invoice.' || s.which || '.disclaimer', '', coalesce(s.disclaimer, ''))) p (key, subject, body)
- where not exists (select 1 from public.templates x where x.key = p.key);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'invoice', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('invoice.reminder', 'en', E'Payment reminder · Invoice {invoice no}',
+      E'Dear {contact name},\n\nThis is a reminder that payment of {total} due from {client} is now overdue.\n\n'
+      || E'{invoices}\n\nWe would be grateful if payment could be arranged at your earliest convenience. If '
+      || E'payment has already been made, please disregard this email.\n\n'
+      || E'Should you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n'
+      || E'{sign off},\n{agency} Finance'),
+    ('invoice.reminder.disclaimer', 'en', E'',
+      E'This email and any attachments are confidential and may be privileged. If you are not the intended '
+      || E'recipient, please do not disclose, copy or rely on it; notify the sender and delete it from your '
+      || E'system.'),
+    ('invoice.reminder.legal', 'en', E'',
+      E'Legal note: All services rendered will be invoiced accordingly unless a written cancellation is '
+      || E'provided and acknowledged in advance. All invoices are to be settled in accordance with the agreed '
+      || E'payment terms.'),
+    ('invoice.reminder.many', 'en', E'Payment reminder · {count} overdue invoices',
+      E''),
+    ('invoice.send', 'en', E'Invoice {invoice no} · {agency}',
+      E'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n'
+      || E'{invoices}\n\nThe invoice is available to view and download in this email. Kindly arrange payment by '
+      || E'the due date.\n\nShould you have any questions, please reply to this email.\n\n'
+      || E'Thank you for your continued support.\n\n{sign off},\n{agency} Finance'),
+    ('invoice.send.disclaimer', 'en', E'',
+      E'This email and any attachments are confidential and may be privileged. If you are not the intended '
+      || E'recipient, please do not disclose, copy or rely on it; notify the sender and delete it from your '
+      || E'system.'),
+    ('invoice.send.legal', 'en', E'',
+      E''),
+    ('invoice.send.many', 'en', E'{count} invoices · {agency}',
+      E'')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 /* An invoice email's words in force on a day, as the old row's keys: the
    one invoice's subject and the body, the several invoices' subject, the
@@ -106403,15 +106154,18 @@ select public.functions_tidy();
 
 -- CODE EMAIL ON TEMPLATES ----------------------------------------------------
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select p.key, 'code', 'en', 1, p.subject, p.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from public.code_email_template s
- cross join lateral (values ('code', s.subject, s.body), ('code.foot', '', coalesce(s.foot, ''))) p (key, subject, body)
- where s.id = 1
-   and not exists (select 1 from public.templates x where x.key = p.key);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'code', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('code', 'en', E'Your {agency} verification code {purpose}',
+      E'Dear {name},\n\nPlease enter the following code {purpose}:\n\n{code}\n\n'
+      || E'The code expires in {minutes} minutes.\n\nYours sincerely,\n{agency}'),
+    ('code.foot', 'en', E'',
+      E'The code may be used once. If you did not request it, please disregard this email; nothing is signed '
+      || E'without the code.')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 create or replace function public.code_email_template_get()
 returns jsonb
@@ -107706,15 +107460,32 @@ select public.functions_tidy();
 
 -- FEEDBACK EMAILS ON TEMPLATES -----------------------------------------------
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select p.key, 'feedback', s.lang, 1, p.subject, p.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from public.feedback_email_templates s
- cross join lateral (values ('feedback.' || s.kind, s.subject, s.body),
-                            ('feedback.' || s.kind || '.button', '', s.button)) p (key, subject, body)
- where not exists (select 1 from public.templates x where x.key = p.key and x.language = s.lang);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'feedback', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('feedback.quick', 'en', E'Service rating · {agency}',
+      E'Dear {contact name},\n\n{agency} would be grateful for your feedback on the services provided to '
+      || E'{client name}. The form takes about one minute to complete.\n\n'
+      || E'This link is intended for {client name} only.'),
+    ('feedback.quick', 'zh', E'服务评分 · {agency}',
+      E'尊敬的{contact name}：\n\n{agency}诚邀您对其为{client name}提供的服务作出评价，填写约需一分钟。\n\n此链接仅供{client name}使用。'),
+    ('feedback.quick.button', 'en', E'',
+      E'Rate your experience'),
+    ('feedback.quick.button', 'zh', E'',
+      E'请评价您的体验'),
+    ('feedback.review', 'en', E'Performance review · {agency}',
+      E'Dear {contact name},\n\n{agency} would be grateful for your feedback on the services provided to '
+      || E'{client name}. The form takes about three minutes to complete.\n\n'
+      || E'This link is intended for {client name} only.'),
+    ('feedback.review', 'zh', E'服务表现评估 · {agency}',
+      E'尊敬的{contact name}：\n\n{agency}诚邀您对其为{client name}提供的服务作出评价，填写约需三分钟。\n\n此链接仅供{client name}使用。'),
+    ('feedback.review.button', 'en', E'',
+      E'Rate your experience'),
+    ('feedback.review.button', 'zh', E'',
+      E'请评价您的体验')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 create or replace function public.feedback_email_templates_get()
 returns jsonb
@@ -108093,15 +107864,21 @@ select public.functions_tidy();
 
 -- QUOTE EMAILS ON TEMPLATES --------------------------------------------------
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select p.key, 'quote', s.lang, 1, p.subject, p.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from public.quote_email_templates s
- cross join lateral (values ('quote.' || s.kind, s.subject, s.body),
-                            ('quote.' || s.kind || '.button', '', s.button)) p (key, subject, body)
- where not exists (select 1 from public.templates x where x.key = p.key and x.language = s.lang);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'quote', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('quote.details', 'en', E'Details needed for your quotation {reference}',
+      E'Dear {contact name},\n\nThank you for your quotation request for {brand}. To prepare your quotation, '
+      || E'{agency} requires the following details:\n\n{details}\n\nPlease provide them by {reply by}.'),
+    ('quote.details', 'zh', E'您的报价 {reference} 需补充资料',
+      E'尊敬的{contact name}：\n\n感谢您为{brand}申请报价。为拟定报价，{agency}需要以下资料：\n\n{details}\n\n请于{reply by}前提供。'),
+    ('quote.details.button', 'en', E'',
+      E'Provide details'),
+    ('quote.details.button', 'zh', E'',
+      E'提供资料')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 create or replace function public.quote_email_templates_get()
 returns jsonb
@@ -108238,16 +108015,20 @@ select public.functions_tidy();
 
 -- POS EMAILS ON TEMPLATES ----------------------------------------------------
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select p.key, 'pos', s.lang, 1, p.subject, p.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from public.pos_email_templates s
- cross join lateral (values ('pos.' || s.kind, s.subject, s.body),
-                            ('pos.' || s.kind || '.button', '', s.button)) p (key, subject, body)
- where p.body is not null
-   and not exists (select 1 from public.templates x where x.key = p.key and x.language = s.lang);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'pos', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('pos.link', 'en', E'Payment of {amount} to {agency}',
+      E'Dear {name},\n\nPlease make payment of {amount} through the payment link provided. Your reference is '
+      || E'{reference}.\n\nThis link is valid until {expires}.'),
+    ('pos.link.button', 'en', E'',
+      E'Pay now'),
+    ('pos.receipt', 'en', E'Payment received: {reference}',
+      E'Dear {name},\n\nThank you. We have received your payment of {amount} by {method} on {paid on}.\n\n'
+      || E'Your reference is {reference}.')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 create or replace function public.pos_email_templates_get()
 returns jsonb
@@ -108371,15 +108152,22 @@ select public.functions_tidy();
 
 -- DOCSIGN EMAILS ON TEMPLATES ------------------------------------------------
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select p.key, 'docsign', s.lang, 1, p.subject, p.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from public.docsign_email_templates s
- cross join lateral (values ('docsign.' || s.kind, s.subject, s.body),
-                            ('docsign.' || s.kind || '.button', '', s.button)) p (key, subject, body)
- where not exists (select 1 from public.templates x where x.key = p.key and x.language = s.lang);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'docsign', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('docsign.copy', 'en', E'Signed copy: {document} ({reference})',
+      E'Dear {name},\n\nThe {document} ({reference}), signed by {signed by} on {signed on}, is confirmed and '
+      || E'sealed. Keep this copy for your records.\n\nIts Document ID is {document id}.'),
+    ('docsign.copy.button', 'en', E'',
+      E'Download signed copy'),
+    ('docsign.request', 'en', E'Please sign: {document} ({reference})',
+      E'Dear {name},\n\n{issued by} of {agency} has issued the {document} ({reference}) for {company} to sign.\n'
+      || E'\nYou will confirm your signature with a code sent to this email address.'),
+    ('docsign.request.button', 'en', E'',
+      E'Read and sign')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 create or replace function public.docsign_email_templates_get()
 returns jsonb
@@ -108523,15 +108311,20 @@ select public.functions_tidy();
 
 -- TEAM EMAILS ON TEMPLATES ---------------------------------------------------
 
-insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                              created_by_id, created_at, updated_at, published_by_id, published_at)
-select p.key, 'team', s.lang, 1, p.subject, p.body, 'live',
-       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
-       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
-  from public.team_email_templates s
- cross join lateral (values ('team.' || s.kind, s.subject, s.body),
-                            ('team.' || s.kind || '.button', '', s.button)) p (key, subject, body)
- where not exists (select 1 from public.templates x where x.key = p.key and x.language = s.lang);
+-- Seeded as the words stood when the old table went (OLD EMAIL TEMPLATE TABLES DROPPED, 2026-12-10).
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select v.key, 'team', v.language, 1, v.subject, v.body, 'live', (now() at time zone public.agency_tz())::date
+  from (values
+    ('team.digest', 'en', E'{count} waiting for you',
+      E'{list}'),
+    ('team.digest.button', 'en', E'',
+      E'Open Dashboard'),
+    ('team.urgent', 'en', E'To acknowledge: {item}',
+      E'Dear {first name},\n\n{item} has been waiting for your acknowledgement since {since}.'),
+    ('team.urgent.button', 'en', E'',
+      E'Open')
+  ) v (key, language, subject, body)
+ where not exists (select 1 from public.templates x where x.key = v.key and x.language = v.language);
 
 create or replace function public.team_email_templates_get()
 returns jsonb
@@ -108659,5 +108452,27 @@ revoke all on function public.team_mail_claim() from public, anon, authenticated
 grant execute on function public.team_mail_claim() to service_role;
 
 -- END OF TEAM EMAILS ON TEMPLATES --------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- OLD EMAIL TEMPLATE TABLES DROPPED (audit 2, release 13.11; 2026-12-10): see
+-- supabase/migrations/2026-12-10-old-email-template-tables-dropped.sql.
+-- ===========================================================================
+
+-- OLD EMAIL TEMPLATE TABLES DROPPED ------------------------------------------
+
+drop table if exists public.supplier_email_templates;
+drop table if exists public.invoice_email_template;
+drop table if exists public.invoice_send_template;
+drop table if exists public.client_email_templates;
+drop table if exists public.code_email_template;
+drop table if exists public.feedback_email_templates;
+drop table if exists public.quote_email_templates;
+drop table if exists public.pos_email_templates;
+drop table if exists public.docsign_email_templates;
+drop table if exists public.team_email_templates;
+
+-- END OF OLD EMAIL TEMPLATE TABLES DROPPED -----------------------------------
 
 select public.functions_tidy();

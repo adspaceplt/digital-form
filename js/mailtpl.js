@@ -10,9 +10,8 @@
  *   ADspaceMailTpl.may(rec)              whether the reader may open them
  *   ADspaceMailTpl.count(rec)            the line under its Settings row
  *
- * The words stay where each sender reads them (supplier_email_templates,
- * client_email_templates, email_templates, the two invoice tables,
- * creator_email_templates, code_email_template): each template saves
+ * The words are kept in the one template store (`templates`, a version a
+ * save), the free-form ones in email_templates: each template saves
  * through its own function,
  * which refuses a field its sender cannot fill (template_check). The fields
  * a template may hold are the database's (template_fields_all), shown as
@@ -68,7 +67,7 @@
      Access or Business settings, every other at Business settings. */
   function mayRec(rec) { return rec === 'suppliers' ? sup() : biz(); }
   /* A client's feedback request (2026-11-24): its subject, message and
-     button (feedback_email_templates). Every email is in English alone
+     button (`templates` feedback.<kind> and its .button). Every email is in English alone
      (the user, 2026-11-28: "email we only do one, all in international
      English. No Chinese email."): the 中文 rows stay stored, never sent and
      never offered here. */
