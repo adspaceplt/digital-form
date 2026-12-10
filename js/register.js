@@ -1462,7 +1462,9 @@
   /* Every type, offered or not; Issue keeps the offered ones. */
   function readTypes(then) {
     Promise.all([
-      db.from('doc_types').select('*').order('position').order('name'),
+      /* Every type with its words from the template store (DOCUMENT TYPE
+         WORDING ON TEMPLATES, 2026-12-11), as the table's rows read. */
+      db.rpc('doc_types_read'),
       /* A type a template now issues (LETTERS ON TEMPLATES, 2026-12-05) is
          that template's, listed in Document templates alone; its row stays
          for the documents issued under it (QR, 2026-12-06). */

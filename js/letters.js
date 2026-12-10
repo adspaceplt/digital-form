@@ -76,7 +76,9 @@
 
   // ---- Reading ---------------------------------------------------------------
   function types(then) {
-    db.from('doc_types').select('*').order('position').order('name')
+    /* Every type with its words from the template store (DOCUMENT TYPE
+       WORDING ON TEMPLATES, 2026-12-11). */
+    db.rpc('doc_types_read')
       .then(function (r) { then(r.data || [], r.error); }).catch(function (e) { then([], e); });
   }
   function list(clientId, then) {

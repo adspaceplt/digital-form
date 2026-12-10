@@ -644,8 +644,14 @@
   var COVER = null, ROLES = {};
   function coverWords(ctx) {
     if (COVER) return Promise.resolve(COVER);
-    return ctx.db.from('doc_types').select('title, salutation, closing, body_en').eq('id', 'quote_cover').maybeSingle()
-      .then(function (r) { COVER = (r && r.data) || window.ADspaceQuotePdf.COVER; return COVER; })
+    /* The cover's words in force, from the template store (DOCUMENT TYPE
+       WORDING ON TEMPLATES, 2026-12-11). */
+    return ctx.db.rpc('doc_types_read')
+      .then(function (r) {
+        var c = ((r && Array.isArray(r.data) && r.data) || []).filter(function (t) { return t.id === 'quote_cover' && t.body_en != null; })[0];
+        COVER = c ? { title: c.title, salutation: c.salutation, closing: c.closing, body_en: c.body_en } : window.ADspaceQuotePdf.COVER;
+        return COVER;
+      })
       .catch(function () { return window.ADspaceQuotePdf.COVER; });
   }
   /* A colleague's role read by their id (`quotations.made_by_id`, a
