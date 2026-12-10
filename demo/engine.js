@@ -142,6 +142,8 @@
 
     doc_templates_list: '', doc_template_remove: 'p_id p_removed', doc_types_on_template: '',
 
+    doc_types_read: '',
+
     assets_list: '', asset_get: 'p_id', asset_save: 'p_id p_values p_expected', asset_delete: 'p_id p_ref',
     asset_assign: 'p_asset p_member p_on p_condition p_due p_files', asset_return: 'p_assignment p_on p_condition p_note p_files', asset_undo: 'p_kind p_id',
     assets_mine: '', asset_ack: 'p_assignment', asset_terms_ack: 'p_version', asset_types_list: '', asset_type_save: 'p_id p_name p_grp p_life',
@@ -16099,6 +16101,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
       docTypeFiled(ddt.name + ' · Deleted');
       persist();
       return Promise.resolve({ data: { ok: true }, error: null });
+    }
+
+    if (name === 'doc_types_read') {
+      if (!opsMe()) return Promise.resolve({ data: [], error: null });
+      var dtRows = (DB.doc_types || []).slice().sort(function (x, y) {
+        return (Number(x.position) || 0) - (Number(y.position) || 0) || String(x.name || '').localeCompare(String(y.name || ''));
+      }).map(function (x) { return Object.assign({}, x); });
+      return Promise.resolve({ data: dtRows, error: null });
     }
     if (name === 'doc_type_save' || name === 'doc_type_set_active') {
       var dtr = window.__refuseRpc && window.__refuseRpc[name];
