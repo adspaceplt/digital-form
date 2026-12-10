@@ -76,7 +76,7 @@
  * carries no Authorization header, and this function asks the database
  * about the caller itself.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { adsText, ageText, reachWithAges, facebookText, instagramText, periodWindow, refusalOf, insightOf, resultOf, setZone } from './shape.mjs';
 import { agencyProfile, zoneOffset } from '../_shared/agency.ts';
 import { cors, json } from '../_shared/cors.ts';

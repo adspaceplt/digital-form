@@ -41,7 +41,7 @@
  *          SUPABASE_ANON_KEY. Verify JWT off: the caller is asked here.
  */
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';

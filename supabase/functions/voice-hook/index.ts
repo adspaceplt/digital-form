@@ -38,8 +38,8 @@
  *          (sign-upload's: PutObject on private/*).
  * Verify JWT: OFF. ElevenLabs calls with no session.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
+import { AwsClient } from 'npm:aws4fetch@1.0.20';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 function text(body: string, status: number) {

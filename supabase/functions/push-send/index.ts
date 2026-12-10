@@ -17,7 +17,7 @@
  * Deploy:  supabase functions deploy push-send
  * Turn OFF "Verify JWT": the database's wake carries no token.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { send, vapidKeys } from './webpush.js';
 import { agencyProfile } from '../_shared/agency.ts';
 

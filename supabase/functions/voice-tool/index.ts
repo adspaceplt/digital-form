@@ -30,7 +30,7 @@
  *          header; unset, every call is refused).
  * Verify JWT: OFF. ElevenLabs calls with no session.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, fillAgencyAll } from '../_shared/agency.ts';
 

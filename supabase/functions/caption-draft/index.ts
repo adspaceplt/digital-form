@@ -27,7 +27,7 @@
  * A refusal the person can act on answers 200 with { error }, so the page
  * names it; a non-2xx is kept for a malformed request.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { platformsOf, platformRow, platformWord } from '../_shared/platforms.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';

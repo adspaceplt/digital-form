@@ -23,7 +23,7 @@
  * Secrets: RESEND_API_KEY, plus the platform's SUPABASE_URL and
  * SUPABASE_SERVICE_ROLE_KEY. Deploy with Verify JWT off.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { resend, sender, fileSent } from '../_shared/mail.ts';
 import { renderMail, TEAM_GROUPS as GROUPS, teamHref as href } from '../_shared/mailrender.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
