@@ -380,4 +380,4 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   (`wording_read`: the set in force today, the language asked where live,
   else English; a colleague reads all three, a portal client `ad-report`
   alone), a refused read never kept and never drawn as blanks.
-- Every cell a spreadsheet opens (a CSV download, a copy for payroll) passes `ADspaceWords.cell` (tab and line breaks as a space, a value starting a formula led by a quote) and a CSV row `ADspaceWords.csvRow`: one copy (Outstation's trips, Assets' deductions; SECURITY LOWS H, 2026-12-10).
+- Every cell a spreadsheet opens (a CSV download, a copy for payroll) passes `ADspaceAdmin.cell` (`js/admin.js`, the console's alone; tab and line breaks as a space, a value starting a formula led by a quote) and a CSV row `ADspaceAdmin.csvRow`: one copy (Outstation's trips, Assets' deductions; SECURITY LOWS H, 2026-12-10).

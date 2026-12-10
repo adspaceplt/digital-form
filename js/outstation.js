@@ -1315,7 +1315,7 @@
           last && t.ended_at ? C.clock(t.ended_at) : '', last && t.rating ? t.rating : '', i === 0 ? t.note || '' : '', last ? t.end_note || '' : '', s.note || '']);
       });
     });
-    var csv = rows.map(window.ADspaceWords.csvRow).join('\r\n');
+    var csv = rows.map(window.ADspaceAdmin.csvRow).join('\r\n');
     var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

@@ -1435,11 +1435,11 @@
   }
   var DED_HEAD = ['Employee ID', 'Name', 'Reference', 'Instalment', 'Amount (' + AGENCY.currency_sign + ')'];
   function dedCopy(btn) {
-    var payroll = [DED_HEAD].concat(dedRows()).map(function (r) { return r.map(window.ADspaceWords.cell).join('\t'); }).join('\n');
+    var payroll = [DED_HEAD].concat(dedRows()).map(function (r) { return r.map(window.ADspaceAdmin.cell).join('\t'); }).join('\n');
     window.ADspaceCopy.to(btn, payroll);
   }
   function dedDown() {
-    var csv = [DED_HEAD].concat(dedRows()).map(window.ADspaceWords.csvRow).join('\r\n');
+    var csv = [DED_HEAD].concat(dedRows()).map(window.ADspaceAdmin.csvRow).join('\r\n');
     var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
