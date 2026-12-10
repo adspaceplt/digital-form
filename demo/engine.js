@@ -219,8 +219,8 @@
     wa_recipients: '',
     wa_compose_prepare: 'p_to_kind p_to p_purpose p_ref',
     wa_sent_recently: 'p_to_kind p_to p_purpose p_ref p_template',
-    wa_send_begin: 'p_to_kind p_to p_purpose p_ref p_template p_lang p_category p_params p_again',
-    wa_send_done: 'p_id p_ok p_wa_id p_error',
+    wa_send_begin: 'p_actor p_to_kind p_to p_purpose p_ref p_template p_lang p_category p_params p_again',
+    wa_send_done: 'p_actor p_id p_ok p_wa_id p_error',
     wa_template_set: 'p_purpose p_name p_lang p_params p_category p_active',
     ai_script_left: '',
     ai_analysis_claim: 'p_client',
@@ -742,8 +742,8 @@
     bukku_invoice_set: 'p_budget_code', bukku_campaign_model_set: 'p_number', campaign_invoice_prep: 'p_campaign p_mode',
     campaign_invoice_take: 'p_campaign p_bukku p_number p_linked', campaign_invoice_unlink: 'p_campaign', campaign_invoice_read: 'p_campaign',
     client_ad_debtor_set: 'p_client p_contact p_code p_name',
-    quotation_invoices_of: 'p_id', quotation_invoice_prep: 'p_id p_cycle p_kind', quotation_invoice_done: 'p_id p_cycle p_kind p_bukku p_number p_amount',
-    quotation_invoice_link_prep: 'p_id p_cycle p_kind', quotation_invoice_link: 'p_id p_cycle p_kind p_bukku p_number p_amount', quotation_invoice_unlink: 'p_id p_cycle p_kind',
+    quotation_invoices_of: 'p_id', quotation_invoice_prep: 'p_id p_cycle p_kind', quotation_invoice_done: 'p_actor p_id p_cycle p_kind p_bukku p_number p_amount',
+    quotation_invoice_link_prep: 'p_id p_cycle p_kind', quotation_invoice_link: 'p_actor p_id p_cycle p_kind p_bukku p_number p_amount', quotation_invoice_unlink: 'p_id p_cycle p_kind',
     creator_earlier_job_add: 'p_creator p_ref', creator_earlier_job_remove: 'p_id p_restore', creator_bills_take: 'p_creator p_contact p_rows', creator_bills_due: '',
     creator_sheet_get: '', creator_sheet_set: 'p_on p_sheet p_tab', creator_sheet_state: 'p_creator', creator_sheet_claim: 'p_n', creator_sheet_done: 'p_id p_ok p_error',
     department_save: 'p_id p_name p_in_prize p_criteria',
@@ -21013,9 +21013,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
 
       if (name === 'wa_send_begin' || name === 'wa_send_done') {
-        if (!waMe || !waMe.id) return waNo('denied');
+
+        if (!waMe || !waMe.id || args.p_actor !== waMe.id) return waNo('denied');
         if (name === 'wa_send_done') {
-          var wd = (DB.wa_outbox || []).filter(function (x) { return x.id === args.p_id && x.state === 'sending' && x.created_by === waMe.name && x.to_kind; })[0];
+          var wd = (DB.wa_outbox || []).filter(function (x) { return x.id === args.p_id && x.state === 'sending' && (x.created_by_id || null) === waMe.id && x.to_kind; })[0];
           if (!wd) return waNo('not-found');
           wd.state = args.p_ok ? 'sent' : /^unknown:/.test(args.p_error || '') ? 'unknown' : 'failed';
           wd.wa_id = args.p_wa_id || null; wd.error = args.p_error || null; wd.sent_at = args.p_ok ? waNow : null;
@@ -21051,7 +21052,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 lang: args.p_lang || 'en', params: Array.isArray(args.p_params) ? args.p_params : [],
                 ref_kind: bPur === 'report' ? 'report' : bPur === 'creator' ? 'option' : bPur === 'feedback' || bPur === 'representative' || bPur === 'overdue' ? 'client' : ['approval', 'quotation', 'offer'].indexOf(bPur) > -1 ? bpd.ref_kind : null,
                 ref_id: ['report', 'creator', 'approval', 'quotation', 'offer', 'overdue'].indexOf(bPur) > -1 ? args.p_ref : bPur === 'feedback' || bPur === 'representative' ? bpd.client_id : null,
-                client_id: bpd.client_id, state: 'sending', wa_id: null, error: null, created_by: waMe.name, created_at: new Date().toISOString(),
+                client_id: bpd.client_id, state: 'sending', wa_id: null, error: null, created_by: waMe.name, created_by_id: waMe.id, created_at: new Date().toISOString(),
                 claimed_at: new Date().toISOString(), sent_at: null, tries: 1, to_kind: args.p_to_kind, to_id: args.p_to,
                 category: String(args.p_category || '').toLowerCase() || null });
               persist();
@@ -22136,7 +22137,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           description: pq.brand + ' · ' + pq.ref });
       }
       if (name === 'quotation_invoice_done') {
-        if (!bkMe || !opsAllowed('clients.billing', 'work')) return bkNo('denied');
+        if (!bkMe || args.p_actor !== bkMe.id || !opsAllowed('clients.billing', 'work')) return bkNo('denied');
         var dr = DB.quotation_invoices.filter(function (x) { return x.quotation_id === args.p_id && x.cycle === Number(args.p_cycle) && x.kind === args.p_kind; })[0];
         if (!dr) return bkOk();
         dr.claimed_at = null;
@@ -22151,6 +22152,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (name === 'quotation_invoice_link_prep' || name === 'quotation_invoice_link' || name === 'quotation_invoice_unlink') {
         if (!bkMe || !opsAllowed('clients.billing', 'work')) return bkNo('denied');
+        if (name === 'quotation_invoice_link' && args.p_actor !== bkMe.id) return bkNo('denied');
         var lq = qiQ(args.p_id), lk = args.p_kind, lc = Number(args.p_cycle);
         if (!/^(service|budget)$/.test(String(lk)) || !(lc >= 1 && lc <= 36)) return bkNo('bad-request');
         if (!lq || !scopeSeen(lq.client_id, 'work')) return bkNo('not-found');
@@ -27263,7 +27265,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (window.__bukkuDown) return bkR({ error: 'bukku-unreachable' });
               var hit = bql.filter(function (x) { return x.number.toUpperCase() === qlNum && x.contact_id === p.contact_id && x.status !== 'void'; })[0];
               if (!hit) return bkR({ error: 'no-invoice', number: qlNum });
-              return rpc('quotation_invoice_link', { p_id: bkb.quotation, p_cycle: bkb.cycle, p_kind: bkb.kind, p_bukku: hit.id, p_number: hit.number, p_amount: Number(hit.amount) }).then(function (t) {
+              return rpc('quotation_invoice_link', { p_actor: (opsMe() || {}).id, p_id: bkb.quotation, p_cycle: bkb.cycle, p_kind: bkb.kind, p_bukku: hit.id, p_number: hit.number, p_amount: Number(hit.amount) }).then(function (t) {
                 if (t.data && t.data.error) return bkR({ error: t.data.error, number: t.data.number, on: t.data.on });
                 return bkR({ ok: true, linked: true, number: hit.number, bukku: hit.id, amount: Number(hit.amount), currency: hit.currency_code || 'MYR',
                   state: hit.status === 'draft' ? 'draft' : Number(hit.balance) <= 0 ? 'paid' : 'issued' });
@@ -27275,7 +27277,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             return rpc('quotation_invoice_prep', { p_id: bkb.quotation, p_cycle: bkb.cycle, p_kind: bkb.kind }).then(function (r) {
               var p = r.data || {};
               if (p.error) return { data: p, error: null };
-              var fin = function (num) { return rpc('quotation_invoice_done', { p_id: bkb.quotation, p_cycle: bkb.cycle, p_kind: bkb.kind, p_bukku: num ? 7000 : null, p_number: num, p_amount: 0 }); };
+              var fin = function (num) { return rpc('quotation_invoice_done', { p_actor: (opsMe() || {}).id, p_id: bkb.quotation, p_cycle: bkb.cycle, p_kind: bkb.kind, p_bukku: num ? 7000 : null, p_number: num, p_amount: 0 }); };
               if (window.__bukkuDown) return fin(null).then(function () { return { data: { error: 'bukku-unreachable' }, error: null }; });
               var nosku = bkb.kind === 'service' && (p.lines || []).filter(function (l) { return !l.sku; })[0];
               if (nosku) return fin(null).then(function () { return { data: { error: 'no-sku', line: nosku.label }, error: null }; });
@@ -27959,14 +27961,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
               window.__waAsked.button_sent = wbBtn || undefined;
               if (t.header === 'DOCUMENT' && !wb.pdf) return { data: { error: 'bad-file' }, error: null };
 
-              return window.__rpc('wa_send_begin', { p_to_kind: wb.to_kind, p_to: wb.to_id, p_purpose: wb.purpose || 'message', p_ref: wb.ref || null,
+              return window.__rpc('wa_send_begin', { p_actor: (opsMe() || {}).id, p_to_kind: wb.to_kind, p_to: wb.to_id, p_purpose: wb.purpose || 'message', p_ref: wb.ref || null,
                 p_template: t.name, p_lang: t.language, p_category: t.category, p_params: vals, p_again: wb.again === true })
                 .then(function (br) {
               var brd = (br && br.data) || {};
               if (br && br.error) return { data: { error: 'needs-update' }, error: null };
               if (brd.error) return { data: brd.error === 'recent' ? { error: 'recent', recent: brd.recent } : { error: brd.error }, error: null };
               var ok = !window.__wa.error;
-              return window.__rpc('wa_send_done', { p_id: brd.id, p_ok: ok, p_wa_id: ok ? 'wamid.' + nid('m') : null, p_error: ok ? null : '400 131026 Message undeliverable' })
+              return window.__rpc('wa_send_done', { p_actor: (opsMe() || {}).id, p_id: brd.id, p_ok: ok, p_wa_id: ok ? 'wamid.' + nid('m') : null, p_error: ok ? null : '400 131026 Message undeliverable' })
                 .then(function () { return ok ? { data: Object.assign({ ok: true, to: pd.name }, odLeft), error: null } : { data: { error: window.__wa.error }, error: null }; });
                 });
               });
