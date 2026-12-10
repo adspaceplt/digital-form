@@ -408,3 +408,4 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   `tests/modshows.js`). A read made for a section's later visit (Content
   Review's list at boot, Bukku's readiness) is not made while its module
   is off.
+- Handed-over duties count a giver still active and not removed alone (`access_handover_jobs`), and a giver's role, exceptions, admin, active or removal changing composes each colleague holding their duties again (`access_handover_giver_changed`; SECURITY LOWS H, 2026-12-10).
