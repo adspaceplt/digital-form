@@ -3466,6 +3466,8 @@ function cardSlugFree(name, self, email) {
     if (name === 'doc_file_may') return docFileMay(a.p_doc, a.p_kind);
 
     if (name === 'doc_sign_read' || name === 'doc_sign_finish') {
+
+      if (window.__keyLocked) return { error: 'locked', minutes: window.__keyLocked };
       docSignSeed();
       var sk = String(a.p_key || ''), sid = Object.keys(DB.document_signing || {}).filter(function (k) { return DB.document_signing[k].sign_key === sk; })[0];
       var sg0 = sid && DB.document_signing[sid], sd0 = sid && (DB.documents || []).filter(function (x) { return x.id === sid; })[0];
@@ -25700,6 +25702,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
 
     if (name === 'namecard_get') {
+      if (window.__keyLocked) return Promise.resolve({ data: { error: 'locked', minutes: window.__keyLocked }, error: null });
       var nk = String(args && args.p_key || '').trim().toLowerCase();
       var nm = DB.team_members.filter(function (t) { return t.active && !t.removed_at && !t.system && t.card_key && t.card_key === nk && t.card_on !== false; })[0];
 

@@ -200,6 +200,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const kept = (data: any, error: unknown, owned = false) => {
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
+    if (data.error === 'locked') return json({ error: 'locked', minutes: Number(data.minutes) || 0 }, 429, origin);
     if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
     return stream(String(data.key || ''), owned ? String(data.client || '') : undefined);
   };
@@ -301,7 +302,9 @@ Deno.serve(async (req) => {
      answering the colleague as themselves; the file is under the
      document's own folder. */
   /* The signing link's own sealed copy (`docSignKey`): the service role
-     reads the document the link opens, once its copy is sealed. */
+     reads the document the link opens, once its copy is sealed. The
+     caller's address rides with it, so the link's key is counted against
+     the caller's own tries (KEY TRIES 2, 2026-12-10), as `quoteKey`'s. */
   if (body.document || body.docSignKey) {
     let id = '', kind = 'seal';
     // deno-lint-ignore no-explicit-any
@@ -310,7 +313,8 @@ Deno.serve(async (req) => {
       const sk = String(body.docSignKey);
       if (!/^[a-z0-9]{12}$/.test(sk)) return json({ error: 'bad_key' }, 400, origin);
       const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-      ({ data, error } = await admin.rpc('doc_sign_seal_key', { p_key: sk }));
+      const asCaller = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: await callerHeaders(req, admin) } });
+      ({ data, error } = await asCaller.rpc('doc_sign_seal_key', { p_key: sk }));
       id = data && data.client ? String(data.client).replace(/^documents\//, '') : '';
     } else {
       const auth = req.headers.get('Authorization') ?? '';
@@ -322,6 +326,7 @@ Deno.serve(async (req) => {
       ({ data, error } = await supa.rpc('doc_file_key', { p_doc: id, p_kind: kind }));
     }
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
+    if (data.error === 'locked') return json({ error: 'locked', minutes: Number(data.minutes) || 0 }, 429, origin);
     if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
     const key = String(data.key || '');
     const m = key.match(/^private\/documents\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.(jpg|png|pdf)$/);
@@ -345,7 +350,8 @@ Deno.serve(async (req) => {
     const qk = String(body.quoteKey);
     if (!/^[a-z0-9]{8}$/.test(qk)) return json({ error: 'bad_key' }, 400, origin);
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const { data, error } = await admin.rpc('quote_seal_key', { p_key: qk });
+    const asCaller = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: await callerHeaders(req, admin) } });
+    const { data, error } = await asCaller.rpc('quote_seal_key', { p_key: qk });
     return kept(data, error, true);
   }
 
