@@ -53,27 +53,19 @@
      once `privateMedia` is on (docs/S3-STORAGE.md §6). A page that has proved
      its link, code or sign-in asks `media-pass` for them before it draws a
      file, and they are set on the parent domain so the CDN receives them.
-     Stored addresses never change. The pass lasts thirty minutes (security
-     lows I, 2026-12-10: a removal ends it at the next ask) and is asked
-     again on a page load, a return to the tab and every two minutes while
-     the tab is shown, once under ten minutes are left; a file that fails in
-     the meantime asks again once and loads again, a video from the second
-     it was at.
+     Stored addresses never change. The pass lasts thirty minutes, asked
+     again with ten left; a file that fails asks once more and reloads.
      Each pass is held to the folders its caller may see (audit F3,
      2026-10-10): `passes` is one policy a folder, set on that folder's own
-     path so the browser sends it there alone; a colleague at every client
-     takes content/ on the root, one held to their own clients the folders
-     their scope reaches (`whole` says which). A pass is fresh only for the
-     proof it was asked with. */
+     path so the browser sends it there alone; a colleague's may be content/
+     whole (`whole`). A pass is fresh only for its proof. */
   var CONTENT = new RegExp('^' + CDN_AT + '\\/content\\/', 'i');
   var UNTIL = 'adspace-media-until';
   var FOR = 'adspace-media-for';
   var WHOLE = 'adspace-media-whole';
   var MIN = 60 * 1000;
-  /* Asked again with this much left, so a file never meets an ended pass. */
   var AHEAD = 10 * MIN;
-  /* Folders a file that would not open sat in, sent with a colleague's next
-     ask so their scope is asked for them first (a pass holds forty). */
+  /* Folders a colleague's file needed, asked for first. */
   var wanted = [];
   var proof = null;
   var inflight = null;
@@ -104,10 +96,8 @@
     document.cookie = name + '=' + value + scope() + '; path=' + (path || '/') + '; max-age=' + age + '; secure; samesite=lax';
   }
   var CF = ['CloudFront-Policy', 'CloudFront-Signature', 'CloudFront-Key-Pair-Id'];
-  /* The folders a pass was set on, kept in this browser (2026-10-12): a
-     client's link opened beside the console left its own three cookies on
-     that client's folder, and CloudFront refused the file once the browser
-     sent two of each. A new pass takes away every folder of the one before. */
+  /* The folders a pass was set on (2026-10-12): CloudFront refuses a file
+     sent two passes, so a new pass takes away the folders of the last. */
   var PATHS = 'adspace-media-paths';
   var FOLDER = /^\/content\/((creator\/)?[A-Za-z0-9-]{1,64}\/)?$/;
   function known() {
@@ -124,16 +114,10 @@
     var m = new RegExp('^' + CDN_AT + '(\\/content\\/(?:creator\\/)?[A-Za-z0-9-]{1,64}\\/)', 'i').exec(String(src || ''));
     return m ? m[1] : '';
   }
-  /* A colleague's pass covers the whole of content/ (2026-10-15, the user:
-     every file in the console stopped loading once a client's link was
-     opened in the same browser). A client page opened beside the console
-     leaves that pass alone and sets none of its own, since CloudFront
-     refuses a file sent two passes; the console, for its part, takes away
-     every folder a client page left before it asks, fresh or not. */
+  /* A client page beside a colleague's whole pass sets none of its own
+     (2026-10-15); the console takes away every folder a client page left
+     before it asks. */
   function colleague(p) { return !!p && !p.review && !p.campaign && !p.creator; }
-  /* A colleague's pass over the whole of content/, still good. A pass held
-     to a colleague's own clients is not one: a client page beside it asks
-     its own. */
   function whole() { return cookie(WHOLE) === '1'; }
   function teamPassLive() { return cookie(FOR) === tagOf({}) && whole() && until() - Date.now() > 5 * MIN; }
   function clearFolders() {
@@ -249,8 +233,6 @@
        cause, unless another page left its own cookies on the file's folder:
        those are taken away and the file is loaded once more. */
     var f = folderOf(src);
-    /* A colleague's pass held to their own clients may not name the file's
-       folder yet: that is asked for below, never taken for a missing file. */
     var unnamed = f && colleague(proof) && !whole() && known().indexOf(f) < 0 && wanted.indexOf(f) < 0;
     if (fresh(5 * MIN) && Date.now() - lastAsk < 60000 && !unnamed) {
       if (!f || known().indexOf(f) >= 0) return;
@@ -276,12 +258,8 @@
     setInterval(function () { if (document.visibilityState === 'visible') ask(false); }, 2 * MIN);
   }
 
-  /* Signing out takes the pass with it (second audit, item 7): the three
-     cookies on the root, on content/ and on every folder a pass was set on,
-     and the marks of when it ends and whom it was for. Left behind, they
-     kept the folders open in this browser until the pass ended after the
-     person had gone. A creator's page (`{ client: true }`) leaves a
-     colleague's live pass alone, as it never takes one away. */
+  /* Signing out takes the pass and its marks with it (second audit, item
+     7); a creator's page (`{ client: true }`) leaves a colleague's alone. */
   function forget(o) {
     if (o && o.client && teamPassLive()) return;
     CF.forEach(function (n) { put(n, '', 0); put(n, '', 0, '/content/'); });
