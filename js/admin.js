@@ -6478,7 +6478,9 @@
         /* A picture kept before pictures were drawn down (over 2 MB) is
            read again and drawn down, never reused (2026-11-03). */
         var heavy = hit && !f.isVideo && !(hit.bytes && hit.bytes <= 2 * 1024 * 1024);
-        if (hit && hit.url && !heavy) {
+        /* Only a web address is reused: a stored value is never drawn raw
+           (security audit, 10 Dec 2026). */
+        if (hit && window.ADspaceWords.absUrl(hit.url) && !heavy) {
           if (onProgress) onProgress(1);
           return { url: hit.url, reused: true, poster: hit.poster_url || null };
         }
@@ -6790,7 +6792,7 @@
                from it stands in. */
             return m.type === 'video'
               ? ADspaceMedia.tag(m.url, 'muted' + (m.poster ? ' poster="' + esc(m.poster) + '"' : ''))
-              : '<img src="' + m.url + '" alt="">';
+              : '<img src="' + esc(m.url) + '" alt="">';
           }).join('') +
           (d.media.length > 1 ? '<i>' + d.media.length + ' slides</i>' : '') +
         '</div>' +
