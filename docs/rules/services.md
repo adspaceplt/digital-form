@@ -607,7 +607,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (Source Website, nobody's), the
   quotation kept with `source` website, its key (`?q=`) and the brand typed
   (`contact.brand`, what the visitor reads back), five a contact a day
-  counted under a lock on each, only the selection keys the price reads
+  counted under a lock on each and five a day from one connection
+  (`quote_hits` `made`, taken once a quotation is made; `followtidysql`), only the selection keys the price reads
   kept, the number read as `wa_number` reads it (`quote_website_number`;
   `2026-10-15-quote-website-guards.sql`, audit S1, S2, I2). No rate is
   shown before the quotation (the user, 2026-11-25: "Prices after we

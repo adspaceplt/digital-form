@@ -19,7 +19,7 @@ End state: one codebase, one agency per install, never multi-tenant.
 | Measure | Count | Where |
 |---|---|---|
 | Tables | 211 (206 live; 5 created then dropped) | A |
-| Tables keyed on something other than a uuid | 65 (`bukku_links_gone` has no key) | A.3 |
+| Tables keyed on something other than a uuid | 64 (every table in public has a primary key, 2026-12-10) | A.3 |
 | Non-uuid links | 117: 20 matched by name/email/code in SQL, 15 Bukku ids, 65 copied colleague names, 17 other copied values | A.2 |
 | uuid columns with no FK | 89 (16 polymorphic) | A.2.3, A.2.4 |
 | FKs with no stated `on delete` | 47 (36 to `team_members`) | A.3 |
