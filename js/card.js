@@ -65,6 +65,8 @@
   db.rpc('namecard_get', { p_key: key }).then(function (r) {
     var d = r.data;
     if (r.error || !d) { cover(W.failTitle, W.failText); return; }
+    /* Too many keys matching nothing from this network (KEY TRIES 2). */
+    if (d.error === 'locked') { cover(W.lockedTitle, window.ADspaceWords.lockedLine(W, d.minutes, W.keyLockedText), true); return; }
     if (d.error) { gone(); return; }
     if (d.former) { former(d); return; }
     /* {name} • eNamecard by the agency (the user, 2026-10-03), in the tab and
