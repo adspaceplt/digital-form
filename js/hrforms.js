@@ -47,31 +47,8 @@
       return r.data || {};
     });
   }
-  /* The emailed code, as My records' lock asks it: sent to the sign-in
-     address, typed back, the session proved again. */
-  function askCode(email) {
-    return new Promise(function (resolve) {
-      var opts = { shouldCreateUser: false };
-      db.auth.signInWithOtp({ email: email, options: opts }).then(function (r) {
-        if (r && r.error) { resolve('Not sent. Please try again in a minute.'); return; }
-        var digits = window.ADspaceOtp && window.ADspaceOtp.digits ? window.ADspaceOtp.digits() : 8;
-        var settled = false;
-        window.ADspaceConfirm.ask({
-          title: 'Verification code', go: 'Verify', wait: true,
-          body: 'A code was sent to ' + email + '. Enter it to download the form.',
-          field: { label: 'Code', code: true, need: 'Enter the code from the email.' },
-          no: function () { if (!settled) resolve('cancelled'); }
-        }, function (v) {
-          var code = String(v || '').replace(/\D/g, '');
-          if (code.length !== digits) return Promise.resolve('Enter the code from the email.');
-          return db.auth.verifyOtp({ email: email, token: code, type: 'email' }).then(function (x) {
-            if (x && x.error) return 'The code is incorrect or has expired. Please request a new code.';
-            settled = true; resolve(null); return '';
-          });
-        });
-      }).catch(function () { resolve('Not sent. Please try again in a minute.'); });
-    });
-  }
+  /* The emailed code, as My records' lock asks it (`ADspaceAdmin.reprove`). */
+  function askCode(email) { return window.ADspaceAdmin.reprove(email, 'Enter it to download the form.'); }
 
   function draw(form, kind) {
     var D = window.ADspaceDocs;

@@ -160,7 +160,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `ai-incomplete`). Its own count (`ai_analytics_claim`, `analytics` 3,
   team.analytics at Work; AI usage lists it), kept
   as the next version (`analytics_reads`, RLS on, no policy, no grant;
-  `analytics_read_save`, `analytics_reads_list` the last twenty), filed
+  `analytics_read_save`, `analytics_reads_list` the last twenty a reader's
+  client scope reaches: one saved by a colleague seeing every client is read
+  by such colleagues alone, one saved from a narrower scope by its saver
+  too; `analytics_reads.scope_free`), filed
   `team.changed` under Analytics. Its ⋯: Versions (one shown at a time),
   Download (asks the AI declaration; drawn in the browser on the plain
   Internal use only page, never stored) and Delete (asked, no restore,

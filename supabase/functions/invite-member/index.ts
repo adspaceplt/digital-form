@@ -24,6 +24,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { esc, layout, resend, FONT, sender, fileSent, button as mailButton } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* An email compared as itself, never as a pattern: `_` and `%` in an
    address are letters here, not wildcards (audit P2, 2026-10-10). */
@@ -95,7 +96,7 @@ Deno.serve(async (req) => {
   if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
   const asCaller = createClient(
     Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: auth } } }
+    { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } }
   );
   const { data: { user }, error: authErr } = await asCaller.auth.getUser();
   if (authErr || !user?.id) return json({ error: 'not_signed_in' }, 401, origin);

@@ -31,6 +31,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* The answer once ready, the connection held open by a space every few
    seconds meanwhile (JSON allows leading whitespace). */
@@ -355,7 +356,7 @@ Deno.serve(async (req) => {
   if (!messages || sizeOf(messages) > MAX_CHARS) return json({ error: 'bad-request' }, 400, origin);
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
 
   /* The modules switched off, as the page reads them (the caller's own
      read): their tools are not offered. A read that fails offers every

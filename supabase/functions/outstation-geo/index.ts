@@ -38,6 +38,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, zoneDay } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* openrouteservice's one address (HeiGIT moved it off
    api.openrouteservice.org on 2026-11-24, which answers 410 since): the
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
     const auth0 = req.headers.get('Authorization') ?? '';
     if (!auth0.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const url0 = Deno.env.get('SUPABASE_URL')!;
-    const supa0 = createClient(url0, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth0 } } });
+    const supa0 = createClient(url0, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth0, ...(await callerPlace(req)) } } });
     const { data: may0, error: mayErr0 } = await supa0.rpc('allowed', { p_section: 'ops', p_level: 'work' });
     if (mayErr0 || may0 !== true) return json({ error: 'not_allowed' }, 403, origin);
     const key0 = (Deno.env.get('ORS_API_KEY') ?? '').trim();
@@ -123,7 +124,7 @@ Deno.serve(async (req) => {
   const auth = req.headers.get('Authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
   const url = Deno.env.get('SUPABASE_URL')!;
-  const supa = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+  const supa = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: tripId, error: mayErr } = await supa.rpc('outstation_geo_may', { p_stop: stop, p_trip: trip });
   if (mayErr || !tripId) return json({ error: 'not_allowed' }, 403, origin);

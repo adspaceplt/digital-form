@@ -29,6 +29,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { callerEmail } from '../_shared/mail.ts';
 import { secret, service, hitpayReady, hitpay, requestLink, recordInBukku, sendMail, mailOf } from '../_shared/pos.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 const HOURS = (h: number) => new Date(Date.now() + h * 3600 * 1000).toISOString();
 
@@ -50,7 +51,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
   const auth = req.headers.get('Authorization') ?? '';
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } }, auth: { persistSession: false } });
   const svc = service();
   const action = String(body.action || '');
   const id = String(body.id || '');
