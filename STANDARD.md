@@ -41,7 +41,7 @@ section holds only what is true of the project as a whole.
 ### Open security findings
 - None open. What every audit found and closed (2026-09-27, 2026-10-10,
   2026-10-16 and its second batch, 2026-11-07 and its 2026-11-09 run, the
-  client portal's sign-in hunt of 2026-11-24), and what the user declined
+  client portal's sign-in hunt of 2026-11-24, 2026-12-10), and what the user declined
   (2026-10-16: 6, 15, most of 20, and any change to the root pages):
   `docs/rules/security-findings.md`.
 - Left with the owner: GoTrue answers an unknown address differently from a

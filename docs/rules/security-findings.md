@@ -3,6 +3,8 @@
 
 Moved whole from `STANDARD.md` §24 Open security findings, which keeps the open items and a one-line pointer here; read before a security audit or a change to sign-in, policies or functions.
 
+- The audit of 2026-12-10 (b6eb94d; the releases since 24 Nov): two Medium and five Low, all closed in one release (`2026-12-10-security-audit-fixes.sql`, `js/api.js`, the agent's prompt; `docs/DECISIONS.md` 2026-12-10). Placing a colleague into a role at Team Full control was left as built (QR: intended).
+
 - The audit of 2026-11-07 (run 1, 0a858d0) and its scoped second run of
   2026-11-09 (5bd5452, the seven areas run 1 left): every confirmed finding
   of both closed the day it was found (`docs/DECISIONS.md`). Closed

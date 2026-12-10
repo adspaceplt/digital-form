@@ -1668,6 +1668,17 @@
     }
     return true;
   }
+
+  function scopeFreeStub(level) {
+    var m = opsMe(); if (!m) return true;
+    var a = opsAccess(m); if (a.admin) return true;
+    var role = DB.team_roles.filter(function (x) { return x.slug === m.role; })[0];
+    if ((m.client_scope || (role && role.client_scope) || 'all') === 'own') return false;
+    return ['clients.leads', 'clients.past'].every(function (k) { var h = a.map[k]; if (h === undefined) h = a.map.clients;
+      return (RANK[h || 'none'] || 0) >= RANK[level || 'view']; });
+  }
+
+  function posSeen(x) { return x.client_id ? scopeSeen(x.client_id, 'view') : scopeFreeStub('view'); }
   function scopeSeen(clientId, level) {
     if (!clientId) return true;
     var c = scopeOne('clients', clientId);
@@ -8249,7 +8260,7 @@ function cardSlugFree(name, self, email) {
       if (['receipt', 'photo', 'handover', 'return', 'damage', 'police', 'quote', 'proof'].indexOf(a.p_kind) < 0) return { error: 'bad-kind' };
       if (!new RegExp('^private/assets/' + fa.id + '/[0-9a-f-]{36}\\.(jpg|png|pdf)$').test(String(a.p_key || ''))) return { error: 'bad-key' };
       var fr = { id: nid('asf'), asset_id: fa.id, assignment_id: null, kind: a.p_kind, key: a.p_key, name: String(a.p_name || 'File').slice(0, 160), size: a.p_size || null,
-        made_by: me.name, created_at: now, removed_at: null };
+        made_by: me.name, made_by_id: me.id, created_at: now, removed_at: null };
       DB.asset_files.push(fr);
       logAct('asset.file', fa.ref, fa.name + ': ' + (a.p_kind === 'receipt' ? 'receipt' : 'photo') + ' added');
       return { ok: true, id: fr.id };
@@ -8375,6 +8386,9 @@ function cardSlugFree(name, self, email) {
       return { ok: true, id: r.id, ref: r.ref };
     };
     if (name === 'asset_report_mine') {
+
+      if ((a.p_files || []).some(function (fid) { return !DB.asset_files.some(function (x) { return x.id === fid && x.asset_id === a.p_asset &&
+          x.made_by_id === me.id && !x.removed_at && !x.report_id && !x.repair_id && !x.disposal_id; }); })) return { error: 'bad-file' };
       var holds = DB.asset_assignments.some(function (h) { return h.asset_id === a.p_asset && h.member_id === me.id && !h.returned_on; }) ||
         (DB.asset_loans || []).some(function (l) { return l.asset_id === a.p_asset && l.out_to === me.id && !l.back_at; });
       if (!holds) return { error: 'not-held' };
@@ -8496,6 +8510,8 @@ function cardSlugFree(name, self, email) {
       logAct('asset.report_deleted', r.ref, 'Damage report deleted');
       return { ok: true };
     }
+
+    if ((name === 'asset_report_recommend' || name === 'asset_report_decide' || name === 'asset_report_pay') && r.member_id === me.id) return { error: 'own-report' };
     if (name === 'asset_report_recommend' || name === 'asset_report_decide') {
       if (a.p_expected && r.updated_at !== a.p_expected) return { error: 'stale', row: astRepJson(r, true) };
       if (r.final) return { error: 'decided' };
@@ -8545,6 +8561,7 @@ function cardSlugFree(name, self, email) {
       return { ok: true };
     }
     if (name === 'asset_deduction_done') {
+      if (DB.asset_payments.some(function (p) { return (a.p_ids || []).indexOf(p.id) > -1 && (rep(p.report_id) || {}).member_id === me.id; })) return { error: 'own-report' };
       var n = 0;
       DB.asset_payments.forEach(function (p) { if ((a.p_ids || []).indexOf(p.id) > -1 && p.kind === 'salary' && !!p.done_at !== !!a.p_done) { p.done_at = a.p_done ? now : null; p.done_by = a.p_done ? me.name : null; n++; } });
       if (n) logAct('asset.deducted', 'Deductions', n + (n === 1 ? ' line' : ' lines') + (a.p_done ? ' marked as deducted' : ' unmarked'));
@@ -9075,6 +9092,8 @@ function cardSlugFree(name, self, email) {
     if (window.__persist) window.__persist();
   };
   function vsLive(c) { return !!c && !c.removed_at && ['new', 'invited', 'interview', 'offer'].indexOf(c.stage) > -1; }
+  function vsCap(s) { return s.call_cap == null ? 6 : s.call_cap; }
+  function vsAsked(s) { return Boolean(s.asked_at) || (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === s.id && a.source === 'voice'; }); }
   function vsScreenOf(c) {
     if (!vsLive(c)) return undefined;
 
@@ -9091,6 +9110,9 @@ function cardSlugFree(name, self, email) {
     if (st === 'written' && s.written_why) o.why = s.written_why;
 
     if (st === 'open' && s.trouble) o.trouble = s.trouble;
+
+    if (st === 'open' && vsAsked(s)) o.asked = true;
+    if (st === 'open' && s.state !== 'calling' && (s.calls || 0) >= vsCap(s)) o.used = true;
     if ((st === 'open' || st === 'declined') && vsRecLive()) o.record = true;
     if ((st === 'open' || st === 'written' || st === 'expired' || st === 'declined') && s.due_at) o.due_at = s.due_at;
     if (st === 'written') o.written_minutes = s.written_limit_s ? s.written_limit_s / 60 : Number(appSet('voice_written_minutes', appToday())) || 18;
@@ -11043,10 +11065,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (crep.frequency === 'custom' && !(Number(crep.interval_days) >= 1)) return { error: 'interval-required' };
       }
 
-      for (var cq = 0; cq < cps.length; cq++) {
-        var cqp = cps[cq] || {};
-        if (!cqp.first_draft_due_at || !cqp.final_due_at || !cqp.publish_at) return { error: 'dates-required', piece: cq + 1 };
-      }
       var cn = cps.length, cper = cp.code_period || '';
       var cfirst = /^\d{4}-\d{2}$/.test(cper) && (cp.scope || 'client') !== 'internal';
       var cspread = cfirst && Boolean(crep);
@@ -21502,6 +21520,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var psWeek = psDay - (((psNow.getUTCDay() + 6) % 7) * 864e5);
         var psFrom = psA.p_range === 'all' ? -Infinity : psA.p_range === 'week' ? psWeek : psDay;
         var psQ = String(psA.p_q || '').trim().toLowerCase();
+        psRows = psRows.filter(posSeen);
         var psList = psRows.filter(function (x) { return !x.removed_at && Date.parse(x.created_at) >= psFrom &&
           (!psQ || [x.ref, x.client, x.payer_name, x.payer_email, x.invoice_no, x.by].join(' ').toLowerCase().indexOf(psQ) >= 0); })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
@@ -21516,6 +21535,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'pos_clients') return Promise.resolve({ data: { ok: true, rows: (DB.clients || []).filter(function (c) { return c.active !== false; })
         .map(function (c) { return { id: c.id, name: c.name }; }).sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; }) }, error: null });
       if (!psOne) return psNo('not-found');
+      if (!posSeen(psOne)) return psNo('denied');
       var psSt = posState(psOne);
       if (name === 'pos_get') return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
       if (name === 'pos_check') {
@@ -26700,6 +26720,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           if (vb.choice === 'written') {
             if (vsc3.state === 'declined') return vno('need-consent');
+            if (vsAsked(vsc3)) return vno('asked');
             if (vb.health !== true) return vno('need-declaration');
             vsc3.state = 'written'; vsc3.health_at = vnow; vsc3.written_at = vnow; vsc3.updated_at = vnow;
             return vyes({ mode: 'written', why: null });
@@ -26709,6 +26730,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           if (vb.consent !== true) return vno('need-consent');
           if (vsRecLive() && vb.record !== true) return vno('consent-changed');
+          if ((vsc3.calls || 0) >= vsCap(vsc3)) return vno('tries-used');
           var vlim = (JSON.parse(((DB.templates || []).filter(function (y) { return y.id === vsc3.template_id; })[0] || { body: '{}' }).body).limit || 10) * 60;
           if (vsc3.state === 'calling') {
             if (Date.parse(vsc3.call_started_at) + ((vsc3.limit_s || 600) + 120) * 1000 < Date.now()) return vno('calling');
