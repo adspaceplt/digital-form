@@ -1804,9 +1804,7 @@
   function signGone(code) { return ['not-found', 'closed', 'unsent', 'signed', 'expired'].indexOf(code) >= 0; }
   function signRefused(code, d) {
     var w = t().sg.say;
-    if (signGone(code)) { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); }); return; }
-    /* Revised meanwhile: read again, signed afresh. */
-    if (code === 'changed') { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); say('qsSideMsg', w.changed); }); return; }
+    if (signGone(code) || code === 'changed') { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); if (code === 'changed') say('qsSideMsg', w.changed); }); return; }
     var at = SG_SAY[code];
     if (at) {
       if (SG.step !== at[0]) signShow(at[0]);
