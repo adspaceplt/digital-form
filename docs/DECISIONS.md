@@ -13124,3 +13124,8 @@ A document's request to sign and its signed copy (English) move into `templates`
 ### 2026-12-10 · Team emails on templates (audit 2 release 13.10)
 
 A colleague's Daily and Urgent reminders (English) move into `templates` as `team.digest` and `team.urgent` (subject and message) and `team.digest.button` and `team.urgent.button` (the button's words as body) (`2026-12-10-team-emails-on-templates.sql`). The editor's list and save keep their keys, refusals (the Daily reminder's `{list}` included) and entry (the button part named Button label, as 13.6); `team_mail_claim` fills the version in force, its answer word for word the same. The hotfix that lets the Daily reminder save `{count}` (#1894) stands. Held by `teamemailtplsql`.
+
+
+### 2026-12-10 · Old email template tables dropped (audit 2 release 13.11)
+
+With every email's words in `templates` (13.1 to 13.10) and no function reading them (checked live), ten tables go: `supplier_email_templates`, `invoice_email_template`, `invoice_send_template`, `client_email_templates`, `code_email_template`, `feedback_email_templates`, `quote_email_templates`, `pos_email_templates`, `docsign_email_templates`, `team_email_templates` (`2026-12-10-old-email-template-tables-dropped.sql`; each snapshotted by the coordinator first). `schema.sql` no longer creates, seeds or updates them: each copy into `templates` is now a seed of the same version 1 words, so a fresh build (a new company) gets the same 66 email rows, word for word, and the same build errors as before. Kept: `creator_email_templates` and `hiring_email_templates` (their switches, until r16), `email_templates` (the free-form store); `agency_wording_before` keeps its rows as history.
