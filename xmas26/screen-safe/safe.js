@@ -39,17 +39,16 @@
   $('mark').innerHTML = X.wordmarkImg('sc-logo');
   $('rmark').innerHTML = X.wordmarkImg('sc-logo');
   $('url').textContent = X.page;
-  try {
-    /* eslint-disable-next-line no-new */
+  if (window.ADspaceQR) window.ADspaceQR.load().then(function () {
     /* One picture with its own light ground: a TV's forced dark mode
        recolours a page's boxes and grounds, never an image. */
-    var q = new window.QRCode(document.createElement('div'), { text: 'https://' + X.page + '/', width: 272, height: 272, correctLevel: window.QRCode.CorrectLevel.M })._oQRCode,
-      n = q.getModuleCount(), cells = '';
-    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) cells += 'M' + c + ' ' + r + 'h1v1h-1z';
+    var m = window.ADspaceQR.modules('https://' + X.page + '/', 'M'),
+      n = m.length, cells = '';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (m[r][c]) cells += 'M' + c + ' ' + r + 'h1v1h-1z';
     /* The card's margin and corners are the picture's own: 12 and 20 of its 160. */
     var u = n / 136, q = (12 * u).toFixed(3), w = (160 * u).toFixed(3);
     $('qr').innerHTML = '<img alt="" src="data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-' + q + ' -' + q + ' ' + w + ' ' + w + '"><rect x="-' + q + '" y="-' + q + '" width="' + w + '" height="' + w + '" rx="' + (20 * u).toFixed(3) + '" fill="#fbf6ec"/><path shape-rendering="crispEdges" fill="#1a1a1a" d="' + cells + '"/></svg>') + '">';
-  } catch (e) { /* the address under it still reads */ }
+  }).catch(function () { /* the address under it still reads */ });
 
   var now = function () { return Date.now() + offset; };
   var p2 = function (n) { return n < 10 ? '0' + n : '' + n; };

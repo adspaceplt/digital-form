@@ -194,19 +194,10 @@
     pn.PDF = PDF;
     return pn;
   }
-  /* The QR code's modules, from the console's own QR library (qrcodejs):
-     drawn as squares, so it is sharp at any size. */
+  /* The QR code's modules, from the one QR maker (js/qr.js): drawn as
+     squares, so it is sharp at any size. */
   function qrModules(text) {
-    if (!window.QRCode) return null;
-    try {
-      var box = document.createElement('div');
-      var q = new window.QRCode(box, { text: text, width: 64, height: 64, correctLevel: window.QRCode.CorrectLevel.M });
-      var m = q && q._oQRCode;
-      if (!m || !m.getModuleCount) return null;
-      var n = m.getModuleCount(), out = [];
-      for (var r = 0; r < n; r++) { out.push([]); for (var c = 0; c < n; c++) out[r].push(m.isDark(r, c)); }
-      return out;
-    } catch (e) { return null; }
+    return window.ADspaceQR ? window.ADspaceQR.modules(text, 'M') : null;
   }
   /* A glyph of js/icons.js as one path the PDF draws (its rects and circles
      turned into arcs), so the page and the screen share one icon set. */

@@ -1965,16 +1965,7 @@
      location). The internal template (ALP), the shared pen. */
   function scanUrl(q) { return 'https://' + (window.ADspaceAgency || {}).portal_domain + '/scan/?' + q; }
   function qrModules(text) {
-    if (!window.QRCode) return null;
-    try {
-      var box = document.createElement('div');
-      var q = new window.QRCode(box, { text: text, width: 64, height: 64, correctLevel: window.QRCode.CorrectLevel.M });
-      var m = q && q._oQRCode;
-      if (!m || !m.getModuleCount) return null;
-      var n = m.getModuleCount(), out = [];
-      for (var r = 0; r < n; r++) { out.push([]); for (var c = 0; c < n; c++) out[r].push(m.isDark(r, c)); }
-      return out;
-    } catch (e) { return null; }
+    return window.ADspaceQR ? window.ADspaceQR.modules(text, 'M') : null;
   }
   /* The shared equipment by area: the location as the register holds it,
      its case and spaces aside, as /scan/?l= reads it. */
