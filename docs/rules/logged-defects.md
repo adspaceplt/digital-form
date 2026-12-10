@@ -30,3 +30,4 @@ single quiet run cannot clear it; the day's full gate reads each again.
   8:00am to 10:00pm…" fail after the day's last slot (10:00pm) and pass
   earlier the same day. The suite reads the real clock; its cause is in the
   suite, not the page.
+- Found reading code (audit 2 release 12c, 2026-12-10), no suite yet: a work order whose person in charge has left cannot be saved again. `js/workorders.js` still offers the former lead in the list, and `work_order_save` refuses a lead who is not active (`bad-lead`). To fix with the live-copy release that reads `work_orders.lead_name` from the colleague's row.
