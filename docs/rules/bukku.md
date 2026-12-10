@@ -228,7 +228,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   where Bukku stops the run, the rest of a four left next in the queue.
   A night is complete when every step is (`partly` false); else partly
   read, "Bukku asked the portal to slow down" or "the run ran out of
-  time". The rate (`pace.learned`, calls a minute): Bukku's
+  time", and the morning check names that reason (`jobs_watch`,
+  `2026-12-11-bukku-night-wording.sql`). The rate (`pace.learned`, calls a minute): Bukku's
   `X-RateLimit-Limit` where sent, else nine tenths of the calls of the
   minute before a 429 (ten up; a 429 at that rate takes it down a fifth);
   each call takes the next even slot of the minute; kept for the next run
