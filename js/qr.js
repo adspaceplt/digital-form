@@ -13,8 +13,8 @@
  *                                        again on the next call
  *   ADspaceQR.modules(text, level)       the grid, rows of true (dark) and
  *                                        false, for a PDF to draw as squares
- *                                        (after load(); ADspaceDocs.lib()
- *                                        waits for it); null where it cannot
+ *                                        (after load(); the PDF loader in
+ *                                        documents.js waits for it); null where it cannot
  *                                        be made
  *   ADspaceQR.draw(box, text, size, o)   empties the box at once, then draws
  *                                        the code in it as one image of
