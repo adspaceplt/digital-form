@@ -20,6 +20,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { send, vapidKeys } from './webpush.js';
 import { agencyProfile } from '../_shared/agency.ts';
+import { secretKey } from '../_shared/keys.ts';
 
 const TTL = 86400;          // a day: a phone off for longer gets nothing stale
 const ROUNDS = 5;           // at most 5 × 50 messages a wake; the next wake takes the rest
@@ -38,7 +39,7 @@ function json(body: unknown, status = 200) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(),
     { auth: { persistSession: false } });
   const given = req.headers.get('x-adspace-wake') || '';
   const woken = given.length >= 32 ? await db.rpc('wake_secret_ok', { p_given: given }) : null;

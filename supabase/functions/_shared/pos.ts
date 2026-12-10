@@ -20,11 +20,12 @@ import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2'
 import { resend, sender, fileSent } from './mail.ts';
 import { renderMail } from './mailrender.ts';
 import { agency } from './agency.ts';
+import { secretKey } from './keys.ts';
 
 export function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
 export function service(): SupabaseClient {
-  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  return createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), { auth: { persistSession: false } });
 }
 
 // ---- HitPay -----------------------------------------------------------------

@@ -43,7 +43,7 @@
  *          unset, the Meta system user's META_SYSTEM_TOKEN), META_APP_SECRET
  *          (optional: each call then carries appsecret_proof),
  *          META_GRAPH_VERSION (unset v26.0), plus the platform's SUPABASE_URL,
- *          SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY.
+ *          the publishable key (`_shared/keys.ts`) and the secret key (`_shared/keys.ts`).
  *          docs/WHATSAPP-SETUP.md.
  *
  * Verify JWT is off: pg_net calls with no session, so `drain` answers only
@@ -56,6 +56,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 /* The portal's own address, the agency profile's (an approval reminder's
    link button opens a page under it). */
@@ -176,7 +177,7 @@ async function keptReport(db: any, auth: string, reportId: string): Promise<Uint
   if (v.error || !live) return null;
   const res = await fetch(Deno.env.get('SUPABASE_URL')! + '/functions/v1/sign-download', {
     method: 'POST',
-    headers: { 'Authorization': auth, 'apikey': Deno.env.get('SUPABASE_ANON_KEY')!, 'Content-Type': 'application/json' },
+    headers: { 'Authorization': auth, 'apikey': publicKey(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ reportVersion: live.id }),
     signal: AbortSignal.timeout(20000)
   }).catch((e) => { console.error('wa-send: the report PDF was not read', String((e as Error)?.name || e)); return null; });
@@ -244,7 +245,7 @@ async function stillOverdue(auth: string, contact: number, invoices: unknown[], 
   try {
     const r = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/bukku-sync', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: auth, apikey: Deno.env.get('SUPABASE_ANON_KEY') || '' },
+      headers: { 'Content-Type': 'application/json', Authorization: auth, apikey: publicKey() },
       body: JSON.stringify({ action: 'overdue', contact, invoices: ids, client }),
       signal: AbortSignal.timeout(30000)
     });
@@ -353,7 +354,7 @@ Deno.serve(async (req) => {
   const missing = [!PHONE() && 'WHATSAPP_PHONE_ID', !TOKEN() && 'WHATSAPP_TOKEN'].filter(Boolean) as string[];
 
   if (action === 'drain') {
-    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
     if (!(await woken(svc, req))) return json({ error: 'denied' }, 401, origin);
     if (missing.length) return json({ ok: false, missing }, 200, origin);
     /* One row claimed at a time, and none after the budget: twenty claimed
@@ -400,7 +401,7 @@ Deno.serve(async (req) => {
   }
 
   const auth = req.headers.get('Authorization') ?? '';
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
 
   if (action === 'templates' || action === 'compose') {
@@ -479,7 +480,7 @@ Deno.serve(async (req) => {
     const meR = await db.rpc('ops_me');
     const actor = !meR.error && meR.data && (meR.data as Record<string, any>).id ? String((meR.data as Record<string, any>).id) : null;
     if (!actor) return json({ error: 'denied' }, 200, origin);
-    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
     const begun = await svc.rpc('wa_send_begin', { p_actor: actor, p_to_kind: toKind, p_to: toId, p_purpose: purpose, p_ref: ref, p_template: t.name,
       p_lang: t.language, p_category: t.category, p_params: values, p_again: body.again === true });
     if (begun.error) return json({ error: 'needs-update' }, 200, origin);

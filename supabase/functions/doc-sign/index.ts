@@ -26,7 +26,7 @@
  *
  * Deploy:  with ../_shared/cors.ts, ../_shared/mail.ts, ../_shared/module.ts
  *          (and what mail.ts imports).
- * Secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (the
+ * Secrets: SUPABASE_URL, the publishable key (`_shared/keys.ts`), the secret key (`_shared/keys.ts`) (the
  *          platform's); TURNSTILE_SECRET; RESEND_API_KEY.
  * Verify JWT: OFF. The signing page's caller has no account; `send` and
  *          `copy` check the caller themselves.
@@ -37,6 +37,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { callerEmail, codeEmail, fileSent, resend, sender } from '../_shared/mail.ts';
 import { renderMail } from '../_shared/mailrender.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
   let body: { action?: string; document?: string; email?: string; key?: string; payload?: unknown; token?: string } = {};
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
   const url = Deno.env.get('SUPABASE_URL')!;
-  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin = createClient(url, secretKey());
   if (!secret('RESEND_API_KEY')) {
     console.error('doc-sign: RESEND_API_KEY is not set; no email can be sent');
     return json({ error: 'failed' }, 200, origin);
@@ -81,7 +82,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'denied' }, 401, origin);
     const id = String(body.document ?? '');
     if (!UUID.test(id)) return json({ error: 'bad-request' }, 400, origin);
-    const asMe = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
+    const asMe = createClient(url, publicKey(), { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const kind = body.action === 'send' ? 'request' : 'copy';
     /* The email as it will go, before the press (PREVIEW BEFORE SEND,
        2026-12-06): `doc_sign_preview`'s checks and words, the same
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
       }
     }
     const signer = Object.keys(relay).length
-      ? createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: relay } })
+      ? createClient(url, secretKey(), { global: { headers: relay } })
       : admin;
     const r = await signer.rpc('doc_sign_code', { p_key: body.key, p_payload: body.payload });
     if (r.error) { console.error('doc-sign: doc_sign_code failed', r.error.message); return json({ error: 'failed' }, 200, origin); }

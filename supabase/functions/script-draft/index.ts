@@ -44,7 +44,7 @@
  *
  * Secrets: ANTHROPIC_API_KEY, and SCRIPT_MODEL (the model id; unset, it is
  *          claude-opus-5-5), set in the Supabase dashboard, plus the
- *          platform's SUPABASE_URL and SUPABASE_ANON_KEY.
+ *          platform's SUPABASE_URL and the publishable key (`_shared/keys.ts`).
  *
  * A refusal the person can act on answers 200 with { error }, so the page
  * names it; a non-2xx is kept for a malformed request.
@@ -56,6 +56,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { platformsOf, platformRow } from '../_shared/platforms.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -165,7 +166,7 @@ Deno.serve(async (req) => {
   const now: any = body && typeof body.current === 'object' && body.current ? body.current : {};
 
   const auth = req.headers.get('Authorization') ?? '';
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
 
   const may = await db.rpc('allowed', { p_section: 'scripts', p_level: 'work' });

@@ -31,6 +31,7 @@
  *     (DNS, connect, TLS) is failed with `not sent:`.
  */
 import { agencyProfile, addressLines, phoneLine, mailSite, homeSign, zoneOffset } from './agency.ts';
+import { secretKey } from './keys.ts';
 
 export const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
@@ -275,7 +276,7 @@ export async function codeEmail(t: { subject?: string; body?: string; foot?: str
    from portal@ on the profile's sending domain, under its trading name,
    replying to the general mailbox (the profile's `email`). */
 async function rpcAsService(fn: string, args: Record<string, unknown>): Promise<unknown> {
-  const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const url = Deno.env.get('SUPABASE_URL'), key = secretKey();
   if (!url || !key) return null;
   const res = await fetch(url + '/rest/v1/rpc/' + fn, {
     method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },

@@ -65,7 +65,7 @@
  * Secrets: META_SYSTEM_TOKEN (the system user's token; until it is set every
  * action answers `not-connected`), META_APP_SECRET (optional: each call then
  * carries appsecret_proof), META_GRAPH_VERSION (optional, default v26.0),
- * plus the platform's SUPABASE_URL and SUPABASE_ANON_KEY. docs/META-SETUP.md.
+ * plus the platform's SUPABASE_URL and the publishable key (`_shared/keys.ts`). docs/META-SETUP.md.
  *
  * A refusal answers 200 with { error } in the page's terms: not-connected,
  * token-refused, not-assigned, rate-limited, meta-failed, no-mapping,
@@ -82,6 +82,7 @@ import { agencyProfile, zoneOffset } from '../_shared/agency.ts';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -318,7 +319,7 @@ Deno.serve(async (req) => {
   await agencyProfile();
   setZone(zoneOffset() / 1000);
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
 
   if (action === 'assets') {

@@ -37,8 +37,8 @@ async function main() {
   const keys = Object.keys(held).filter((k) => typeof held[k] !== 'function');
   if (!keys.length) fail('js/config.js holds no ADspaceAgency');
   const base = String(process.env.AGENCY_READ_URL || cfg.supabaseUrl || '').replace(/\/+$/, '');
-  const anon = String(cfg.supabaseAnonKey || '');
-  if (!/^https?:\/\//.test(base) || !anon) fail('js/config.js names no Supabase address or anon key');
+  const anon = String(cfg.supabaseKey || '');
+  if (!/^https?:\/\//.test(base) || !anon) fail('js/config.js names no Supabase address or publishable key');
 
   let res, got;
   try {

@@ -22,7 +22,7 @@
  * Secrets: ANTHROPIC_API_KEY, and CAPTION_MODEL (the model id; unset, it is
  *          claude-opus-5-5), set in the Supabase dashboard
  *          (docs/CAPTION-WRITER-SETUP.md), plus the platform's SUPABASE_URL
- *          and SUPABASE_ANON_KEY.
+ *          and the publishable key (`_shared/keys.ts`).
  *
  * A refusal the person can act on answers 200 with { error }, so the page
  * names it; a non-2xx is kept for a malformed request.
@@ -34,6 +34,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -86,7 +87,7 @@ Deno.serve(async (req) => {
   const title = String(body && body.title || '').replace(/\r/g, '').trim().slice(0, 200);
 
   const auth = req.headers.get('Authorization') ?? '';
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
 
   const may = await db.rpc('allowed', { p_section: 'review.sets', p_level: 'work' });

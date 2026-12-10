@@ -34,7 +34,7 @@
  * never their name, email, CV or salary (tests/voicefn.js).
  *
  * Deploy:  supabase functions deploy voice-start (with ../_shared/cors.ts)
- * Secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (the platform's);
+ * Secrets: SUPABASE_URL and the secret key (`_shared/keys.ts`) (the platform's);
  *          ELEVENLABS_API_KEY (unset: every call answers `retry`, voice off).
  * Verify JWT: OFF. The candidate has no account; their page's key is the
  * access, as `careers_read`.
@@ -43,6 +43,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, fillAgencyAll } from '../_shared/agency.ts';
+import { secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -93,8 +94,8 @@ Deno.serve(async (req) => {
      way request_ip() takes it, so a key that matches nothing is counted
      against the person who sent it, never this function's own address,
      which every candidate shares (KEY TRIES, 2026-12-10). */
-  const admin = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
-  const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), {
+  const admin = createClient(secret('SUPABASE_URL'), secretKey(), { auth: { persistSession: false } });
+  const db = createClient(secret('SUPABASE_URL'), secretKey(), {
     auth: { persistSession: false }, global: { headers: await callerHeaders(req, admin) }
   });
   if (choice === 'answer') {

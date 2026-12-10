@@ -278,3 +278,11 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
   words and every control, so no word stands on the mark, presses
   nothing, is hidden from a screen reader and never printed, and moves
   nothing. A work screen carries none (`tests/trace.js`).
+- The project's API keys (KEYS AND LIBRARIES, 2026-12-10): a page holds the
+  publishable key (`js/config.js` `supabaseKey`), never a JWT-shaped key;
+  an edge function reads the publishable and secret keys through
+  `_shared/keys.ts` alone, the legacy anon and service_role keys only as
+  its fallback while a new key is absent (`tests/fnkeys.js`); user tokens
+  are signed with the asymmetric ES256 key, the legacy HS256 secret still
+  accepted. The legacy keys and the legacy JWT secret are turned off by
+  QR in the dashboard alone, once nothing reads them.

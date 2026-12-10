@@ -23,7 +23,7 @@
  * (`analytics_read_save`).
  *
  * Secrets: ANTHROPIC_API_KEY, ANALYTICS_MODEL (unset, claude-opus-5-5),
- * plus the platform's SUPABASE_URL and SUPABASE_ANON_KEY. Deploy with Verify
+ * plus the platform's SUPABASE_URL and the publishable key (`_shared/keys.ts`). Deploy with Verify
  * JWT off, as every console function.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
@@ -31,6 +31,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 /* The answer once ready, the connection held open by a space every few
    seconds meanwhile (JSON allows leading whitespace). */
@@ -146,7 +147,7 @@ Deno.serve(async (req) => {
   if (!figures || !period || JSON.stringify(figures).length > 60000) return json({ error: 'bad-request' }, 400, origin);
   const notes = scrub(text(body && body.notes, 2000));
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   /* Its prompts from the template store, before a press is counted. */
   let P: Record<string, string>;
@@ -201,7 +202,7 @@ Deno.serve(async (req) => {
     const analysis = { ...t.out, dropped: t.dropped, notes: notes || null };
     /* Filed by this function alone, as the colleague whose press it is
        (SECURITY LOWS F): the database reads the press for who. */
-    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
     const saved = await svc.rpc('analytics_read_save', { p_press: pressId, p_period: period, p_figures: figures,
       p_analysis: analysis, p_model: usedModel });
     const row = (saved.data || {}) as Record<string, unknown>;
