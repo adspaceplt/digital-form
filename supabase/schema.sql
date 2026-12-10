@@ -72688,8 +72688,15 @@ begin
     when n ->> 'confirmation_sent_at' is not null and n ->> 'confirmation_sent_at' is distinct from o ->> 'confirmation_sent_at' then 'Sign-in code'
     when n ->> 'email_change_sent_at' is not null and n ->> 'email_change_sent_at' is distinct from o ->> 'email_change_sent_at' then 'Email change confirmation'
     when n ->> 'reauthentication_sent_at' is not null and n ->> 'reauthentication_sent_at' is distinct from o ->> 'reauthentication_sent_at' then 'Verification code'
+    /* Supabase's own notices (SIGN-OUT 2): nothing in the portal sets a
+       password or moves a login's address, so each change is one notice
+       sent, the address change's to the address it left. */
+    when tg_op = 'UPDATE' and coalesce(n ->> 'encrypted_password', '') <> ''
+         and n ->> 'encrypted_password' is distinct from o ->> 'encrypted_password' then 'Password changed notice'
+    when tg_op = 'UPDATE' and coalesce(o ->> 'email', '') <> '' and lower(btrim(o ->> 'email')) <> v_mail then 'Email address changed notice'
   end;
   if v_what is null then return new; end if;
+  if v_what = 'Email address changed notice' then v_mail := lower(btrim(o ->> 'email')); end if;
   select t.* into v_team from public.team_members t
    where t.auth_user_id = new.id or (t.auth_user_id is null and lower(btrim(t.email)) = v_mail)
    order by (t.auth_user_id = new.id) desc nulls last, t.active desc nulls last limit 1;

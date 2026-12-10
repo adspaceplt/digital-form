@@ -33,6 +33,12 @@
 --      Cloudflare's country as before; a call with no request at all (a
 --      scheduled job) is not held. `request_country()` itself is unchanged,
 --      so what a signed page records is unchanged.
+--   4. Supabase's own notices of a password set or a login's address moved
+--      are filed in the Email log (`auth_users_mail_note`, kind
+--      `auth_code`), the address change's under the address it left; the
+--      notices of a sign-in or verification method added or removed are
+--      not filed: the database cannot tell them from the portal's own
+--      writes (docs/rules/messages.md).
 --
 -- ORDER: this file, then the pages and sign-download (any order between
 -- them), then `2026-12-10-sign-out-2-invoice-read.sql`. An old open tab
@@ -48,6 +54,7 @@
 --   restate team_place_ok from supabase/schema.sql before this release
 --   (git show <the commit before this release>:supabase/schema.sql), then
 --   drop function if exists public.request_place();
+--   restate auth_users_mail_note from the same schema.
 
 /* A passkey is saved only for a login that proved an emailed code (or
    link) in the last fifteen minutes on a session still standing: a device
@@ -133,5 +140,56 @@ language sql stable security definer set search_path = public as $$
                     and a.until >= (now() at time zone public.agency_tz())::date)
 $$;
 revoke all on function public.team_place_ok(boolean, uuid) from public, anon, authenticated;
+
+/* Supabase's own notices of a password set or an address moved are filed
+   in the Email log as its sign-in codes are. */
+create or replace function public.auth_users_mail_note()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  n      jsonb := to_jsonb(new);
+  o      jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else '{}'::jsonb end;
+  v_mail text := lower(btrim(coalesce(new.email, '')));
+  v_what text;
+  v_team public.team_members;
+  v_k    public.client_contacts;
+begin
+  if v_mail = '' then return new; end if;
+  if n ->> 'invited_at' is not null
+     and (n ->> 'invited_at' is distinct from o ->> 'invited_at' or (n ->> 'invited_at')::timestamptz > now() - interval '1 minute') then
+    return new;
+  end if;
+  v_what := case
+    when n ->> 'recovery_sent_at' is not null and n ->> 'recovery_sent_at' is distinct from o ->> 'recovery_sent_at' then 'Sign-in code'
+    when n ->> 'confirmation_sent_at' is not null and n ->> 'confirmation_sent_at' is distinct from o ->> 'confirmation_sent_at' then 'Sign-in code'
+    when n ->> 'email_change_sent_at' is not null and n ->> 'email_change_sent_at' is distinct from o ->> 'email_change_sent_at' then 'Email change confirmation'
+    when n ->> 'reauthentication_sent_at' is not null and n ->> 'reauthentication_sent_at' is distinct from o ->> 'reauthentication_sent_at' then 'Verification code'
+    /* Supabase's own notices (SIGN-OUT 2): nothing in the portal sets a
+       password or moves a login's address, so each change is one notice
+       sent, the address change's to the address it left. */
+    when tg_op = 'UPDATE' and coalesce(n ->> 'encrypted_password', '') <> ''
+         and n ->> 'encrypted_password' is distinct from o ->> 'encrypted_password' then 'Password changed notice'
+    when tg_op = 'UPDATE' and coalesce(o ->> 'email', '') <> '' and lower(btrim(o ->> 'email')) <> v_mail then 'Email address changed notice'
+  end;
+  if v_what is null then return new; end if;
+  if v_what = 'Email address changed notice' then v_mail := lower(btrim(o ->> 'email')); end if;
+  select t.* into v_team from public.team_members t
+   where t.auth_user_id = new.id or (t.auth_user_id is null and lower(btrim(t.email)) = v_mail)
+   order by (t.auth_user_id = new.id) desc nulls last, t.active desc nulls last limit 1;
+  if v_team.id is null then
+    select k.* into v_k from public.client_contacts k
+     where k.archived_at is null and (k.auth_user_id = new.id or lower(btrim(k.email)) = v_mail)
+     order by (k.auth_user_id = new.id) desc nulls last limit 1;
+  end if;
+  insert into public.system_emails (kind, client_id, to_email, to_name, subject, status, sent_at)
+  values ('auth_code', v_k.client_id, v_mail,
+          coalesce(v_team.name, nullif(btrim(coalesce(v_k.salutation, '') || ' ' || coalesce(v_k.name, '')), '')),
+          v_what, 'sent', now());
+  return new;
+exception when others then
+  raise warning 'sign-in email not filed: %', sqlerrm;
+  return new;
+end $$;
+revoke all on function public.auth_users_mail_note() from public, anon, authenticated;
 
 select public.functions_tidy();
