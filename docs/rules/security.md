@@ -45,7 +45,7 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
     own session put back (`setSession`), else the console signs out.
 - The demo (`js/demo.js`, `demo/`): `docs/rules/demo.md`.
 - Overseas access (`team_abroad`, `team_place_ok`): `docs/rules/overseas.md`.
-- Sign out (the console's account menu, No access, the client portal) ends this device's session alone (`signOut({ scope: 'local' })`); a colleague signed out everywhere is Team › Signed-in devices (`team_sessions_end_all`).
+- Sign out (the console's account menu, No access, the client portal) ends this device's session alone (`signOut({ scope: 'local' })`); a colleague signed out everywhere is Team › Signed-in devices (`team_sessions_end_all`). The console's sign-out (`forgetLocal`) also takes the tab's `adspace-agent:` and `adspace-draft:` keys; a sheet draft is put back only for the account that typed it (`js/sheet.js` `who`).
 - One person per console: a session that turns into somebody else's (another
   tab, any sign-in over this one) restarts the console from the top
   (`gate()`, after 1.5s unless the session has come back).

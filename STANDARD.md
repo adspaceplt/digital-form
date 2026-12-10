@@ -39,7 +39,7 @@ section holds only what is true of the project as a whole.
   and 390 hold both sides of it; 2026-10-18, to keep the daily gate short).
 
 ### Open security findings
-- The whole-portal audit of 2026-12-10 (2bed043): 7 Medium and 88 Low
+- The whole-portal audit of 2026-12-10 (2bed043): 7 Medium and 71 Low
   open, fixed in releases by area; their details live in QR's private
   report alone. Its 2 High are closed.
 - What every audit found and closed (2026-09-27, 2026-10-10,
