@@ -1714,20 +1714,26 @@
      an iPhone's frame showed the page at its own size, cut at the right).
      pdf.js is fetched on the first viewing, pinned and hashed as pdf-lib
      is, its worker read and hashed here before it runs; where it cannot be
-     had, the file is shown in a frame as before. */
-  var PDFJS = ['pdfjsLib', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'];
-  var PDFJS_WORKER = ['', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js', 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2'];
+     had, the file is shown in a frame as before. pdf.js ships as a module
+     (version 4 and later): a module script, pinned the same way, sets
+     window.pdfjsLib. The legacy build keeps older phones on the drawn
+     pages. */
+  var PDFJS = ['pdfjsLib', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs', 'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe'];
+  var PDFJS_WORKER = ['', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs', 'sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+'];
   var pdfjsWait = null;
   function pdfjs() {
     if (pdfjsWait) return pdfjsWait;
     pdfjsWait = new Promise(function (ok, bad) {
       if (window.pdfjsLib) return ok();
       var sc = document.createElement('script');
+      sc.type = 'module';
       if (PDFJS[2]) { sc.integrity = PDFJS[2]; sc.crossOrigin = 'anonymous'; }
       sc.src = PDFJS[1];
       sc.onload = ok; sc.onerror = function () { sc.remove(); bad(new Error('pdfjs')); };
       document.head.appendChild(sc);
     }).then(function () {
+      /* A browser that cannot run the module loads it and sets nothing. */
+      if (!window.pdfjsLib || !window.pdfjsLib.getDocument) throw new Error('pdfjs');
       if (PDFJS_WORKER[2] && !(window.crypto && crypto.subtle)) throw new Error('pdfjs');
       return fetch(PDFJS_WORKER[1], { mode: 'cors', credentials: 'omit' }).then(function (r) {
         if (!r.ok) throw new Error('pdfjs');
@@ -1775,9 +1781,9 @@
     };
     var bytes = file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer();
     Promise.all([pdfjs(), bytes]).then(function (r) {
-      /* No eval: pdf.js 3.11.174 runs a font's FontMatrix as code
-         where eval is allowed (CVE-2024-4367), and a Preview may show a
-         file a colleague uploaded (audit 2026-11-08, 1). */
+      /* No eval on either open: a Preview may show a file a colleague
+         uploaded (audit 2026-11-08, 1), so the library never runs a
+         file's contents as code (CVE-2024-4367), whatever its version. */
       return r[0].getDocument({ data: new Uint8Array(r[1]), isEvalSupported: false }).promise;
     }).then(function (doc) {
       var w = Math.max(200, host.clientWidth - 16), dpr = Math.min(window.devicePixelRatio || 1, 3), n = 0;

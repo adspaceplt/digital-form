@@ -43,9 +43,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   window there: a Preview is read in a sheet with Close and Download
   (`#pdfViewSheet`; `previewTab()` answers a stand-in tab, `viewer`, that
   `save` reads; the user, 2026-11-07: no download asked for a Preview), its
-  pages drawn one under another at the sheet's width by pdf.js 3.11.174
-  (fetched at the first viewing, pinned by hash, its worker read and
-  hashed before it runs; `paintPages`): an iPhone's frame drew page 1
+  pages drawn one under another at the sheet's width by pdf.js 6.5.438's
+  legacy module build (fetched at the first viewing as a module script,
+  pinned by hash, its worker read and hashed before it runs, every open
+  with `isEvalSupported: false`; `paintPages`): an iPhone's frame drew page 1
   alone at its own size, cut at the right; a frame only where pdf.js
   cannot be had; its Download hands the share sheet the named file alone
   where files can be shared (a link to it opened a browser window over
