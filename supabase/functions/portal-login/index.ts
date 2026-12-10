@@ -59,6 +59,25 @@ Deno.serve(async (req) => {
   return json({ ok: true }, 200, origin);
 });
 
+/* The caller's own address rides beside the relay secret, the only way
+   request_ip() takes it, so the count is the caller's and never this
+   function's own address, which every caller shares. True while the caller
+   is held. */
+// deno-lint-ignore no-explicit-any
+async function held(req: Request, admin: any, found: boolean): Promise<boolean> {
+  const xff = (req.headers.get('x-forwarded-for') || '').split(',');
+  const ip = (req.headers.get('cf-connecting-ip') || '').trim() || xff[xff.length - 1].trim();
+  if (!/^[0-9A-Fa-f.:]{3,45}$/.test(ip)) return false;
+  const { data: rs } = await admin.from('app_secrets').select('value').eq('key', 'ip_relay_secret').maybeSingle();
+  if (!rs || !rs.value) return false;
+  const relay = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    global: { headers: { 'x-adspace-ip': ip, 'x-adspace-relay': String(rs.value) } }
+  });
+  const { data, error } = await relay.rpc('key_try', { p_scope: 'sign-in', p_found: found });
+  if (error) { console.error('portal-login: count failed', error.message); return false; }
+  return Number(data) > 0;
+}
+
 /* What a request does; its outcome is never the caller's to see. */
 async function work(req: Request): Promise<void> {
   let body: { email?: string } = {};
@@ -91,8 +110,13 @@ async function work(req: Request): Promise<void> {
       .select('id, name').ilike('email', exactEmail(email))
       .eq('active', true).is('removed_at', null).is('erased_at', null).limit(1).maybeSingle();
     if (teamError) console.error('portal-login: colleague read failed', teamError.message);
-    if (!member) return;
-    name = String(member.name ?? '');
+    name = member ? String(member.name ?? '') : '';
+    /* An address that holds no access is counted against the caller's
+       address, and a caller over the count makes no login (KEY TRIES,
+       2026-12-10); the answer and its time stay the same either way. */
+    if (await held(req, admin, !!member) || !member) return;
+  } else if (await held(req, admin, true)) {
+    return;
   }
 
   /* Confirmed on creation, because the team confirmed them: the address came

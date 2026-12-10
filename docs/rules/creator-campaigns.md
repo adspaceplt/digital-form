@@ -590,7 +590,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     alphabet), carried in the link and kept in `localStorage`. Reset in the
     record at Creators Work alone (`reset_creator_code`, `not-allowed`); a
     booking sent on WhatsApp, which carries it, needs Creators read
-    (`wa_may_send` `creator`; SECURITY MEDIUMS C, 2026-12-10). Typed, it is a box a character (`js/otp.js`, `data-otp-chars`
+    (`wa_may_send` `creator`; SECURITY MEDIUMS C, 2026-12-10). A link
+    carrying another code than the one the device keeps opens the kept
+    page and asks before it switches (Open link); a link whose code opens
+    nothing leaves the kept code (SECURITY LOWS G). A booking withdrawn or
+    replaced reaches the creator as its campaign and state alone
+    (`get_creator`); a confirmation the team keys in is filed `keyed_in`
+    whatever source it names. Typed, it is a box a character (`js/otp.js`, `data-otp-chars`
     alnum; the user, 2026-11-22), in capitals, a deletion emptying the last;
     pasted as printed, `7K2M-9PQR`, the dash is dropped and never sent. Its eighth character, typed or
     pasted, checks it with no press (`js/otp.js`'s Enter on a whole code, the page's one check; Forget this device empties the field; the same code is not sent

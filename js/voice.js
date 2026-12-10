@@ -468,7 +468,7 @@
       if (r.error || a.error === 'failed') { vsSay(W.notSentAdspace); return null; }
       if (a.error === 'not-open' || a.error === 'expired' || a.error === 'not-found' || a.error === 'answered' || a.error === 'calling' ||
           a.error === 'late' || a.error === 'not-started' || a.error === 'consent-changed' || a.error === 'need-consent' ||
-          a.error === 'asked' || a.error === 'tries-used') { vsStop(); vsDone(); load(); return null; }
+          a.error === 'asked' || a.error === 'tries-used' || a.error === 'locked') { vsStop(); vsDone(); load(); return null; }
       if (a.error === 'empty') { vsSay('Please answer question ' + a.position + '.'); return null; }
       if (a.error === 'too-long') { vsSay('Please shorten your answer to question ' + a.position + ' to 2,000 characters.'); return null; }
       if (a.error) { vsSay(W.notSentAdspace); return null; }

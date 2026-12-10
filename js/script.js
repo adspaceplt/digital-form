@@ -311,6 +311,8 @@
     API.client.rpc('get_scripts', { p_token: token }).then(function (r) { return plats.then(function () { return r; }); }).then(function (r) {
       if (r.error) throw r.error;
       var data = r.data || {};
+      /* Too many keys tried from this address (KEY TRIES, 2026-12-10). */
+      if (data.error === 'locked') { cover(W.lockedTitle, window.ADspaceWords.lockedLine(W, data.minutes, W.keyLockedText)); return; }
       if (data.error) { cover(W.notFound, W.notFoundText); return; }
       feed = data;
       feed.scripts = feed.scripts || [];

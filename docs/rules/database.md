@@ -4,7 +4,7 @@
 Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the lines only SQL meets. The page-side lines stay loaded.
 
 - A column added to a table a page reads through column grants
-  (`clients`, `team_members`, `quotations`, `campaign_options`: every column but `rate`) is granted in the same file
+  (`clients`, `team_members`, `quotations`, `campaign_options`: every column but `rate`; `campaign_confirmations`: every column but `snapshot`) is granted in the same file
   (2026-11-06: `quotations.sent_out_at` without its grant refused the
   whole Quotations list; `tests/sql.js` reads the list's columns against
   the schema's grants).
