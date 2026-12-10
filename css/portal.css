@@ -477,6 +477,7 @@ a { color: inherit; }
 
 .topbar {
   position: sticky; top: 0; z-index: var(--z-bar);
+  padding-top: env(safe-area-inset-top, 0px);
   background: var(--chrome);
   -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   border-bottom: 1px solid var(--line);
@@ -2870,7 +2871,8 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   :root[data-face="client"] .actstrip > .cmdbar-views.actviews > .acttab:last-child:nth-child(2) { flex: 1 1 50%; min-width: max-content; }
 }
 .cs-main > .actstrip[hidden] { display: none; }
-.cs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Never a card narrower than its button; each as tall as it holds (QR, 10 Dec). */
+.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 12px; align-items: start; }
 .cs-empty { grid-column: 1 / -1; margin: 0; padding: 16px 0; font-size: 14px; color: var(--ink-mute); }
 
 .cs-card {
@@ -2921,7 +2923,7 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
 @media (hover: hover) { .cs-backup.is-on:hover { background: var(--fill); color: var(--on-fill); filter: brightness(1.15); } }
 
 /* The cart, as Build quote's Summary: sticky under the bar at a desk. */
-.cs-cart { position: sticky; top: calc(var(--head-h) + 16px); gap: 12px; }
+.cs-cart { position: sticky; top: calc(var(--head-h) + env(safe-area-inset-top, 0px) + 16px); gap: 12px; }
 .cs-cart[hidden] { display: none; }
 .cs-cart-head { display: flex; align-items: center; gap: 10px; }
 .cs-cart-head h2 { margin: 0; flex: 0 1 auto; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
@@ -2944,7 +2946,7 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
 .cs-totals .is-total { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .cs-submit { width: 100%; }
 
-/* The cart on a phone: a bar at the foot, above the safe area; its two
+/* The cart below a desk: a bar at the foot, above the safe area; its two
    acts ordinary buttons at the control's height, equal halves. */
 .cs-bar { display: none; }
 .cs-cartsheet .sheet-body { padding-bottom: 0; }
@@ -2955,8 +2957,10 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   .cs-fact-ic { width: 28px; height: 28px; }
   .cs-fact-ic .ic { width: 14px; height: 14px; }
   .cs-facts dt { font-size: 14px; font-weight: 400; color: var(--ink-soft); }
-  .cs-body { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
-  .cs-grid { grid-template-columns: minmax(0, 1fr); }
+  .cs-body { margin-top: 16px; }
+}
+@media (max-width: 1023px) {
+  .cs-body { grid-template-columns: minmax(0, 1fr); }
   .cs-body > .cs-cart { display: none; }
   .cs-bar:not([hidden]) {
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-bar);
@@ -7564,7 +7568,7 @@ label.scan-row { grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointe
 .sg-paper { min-height: 240px; }
 .sg-paper .pdfpage { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .sg-paper .pdfpage + .pdfpage { margin-top: 12px; }
-.sg-side { position: sticky; top: calc(var(--head-h) + 16px); padding: 22px; border-radius: var(--radius-lg); background: var(--sunk);
+.sg-side { position: sticky; top: calc(var(--head-h) + env(safe-area-inset-top, 0px) + 16px); padding: 22px; border-radius: var(--radius-lg); background: var(--sunk);
   --field: var(--card); --select-ground: var(--card); --field-edge: var(--line-ctl); }
 .sg-side h2 { margin: 0; font: 600 17px/1.3 var(--font-head); }
 .sg-steps { display: flex; gap: 6px; margin: 12px 0 4px; }
