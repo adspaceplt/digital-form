@@ -176,6 +176,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { resend, sender, queue, callerId } from '../_shared/mail.ts';
 import { renderMail, money, day, invoiceTable, partWord } from '../_shared/mailrender.ts';
 import { agencyProfile, homeCode, zoneDay } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 /* The invoice table and an instalment's words, read by the suites here. */
 export { invoiceTable, partWord };
 
@@ -2135,7 +2136,7 @@ Deno.serve(async (req) => {
     catch (e) { console.error('bukku-sync: nightly failed', String((e as Error).message || e)); return json({ error: 'failed' }, 200, origin); }
   }
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   /* What this function offers a colleague for one record, once its own
      checks pass (BUKKU LINKS OFFERED, 2026-12-10): the database stores a
      contact or an invoice for a record only as offered here, to the caller

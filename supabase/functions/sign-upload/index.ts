@@ -15,6 +15,7 @@
 import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* An email compared as itself, never as a pattern: `_` and `%` in an
    address are letters here, not wildcards (audit P2, 2026-10-10). */
@@ -170,7 +171,7 @@ Deno.serve(async (req) => {
     const supa = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: auth } } }
+      { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } }
     );
     const { data: { user }, error: authErr } = await supa.auth.getUser();
     if (authErr || !user?.id) return json({ error: 'not_signed_in' }, 401, origin);
