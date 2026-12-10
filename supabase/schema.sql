@@ -1024,10 +1024,6 @@ begin
     new.role := 'account';
   end if;
   new.is_admin      := r.is_admin;
-  new.can_clients   := r.can_clients;   new.can_review   := r.can_review;
-  new.can_campaigns := r.can_campaigns; new.can_links    := r.can_links;
-  new.can_activity  := r.can_activity;  new.can_billing  := r.can_billing;
-  new.can_remove    := r.can_remove;    new.can_doc_void := r.can_doc_void;
   new.access        := coalesce(r.access, '{}'::jsonb);
   new.client_scope  := coalesce(r.client_scope, 'all');
   /* The group's switches (GROUP SWITCHES, 2026-11-17); an admin holds all. */
@@ -1330,6 +1326,18 @@ create table if not exists public.team_roles (
   created_at    timestamptz not null default now()
 );
 alter table public.team_roles enable row level security;
+/* Run again after THE RETIRED ACCESS SWITCHES DROPPED (2026-12-10): the
+   seeds and the backfill below name the first model's switches, so they
+   stand again here until that band, at the file's end, drops them. */
+alter table public.team_roles
+  add column if not exists can_clients   boolean not null default true,
+  add column if not exists can_review    boolean not null default true,
+  add column if not exists can_campaigns boolean not null default true,
+  add column if not exists can_links     boolean not null default true,
+  add column if not exists can_activity  boolean not null default false,
+  add column if not exists can_billing   boolean not null default true,
+  add column if not exists can_remove    boolean not null default false,
+  add column if not exists can_doc_void  boolean not null default false;
 /* The groups are seeded once, into a database that has none. A group deleted
    on the Team page is a decision, and `on conflict do nothing` does not keep
    a deleted row deleted: a row that is gone raises no conflict, so every
@@ -1407,11 +1415,10 @@ create trigger team_role_sync after update on public.team_roles
 -- The Admin group cannot be narrowed or removed, and a group with members
 -- cannot be deleted.
 create or replace function public.team_roles_guard()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   if old.slug = 'admin' then
-    if tg_op = 'DELETE' or not (new.is_admin and new.can_clients and new.can_review and new.can_campaigns
-       and new.can_links and new.can_activity and new.can_billing and new.can_remove) then
+    if tg_op = 'DELETE' or not new.is_admin then
       raise exception 'The Admin group cannot be changed.';
     end if;
   end if;
@@ -30156,24 +30163,6 @@ where not exists (select 1 from public.invoice_email_template);
    differs; the registered name, else the brand. Internal. */
 
 
-create or replace function public.invoice_email_template_get()
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  t public.invoice_email_template;
-begin
-  if (public.ops_me()).id is null or not (public.allowed('clients.billing', 'view') or public.ops_granted('team.settings', 'view')) then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  select * into t from public.invoice_email_template x where x.id = 1;
-  return jsonb_build_object('ok', true, 'subject_one', t.subject_one, 'subject_many', t.subject_many, 'body', t.body,
-    'legal', t.legal, 'disclaimer', t.disclaimer, 'updated_at', t.updated_at,
-    'updated_by', (select m.name from public.team_members m where m.id = t.updated_by));
-end $$;
-revoke all on function public.invoice_email_template_get() from public, anon;
-grant execute on function public.invoice_email_template_get() to authenticated;
-
-
 /* An amount as the portal writes it: RM or S$, two decimals, the sign
    held to its figure (a no-break space), so a line never parts them. */
 
@@ -33876,24 +33865,6 @@ select 1, 'Invoice {invoice no} · ADspace', '{count} invoices · ADspace',
 where not exists (select 1 from public.invoice_send_template);
 
 
-create or replace function public.invoice_send_template_get()
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  t public.invoice_send_template;
-begin
-  if (public.ops_me()).id is null or not (public.allowed('clients.billing', 'view') or public.ops_granted('team.settings', 'view')) then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  select * into t from public.invoice_send_template x where x.id = 1;
-  return jsonb_build_object('ok', true, 'subject_one', t.subject_one, 'subject_many', t.subject_many, 'body', t.body,
-    'legal', t.legal, 'disclaimer', t.disclaimer, 'updated_at', t.updated_at,
-    'updated_by', (select m.name from public.team_members m where m.id = t.updated_by));
-end $$;
-revoke all on function public.invoice_send_template_get() from public, anon;
-grant execute on function public.invoice_send_template_get() to authenticated;
-
-
 create or replace function public.invoice_reminders(p_contacts bigint[])
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -37535,83 +37506,6 @@ end $$;
 -- template_fields_all(), template_check(text, text) and
 -- template_fields(text).
 -- ===========================================================================
-
-
-create or replace function public.invoice_email_template_save(p_subject_one text, p_subject_many text, p_body text,
-  p_legal text, p_disclaimer text)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me  public.team_members := public.ops_me();
-  t   public.invoice_email_template;
-  v_1 text := btrim(regexp_replace(coalesce(p_subject_one, ''), '\s+', ' ', 'g'));
-  v_n text := btrim(regexp_replace(coalesce(p_subject_many, ''), '\s+', ' ', 'g'));
-  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
-  v_l text := btrim(regexp_replace(coalesce(p_legal, ''), '\s+', ' ', 'g'));
-  v_d text := btrim(regexp_replace(coalesce(p_disclaimer, ''), '\s+', ' ', 'g'));
-  moved text[] := '{}';
-  v_bad jsonb;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if length(v_1) < 2 or length(v_1) > 200 or length(v_n) < 2 or length(v_n) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
-  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
-  if v_b !~* '\{\s*invoices\s*\}' then return jsonb_build_object('error', 'no-invoices'); end if;
-  if length(v_l) > 1000 or length(v_d) > 1000 then return jsonb_build_object('error', 'too-long'); end if;
-  v_bad := public.template_check(concat_ws(E'\n', v_1, v_n, v_b, v_l, v_d), 'invoice');
-  if v_bad is not null then return v_bad; end if;
-  select * into t from public.invoice_email_template x where x.id = 1 for update;
-  if t.subject_one is distinct from v_1 then moved := moved || ('Subject, one invoice: ' || t.subject_one || ' → ' || v_1); end if;
-  if t.subject_many is distinct from v_n then moved := moved || ('Subject, several invoices: ' || t.subject_many || ' → ' || v_n); end if;
-  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
-  if t.legal is distinct from v_l then moved := moved || 'Legal note'::text; end if;
-  if t.disclaimer is distinct from v_d then moved := moved || 'Disclaimer'::text; end if;
-  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
-  update public.invoice_email_template x set subject_one = v_1, subject_many = v_n, body = v_b, legal = v_l,
-    disclaimer = v_d, updated_at = now(), updated_by = me.id where x.id = 1;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Overdue reminder', array_to_string(moved, ' · '));
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.invoice_email_template_save(text, text, text, text, text) from public, anon;
-grant execute on function public.invoice_email_template_save(text, text, text, text, text) to authenticated;
-
-create or replace function public.invoice_send_template_save(p_subject_one text, p_subject_many text, p_body text,
-  p_legal text, p_disclaimer text)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me  public.team_members := public.ops_me();
-  t   public.invoice_send_template;
-  v_1 text := btrim(regexp_replace(coalesce(p_subject_one, ''), '\s+', ' ', 'g'));
-  v_n text := btrim(regexp_replace(coalesce(p_subject_many, ''), '\s+', ' ', 'g'));
-  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
-  v_l text := btrim(regexp_replace(coalesce(p_legal, ''), '\s+', ' ', 'g'));
-  v_d text := btrim(regexp_replace(coalesce(p_disclaimer, ''), '\s+', ' ', 'g'));
-  moved text[] := '{}';
-  v_bad jsonb;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if length(v_1) < 2 or length(v_1) > 200 or length(v_n) < 2 or length(v_n) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
-  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
-  if v_b !~* '\{\s*invoices\s*\}' then return jsonb_build_object('error', 'no-invoices'); end if;
-  if length(v_l) > 1000 or length(v_d) > 1000 then return jsonb_build_object('error', 'too-long'); end if;
-  v_bad := public.template_check(concat_ws(E'\n', v_1, v_n, v_b, v_l, v_d), 'invoice');
-  if v_bad is not null then return v_bad; end if;
-  select * into t from public.invoice_send_template x where x.id = 1 for update;
-  if t.subject_one is distinct from v_1 then moved := moved || ('Subject, one invoice: ' || t.subject_one || ' → ' || v_1); end if;
-  if t.subject_many is distinct from v_n then moved := moved || ('Subject, several invoices: ' || t.subject_many || ' → ' || v_n); end if;
-  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
-  if t.legal is distinct from v_l then moved := moved || 'Legal note'::text; end if;
-  if t.disclaimer is distinct from v_d then moved := moved || 'Disclaimer'::text; end if;
-  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
-  update public.invoice_send_template x set subject_one = v_1, subject_many = v_n, body = v_b, legal = v_l,
-    disclaimer = v_d, updated_at = now(), updated_by = me.id where x.id = 1;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Invoice email', array_to_string(moved, ' · '));
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.invoice_send_template_save(text, text, text, text, text) from public, anon;
-grant execute on function public.invoice_send_template_save(text, text, text, text, text) to authenticated;
 
 
 create or replace function public.meeting_message_save(p_body text)
@@ -50743,19 +50637,6 @@ end $$;
 
 revoke all on function public.wa_enqueue(text, text, text, jsonb, text, uuid, uuid, text) from public, anon, authenticated;
 
-create or replace function public.creator_email_templates_get()
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select case when not public.ops_granted('team.settings', 'work') then jsonb_build_object('error', 'denied')
-    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object(
-      'purpose', t.purpose, 'on', t.on_send, 'subject', t.subject, 'body', t.body, 'to_email', t.to_email,
-      'updated_at', t.updated_at, 'updated_by', m.name)
-      order by array_position(array['received', 'review', 'approved', 'changed', 'request', 'posted', 'paid'], t.purpose))
-      from public.creator_email_templates t left join public.team_members m on m.id = t.updated_by), '[]'::jsonb)) end
-$$;
-revoke all on function public.creator_email_templates_get() from public, anon;
-grant execute on function public.creator_email_templates_get() to authenticated;
-
 
 -- END OF CREATOR DETAILS CHANGED -------------------------------------------
 
@@ -52562,66 +52443,6 @@ revoke all on function public.campaign_options_posted_mail() from public, anon, 
 create or replace trigger campaign_options_posted_mail after update of state on public.campaign_options
   for each row execute function public.campaign_options_posted_mail();
 
-
-create or replace function public.creator_email_templates_save(p_rows jsonb)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me    public.team_members := public.ops_me();
-  x     jsonb;
-  t     public.creator_email_templates;
-  v_to  text;
-  v_moved text[] := '{}';
-  v_word text;
-  v_bad jsonb;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  -- Every row is checked before any is written: a refusal saves none
-  -- (review 2026-11-24: rows before it stood saved and unrecorded).
-  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
-    select * into t from public.creator_email_templates y where y.purpose = x->>'purpose' for update;
-    if t.purpose is null then return jsonb_build_object('error', 'bad-request'); end if;
-    if length(btrim(coalesce(x->>'subject', ''))) < 3 or length(x->>'subject') > 200 then
-      return jsonb_build_object('error', 'bad-subject', 'purpose', t.purpose);
-    end if;
-    if length(btrim(coalesce(x->>'body', ''))) < 10 or length(x->>'body') > 5000 then
-      return jsonb_build_object('error', 'bad-body', 'purpose', t.purpose);
-    end if;
-    v_bad := public.template_check(coalesce(x->>'subject', '') || E'\n' || coalesce(x->>'body', ''),
-      case when t.purpose in ('request', 'posted', 'paid') then 'creator-booking' else 'creator-details' end);
-    if v_bad is not null then return v_bad || jsonb_build_object('purpose', t.purpose); end if;
-    v_to := nullif(lower(btrim(coalesce(x->>'to_email', ''))), '');
-    -- The finance address is held on Details to review; Payment request goes to it too.
-    if t.purpose = 'review' and (v_to is null or v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(v_to) > 160) then
-      return jsonb_build_object('error', 'bad-email');
-    end if;
-  end loop;
-  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
-    select * into t from public.creator_email_templates y where y.purpose = x->>'purpose';
-    v_to := nullif(lower(btrim(coalesce(x->>'to_email', ''))), '');
-    if t.purpose <> 'review' then v_to := null; end if;
-    if (t.on_send, t.subject, t.body, t.to_email) is distinct from
-       (coalesce((x->>'on')::boolean, true), btrim(x->>'subject'), btrim(x->>'body'), v_to) then
-      v_word := case t.purpose when 'received' then 'Details received' when 'review' then 'Details to review'
-        when 'approved' then 'Details approved' when 'changed' then 'Details changed' when 'request' then 'Payment request' when 'posted' then 'Post recorded'
-        else 'Payment sent' end;
-      v_moved := v_moved || (v_word ||
-        case when t.on_send is distinct from coalesce((x->>'on')::boolean, true)
-             then ': ' || case when t.on_send then 'Sent → Not sent' else 'Not sent → Sent' end
-             when t.to_email is distinct from v_to then ': finance email changed'
-             else ': wording changed' end);
-      update public.creator_email_templates y set on_send = coalesce((x->>'on')::boolean, true), subject = btrim(x->>'subject'),
-        body = btrim(x->>'body'), to_email = v_to, updated_at = now(), updated_by = me.id where y.purpose = t.purpose;
-    end if;
-  end loop;
-  if cardinality(v_moved) > 0 then
-    insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, 'team.changed', 'Creator emails', array_to_string(v_moved, ' · '));
-  end if;
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.creator_email_templates_save(jsonb) from public, anon;
-grant execute on function public.creator_email_templates_save(jsonb) to authenticated;
 
 create or replace function public.mail_boxes_set(p_values jsonb)
 returns jsonb
@@ -73265,51 +73086,6 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.code_email_template_read() from public, anon, authenticated;
 grant execute on function public.code_email_template_read() to service_role;
 
-create or replace function public.creator_mail_queue(p_purpose text, p_req uuid)
-returns void
-language plpgsql security definer set search_path = public as $$
-declare
-  t   public.creator_email_templates;
-  r   public.creator_pay_requests;
-  c   public.creators;
-  v_to text;
-  v_sub text;
-  v_body text;
-  v_vals jsonb;
-  w   public.creator_pay_requests;
-  v_day date;
-begin
-  select * into t from public.creator_email_templates x where x.purpose = p_purpose;
-  if t.purpose is null or not t.on_send then return; end if;
-  select * into r from public.creator_pay_requests x where x.id = p_req;
-  select * into c from public.creators x where x.id = r.creator_id;
-  -- Details changed goes to the email on file, the set it replaced.
-  select * into w from public.creator_pay_requests x where x.id = r.prior_id;
-  v_to := lower(btrim(coalesce(case when p_purpose = 'review' then public.agency_fill(t.to_email)
-                                    when p_purpose = 'changed' then w.email else r.email end, '')));
-  v_day := (r.created_at at time zone public.agency_tz())::date;
-  if v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return; end if;
-  v_sub := t.subject;
-  v_body := t.body;
-  v_vals := jsonb_build_object(
-    'creator name', c.name, 'creator id', coalesce(c.creator_code, ''), 'reference', r.ref, 'payee', r.payee,
-    'method', public.creator_pay_method(r.method, r.bank), 'account ending', right(r.account, 4),
-    'review link', 'https://' || public.agency('portal_domain') || '/admin/?s=campaigns&tab=roster&pay=' || c.id,
-    'date', public.register_day(v_day),
-    'chinese date', to_char(v_day, 'YYYY') || '年' || to_char(v_day, 'FMMM') || '月' || to_char(v_day, 'FMDD') || '日',
-    'changes', array_to_string(coalesce(r.changes, '{}'), E'\n'));
-  v_sub := public.creator_mail_fill(v_sub, v_vals);
-  -- A field filled empty (no changes) leaves no blank lines behind it.
-  v_body := regexp_replace(public.creator_mail_fill(v_body, v_vals), E'\n{3,}', E'\n\n', 'g');
-  -- Off, the email is kept as Not sent and never sent later (2026-11-10).
-  insert into public.creator_emails (purpose, creator_id, request_id, to_email, subject, body, status, error)
-  values (p_purpose, c.id, r.id, v_to, left(v_sub, 200), v_body,
-          case when public.auto_send_on('email') then 'queued' else 'failed' end,
-          case when public.auto_send_on('email') then null else 'off: Automatic emails are off.' end);
-  perform public.creator_mail_kick();
-end $$;
-revoke all on function public.creator_mail_queue(text, uuid) from public, anon, authenticated;
-
 
 create or replace function public.checklist_template(p_kind text)
 returns jsonb
@@ -84346,59 +84122,6 @@ revoke all on function public.quotation_invoice_link(uuid, integer, text, bigint
 grant execute on function public.quotation_invoice_link(uuid, integer, text, bigint, text, numeric) to authenticated;
 
 
-create or replace function public.creator_mail_job(p_purpose text, p_option uuid)
-returns void
-language plpgsql security definer set search_path = public as $$
-declare
-  t   public.creator_email_templates;
-  fin public.creator_email_templates;
-  o   public.campaign_options;
-  c   public.creators;
-  m   public.campaigns;
-  r   public.creator_pay_requests;
-  b   public.creator_bills;
-  v_to text; v_sub text; v_body text; v_vals jsonb;
-begin
-  select * into t from public.creator_email_templates x where x.purpose = p_purpose;
-  if t.purpose is null or not t.on_send then return; end if;
-  select * into o from public.campaign_options x where x.id = p_option;
-  select * into c from public.creators x where x.id = o.creator_id;
-  select * into m from public.campaigns x where x.id = o.campaign_id;
-  select * into r from public.creator_pay_requests x where x.creator_id = c.id and x.status = 'approved'
-   order by x.decided_at desc limit 1;
-  -- The bill this email is about: the one just told paid, else the newest.
-  select * into b from public.creator_bills x where x.option_id = o.id and not x.gone
-   order by x.paid_told_at desc nulls last, x.bill_date desc nulls last limit 1;
-  select * into fin from public.creator_email_templates x where x.purpose = 'review';
-  v_to := lower(btrim(coalesce(case when p_purpose = 'request' then fin.to_email else r.email end, '')));
-  if v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return; end if;
-  v_sub := t.subject;
-  v_body := t.body;
-  v_vals := jsonb_build_object(
-    'creator name', c.name, 'creator id', coalesce(c.creator_code, ''),
-    'job reference', coalesce(public.creator_job_ref(o.id), '') || coalesce(' (' || o.earlier_job || ')', ''),
-    'campaign', coalesce(m.title, ''),
-    'posted date', coalesce(public.register_day(o.posted_on), ''),
-    'pay by', coalesce(public.register_day(o.pay_by), ''),
-    'payee', coalesce(r.payee, 'Payment details pending approval'),
-    'method', coalesce(public.creator_pay_method(r.method, r.bank), ''),
-    'account ending', coalesce(right(r.account, 4), ''),
-    'amount', case when b.amount is null then '' else
-      case coalesce(b.currency, public.agency('currency')) when public.agency('currency') then public.agency('currency_sign') || ' ' when 'SGD' then 'S$ ' else b.currency || ' ' end ||
-      to_char(b.amount, 'FM999,999,990.00') end,
-    'bill number', coalesce(b.number, ''),
-    'review link', 'https://' || public.agency('portal_domain') || '/admin/?s=campaigns&tab=roster&pay=' || c.id);
-  v_sub := public.creator_mail_fill(v_sub, v_vals);
-  v_body := public.creator_mail_fill(v_body, v_vals);
-  -- Off, the email is kept as Not sent and never sent later (2026-11-10).
-  insert into public.creator_emails (purpose, creator_id, request_id, option_id, to_email, subject, body, status, error)
-  values (p_purpose, c.id, r.id, o.id, v_to, left(v_sub, 200), v_body,
-          case when public.auto_send_on('email') then 'queued' else 'failed' end,
-          case when public.auto_send_on('email') then null else 'off: Automatic emails are off.' end);
-  perform public.creator_mail_kick();
-end $$;
-revoke all on function public.creator_mail_job(text, uuid) from public, anon, authenticated;
-
 create or replace function public.campaign_invoice_prep(p_campaign uuid, p_mode text)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare
@@ -93999,125 +93722,6 @@ end $$;
 revoke all on function public.quote_details_words(uuid, text[], text, timestamptz, text) from public, anon;
 grant execute on function public.quote_details_words(uuid, text[], text, timestamptz, text) to authenticated;
 
-create or replace function public.invoice_mail_begin(p_purpose text, p_actor uuid, p_client uuid, p_contact bigint, p_name text,
-  p_email text, p_invoices jsonb, p_cc boolean, p_subject text, p_body text, p_again boolean, p_to text, p_ccs text[])
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me     public.team_members;
-  t      public.invoice_email_template;
-  v_tpl  public.invoice_send_template;
-  rcp    jsonb;
-  opts   jsonb;
-  pick   jsonb;
-  inv    jsonb;
-  hours  numeric;
-  r      public.invoice_emails;
-  v_n    int;
-  v_k    int;
-  v_m    int;
-  v_d    int;
-  v_to   text;
-  v_cc   text;
-  v_who  text;
-  v_nm   boolean;
-  v_co   text;
-  v_tot  text;
-  v_nos  text;
-  v_list text[];
-  v_vals jsonb;
-  v_s    text;
-  v_b    text;
-  v_id   uuid;
-begin
-  select * into me from public.team_members x where x.id = p_actor and x.active;
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  if not public.send_ok_of(me.id, 'email') then return jsonb_build_object('error', 'send-off'); end if;
-  if p_purpose is null or p_purpose not in ('reminder', 'invoice') then return jsonb_build_object('error', 'bad-request'); end if;
-  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-request'); end if;
-  if jsonb_typeof(p_invoices) <> 'array' or jsonb_array_length(p_invoices) < 1 or jsonb_array_length(p_invoices) > 50 then
-    return jsonb_build_object('error', 'bad-invoices');
-  end if;
-  for inv in select value from jsonb_array_elements(p_invoices) loop
-    if btrim(coalesce(inv->>'number', '')) = '' or coalesce(inv->>'number', '') !~ '^[^[:cntrl:]]{1,60}$' or coalesce(inv->>'currency', '') !~ '^[A-Z]{3}$'
-       or (inv->>'amount') is null or (inv->>'amount')::numeric <= 0
-       or (coalesce(inv->>'link', '') <> '' and inv->>'link' !~ '^https://[a-z0-9-]+\.bukku\.my/[A-Za-z0-9/_-]+$') then
-      return jsonb_build_object('error', 'bad-invoices');
-    end if;
-  end loop;
-  perform pg_advisory_xact_lock(hashtextextended('invoice-mail:' || p_contact::text, 0));
-  select * into r from public.invoice_emails x
-   where x.bukku_contact = p_contact and x.status = 'sending' and x.created_at > now() - interval '10 minutes'
-   order by x.created_at desc limit 1;
-  if r.id is not null then return jsonb_build_object('error', 'sending'); end if;
-  hours := public.app_setting_must('wa_repeat_hours', (now() at time zone public.agency_tz())::date);
-  if hours > 0 and not coalesce(p_again, false) then
-    select * into r from public.invoice_emails x
-     where x.bukku_contact = p_contact and x.purpose = p_purpose and x.status not in ('failed', 'cancelled') and x.created_at > now() - make_interval(secs => hours * 3600)
-     order by x.created_at desc limit 1;
-    if r.id is not null then
-      return jsonb_build_object('error', 'recent', 'recent', jsonb_build_object('at', r.created_at, 'to', r.to_email,
-        'by', (select m.name from public.team_members m where m.id = r.sent_by)));
-    end if;
-  end if;
-  rcp := case when p_client is null then null else public.invoice_recipient_for(p_client, p_contact) end;
-  /* The addresses chosen on the sheet: the client's own, nothing typed. */
-  if p_to is not null or p_ccs is not null then opts := public.invoice_recipient_options(p_client, p_contact); end if;
-  if p_to is not null then
-    select x into pick from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(p_to)) limit 1;
-    if pick is null then return jsonb_build_object('error', 'bad-recipient'); end if;
-    v_to := pick->>'email';
-    v_who := coalesce(pick->>'name', 'Sir or Madam');
-    v_nm := pick->>'name' is not null;
-  else
-    v_to := coalesce(rcp->>'email', nullif(btrim(coalesce(p_email, '')), ''));
-    v_who := coalesce(rcp->>'name', 'Sir or Madam');
-    v_nm := rcp->>'name' is not null;
-  end if;
-  if v_to is null or v_to !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$' then return jsonb_build_object('error', 'no-email'); end if;
-  if p_ccs is not null then
-    select count(*), count(o.e), count(distinct lower(o.e)), count(*) filter (where lower(o.e) = lower(v_to)),
-           string_agg(o.e, ', ' order by o.i)
-      into v_k, v_m, v_d, v_n, v_cc
-      from (select a.i, (select x->>'email' from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(a.v)) limit 1) as e
-              from unnest(p_ccs) with ordinality as a (v, i)
-             where nullif(btrim(coalesce(a.v, '')), '') is not null) o;
-    if v_k > 5 or v_m <> v_k or v_d <> v_m or v_n > 0 then return jsonb_build_object('error', 'bad-copy'); end if;
-  else
-    v_cc := case when coalesce(p_cc, false) and lower(coalesce(rcp->>'cc', '')) <> lower(v_to) then rcp->>'cc' end;
-  end if;
-  v_co := coalesce(rcp->>'company', nullif(btrim(coalesce(p_name, '')), ''), 'Client');
-  v_n := jsonb_array_length(p_invoices);
-  select string_agg(public.invoice_money(s.amt, s.cur), ' and ' order by s.cur) into v_tot
-    from (select x->>'currency' as cur, sum((x->>'amount')::numeric) as amt
-            from jsonb_array_elements(p_invoices) x group by x->>'currency') s;
-  select array_agg(x->>'number' order by o) into v_list from jsonb_array_elements(p_invoices) with ordinality as a (x, o);
-  v_nos := case when v_n = 1 then v_list[1]
-                else array_to_string(v_list[1:v_n - 1], ', ') || ' and ' || v_list[v_n] end;
-  v_vals := jsonb_build_object('contact name', v_who, 'client', v_co, 'invoice no', v_nos, 'count', v_n::text,
-    'total', v_tot, 'sign off', case when v_nm then 'Yours sincerely' else 'Yours faithfully' end);
-  if p_purpose = 'invoice' then
-    select * into v_tpl from public.invoice_send_template x where x.id = 1;
-    t.subject_one := v_tpl.subject_one; t.subject_many := v_tpl.subject_many; t.body := v_tpl.body;
-    t.legal := v_tpl.legal; t.disclaimer := v_tpl.disclaimer;
-  else
-    select * into t from public.invoice_email_template x where x.id = 1;
-  end if;
-  v_s := btrim(regexp_replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_subject, '')), ''),
-           case when v_n = 1 then t.subject_one else t.subject_many end), v_vals), '\s+', ' ', 'g'));
-  v_b := btrim(replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_body, '')), ''), t.body), v_vals), E'\r', ''));
-  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
-  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
-  if v_b !~* '\{\s*invoices\s*\}' then return jsonb_build_object('error', 'no-invoices'); end if;
-  insert into public.invoice_emails (client_id, bukku_contact, client_name, invoices, to_email, cc_email, subject, body, sent_by, purpose)
-  values (p_client, p_contact, v_co, p_invoices, v_to, nullif(v_cc, ''), v_s, v_b, me.id, p_purpose)
-  returning id into v_id;
-  return jsonb_build_object('ok', true, 'id', v_id, 'to', v_to, 'cc', nullif(v_cc, ''),
-    'cc_list', coalesce(to_jsonb(string_to_array(nullif(v_cc, ''), ', ')), '[]'::jsonb), 'subject', v_s, 'body', v_b,
-    'legal', public.agency_fill(t.legal), 'disclaimer', public.agency_fill(t.disclaimer));
-end $$;
-revoke all on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) from public, anon, authenticated;
-grant execute on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) to service_role;
 
 create or replace function public.morning_watch_on()
 returns boolean
@@ -106686,6 +106290,539 @@ grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 -- END OF KEY TRIES -----------------------------------------------------------
 select public.functions_tidy();
 
+-- ===========================================================================
+-- THE RETIRED ACCESS SWITCHES DROPPED (2026-12-10)
+-- ===========================================================================
+-- The eight switches of the first access model (`can_*`) on `team_members`
+-- and `team_roles`, read by nothing, dropped (QR, access release 5);
+-- `team_role_defaults` no longer copies them, `team_roles_guard` holds the
+-- Admin group by `is_admin`, My Work's policies restated over `ops_me()`.
+-- Migration: 2026-12-10-access-switches-dropped.sql.
+-- ===========================================================================
+
+
+-- 2. The columns.
+alter table public.team_members
+  drop column if exists can_clients, drop column if exists can_review,
+  drop column if exists can_campaigns, drop column if exists can_links,
+  drop column if exists can_activity, drop column if exists can_billing,
+  drop column if exists can_remove, drop column if exists can_doc_void;
+alter table public.team_roles
+  drop column if exists can_clients, drop column if exists can_review,
+  drop column if exists can_campaigns, drop column if exists can_links,
+  drop column if exists can_activity, drop column if exists can_billing,
+  drop column if exists can_remove, drop column if exists can_doc_void;
+
+-- 3. My Work's policies read ops_me() afresh, its row now without them.
+drop policy if exists ops_work_sessions_read on public.ops_work_sessions;
+create policy ops_work_sessions_read on public.ops_work_sessions
+  for select to authenticated using (
+    public.ops_may_see_task(task_id)
+    and (team_member_id = (select id from public.ops_me())
+         or public.ops_granted('ops.all', 'view')
+         or public.ops_granted('ops.time', 'manage')));
+drop policy if exists ops_notifications_read on public.ops_notifications;
+create policy ops_notifications_read on public.ops_notifications
+  for select to authenticated using (team_member_id = (select id from public.ops_me()));
+drop policy if exists ops_notifications_mark on public.ops_notifications;
+create policy ops_notifications_mark on public.ops_notifications
+  for update to authenticated
+  using (team_member_id = (select id from public.ops_me()))
+  with check (team_member_id = (select id from public.ops_me()));
+
+-- 4. The API's view of the tables.
+notify pgrst, 'reload schema';
+
+-- END OF THE RETIRED ACCESS SWITCHES DROPPED -----------------------------------
+select public.functions_tidy();
+
+-- ===========================================================================
+-- INVOICE EMAILS ON TEMPLATES (audit 2, release 13.2; 2026-12-10): see
+-- supabase/migrations/2026-12-10-invoice-emails-on-templates.sql.
+-- ===========================================================================
+
+-- INVOICE EMAILS ON TEMPLATES ------------------------------------------------
+
+alter table public.templates drop constraint if exists templates_body_check;
+alter table public.templates add constraint templates_body_check check (length(body) <= 20000);
+
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                              created_by_id, created_at, updated_at, published_by_id, published_at)
+select p.key, 'invoice', 'en', 1, p.subject, p.body, 'live',
+       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
+       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
+  from (select 'reminder' as which, x.subject_one, x.subject_many, x.body, x.legal, x.disclaimer, x.updated_at, x.updated_by
+          from public.invoice_email_template x where x.id = 1
+        union all
+        select 'send', x.subject_one, x.subject_many, x.body, x.legal, x.disclaimer, x.updated_at, x.updated_by
+          from public.invoice_send_template x where x.id = 1) s
+ cross join lateral (values ('invoice.' || s.which, s.subject_one, s.body),
+                            ('invoice.' || s.which || '.many', s.subject_many, ''),
+                            ('invoice.' || s.which || '.legal', '', coalesce(s.legal, '')),
+                            ('invoice.' || s.which || '.disclaimer', '', coalesce(s.disclaimer, ''))) p (key, subject, body)
+ where not exists (select 1 from public.templates x where x.key = p.key);
+
+/* An invoice email's words in force on a day, as the old row's keys: the
+   one invoice's subject and the body, the several invoices' subject, the
+   legal note and the disclaimer; the latest save among the four and its
+   author. Internal. */
+create or replace function public.invoice_tpl(p_which text, p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('subject_one', m.subject, 'subject_many', n.subject, 'body', m.body,
+           'legal', coalesce(l.body, ''), 'disclaimer', coalesce(d.body, ''),
+           'updated_at', w.ts, 'updated_by_id', w.who)
+    from public.template_in_force('invoice.' || p_which, 'en', p_at) m
+   cross join public.template_in_force('invoice.' || p_which || '.many', 'en', p_at) n
+   cross join public.template_in_force('invoice.' || p_which || '.legal', 'en', p_at) l
+   cross join public.template_in_force('invoice.' || p_which || '.disclaimer', 'en', p_at) d
+    left join lateral (select v.ts, v.who
+                         from (values (m.created_at, m.created_by_id), (n.created_at, n.created_by_id),
+                                      (l.created_at, l.created_by_id), (d.created_at, d.created_by_id)) v (ts, who)
+                        where v.ts is not null order by v.ts desc limit 1) w on true $$;
+revoke all on function public.invoice_tpl(text, date) from public, anon, authenticated;
+
+/* The one save of an invoice email's words: the refusals each editor has
+   always met, then the next version of each key that changed, live from
+   today (Malaysia), the earlier kept; one entry naming what moved. */
+create or replace function public.invoice_tpl_save(p_which text, p_label text, p_subject_one text, p_subject_many text,
+  p_body text, p_legal text, p_disclaimer text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_1   text := public.template_agency_fields(btrim(regexp_replace(coalesce(p_subject_one, ''), '\s+', ' ', 'g')));
+  v_n   text := public.template_agency_fields(btrim(regexp_replace(coalesce(p_subject_many, ''), '\s+', ' ', 'g')));
+  v_b   text := public.template_agency_fields(btrim(replace(coalesce(p_body, ''), E'\r', '')));
+  v_l   text := public.template_agency_fields(btrim(regexp_replace(coalesce(p_legal, ''), '\s+', ' ', 'g')));
+  v_d   text := public.template_agency_fields(btrim(regexp_replace(coalesce(p_disclaimer, ''), '\s+', ' ', 'g')));
+  t     jsonb;
+  moved text[] := '{}';
+  v_bad jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_which is null or p_which not in ('reminder', 'send') then return jsonb_build_object('error', 'bad-request'); end if;
+  if length(v_1) < 2 or length(v_1) > 200 or length(v_n) < 2 or length(v_n) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  if v_b !~* '\{\s*invoices\s*\}' then return jsonb_build_object('error', 'no-invoices'); end if;
+  if length(v_l) > 1000 or length(v_d) > 1000 then return jsonb_build_object('error', 'too-long'); end if;
+  v_bad := public.template_check(concat_ws(E'\n', v_1, v_n, v_b, v_l, v_d), 'invoice');
+  if v_bad is not null then return v_bad; end if;
+  perform pg_advisory_xact_lock(hashtext('templates:invoice.' || p_which));
+  t := public.invoice_tpl(p_which, v_today);
+  if t->>'subject_one' is distinct from v_1 then moved := moved || ('Subject, one invoice: ' || coalesce(t->>'subject_one', '') || ' → ' || v_1); end if;
+  if t->>'subject_many' is distinct from v_n then moved := moved || ('Subject, several invoices: ' || coalesce(t->>'subject_many', '') || ' → ' || v_n); end if;
+  if t->>'body' is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if t->>'legal' is distinct from v_l then moved := moved || 'Legal note'::text; end if;
+  if t->>'disclaimer' is distinct from v_d then moved := moved || 'Disclaimer'::text; end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  select k.key, 'invoice', 'en',
+         coalesce((select max(x.version) from public.templates x where x.key = k.key and x.language = 'en'), 0) + 1,
+         k.subj, k.words, 'live', v_today, me.id, me.id, now()
+    from (values ('invoice.' || p_which, v_1, v_b, (t->>'subject_one', t->>'body') is distinct from (v_1, v_b)),
+                 ('invoice.' || p_which || '.many', v_n, '', t->>'subject_many' is distinct from v_n),
+                 ('invoice.' || p_which || '.legal', '', v_l, t->>'legal' is distinct from v_l),
+                 ('invoice.' || p_which || '.disclaimer', '', v_d, t->>'disclaimer' is distinct from v_d)) k (key, subj, words, moved)
+   where k.moved;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', p_label, array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.invoice_tpl_save(text, text, text, text, text, text, text) from public, anon, authenticated;
+
+create or replace function public.invoice_email_template_get()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  t jsonb;
+begin
+  if (public.ops_me()).id is null or not (public.allowed('clients.billing', 'view') or public.ops_granted('team.settings', 'view')) then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  t := public.invoice_tpl('reminder', (now() at time zone public.agency_tz())::date);
+  return jsonb_build_object('ok', true, 'updated_by', (select m.name from public.team_members m where m.id = (t->>'updated_by_id')::uuid))
+    || (t - 'updated_by_id');
+end $$;
+revoke all on function public.invoice_email_template_get() from public, anon;
+grant execute on function public.invoice_email_template_get() to authenticated;
+
+create or replace function public.invoice_send_template_get()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  t jsonb;
+begin
+  if (public.ops_me()).id is null or not (public.allowed('clients.billing', 'view') or public.ops_granted('team.settings', 'view')) then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  t := public.invoice_tpl('send', (now() at time zone public.agency_tz())::date);
+  return jsonb_build_object('ok', true, 'updated_by', (select m.name from public.team_members m where m.id = (t->>'updated_by_id')::uuid))
+    || (t - 'updated_by_id');
+end $$;
+revoke all on function public.invoice_send_template_get() from public, anon;
+grant execute on function public.invoice_send_template_get() to authenticated;
+
+create or replace function public.invoice_email_template_save(p_subject_one text, p_subject_many text, p_body text,
+  p_legal text, p_disclaimer text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  return public.invoice_tpl_save('reminder', 'Overdue reminder', p_subject_one, p_subject_many, p_body, p_legal, p_disclaimer);
+end $$;
+revoke all on function public.invoice_email_template_save(text, text, text, text, text) from public, anon;
+grant execute on function public.invoice_email_template_save(text, text, text, text, text) to authenticated;
+
+create or replace function public.invoice_send_template_save(p_subject_one text, p_subject_many text, p_body text,
+  p_legal text, p_disclaimer text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  return public.invoice_tpl_save('send', 'Invoice email', p_subject_one, p_subject_many, p_body, p_legal, p_disclaimer);
+end $$;
+revoke all on function public.invoice_send_template_save(text, text, text, text, text) from public, anon;
+grant execute on function public.invoice_send_template_save(text, text, text, text, text) to authenticated;
+
+create or replace function public.invoice_mail_begin(p_purpose text, p_actor uuid, p_client uuid, p_contact bigint, p_name text,
+  p_email text, p_invoices jsonb, p_cc boolean, p_subject text, p_body text, p_again boolean, p_to text, p_ccs text[])
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me     public.team_members;
+  t      jsonb;
+  rcp    jsonb;
+  opts   jsonb;
+  pick   jsonb;
+  inv    jsonb;
+  hours  numeric;
+  r      public.invoice_emails;
+  v_n    int;
+  v_k    int;
+  v_m    int;
+  v_d    int;
+  v_to   text;
+  v_cc   text;
+  v_who  text;
+  v_nm   boolean;
+  v_co   text;
+  v_tot  text;
+  v_nos  text;
+  v_list text[];
+  v_vals jsonb;
+  v_s    text;
+  v_b    text;
+  v_id   uuid;
+begin
+  select * into me from public.team_members x where x.id = p_actor and x.active;
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok_of(me.id, 'email') then return jsonb_build_object('error', 'send-off'); end if;
+  if p_purpose is null or p_purpose not in ('reminder', 'invoice') then return jsonb_build_object('error', 'bad-request'); end if;
+  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-request'); end if;
+  if jsonb_typeof(p_invoices) <> 'array' or jsonb_array_length(p_invoices) < 1 or jsonb_array_length(p_invoices) > 50 then
+    return jsonb_build_object('error', 'bad-invoices');
+  end if;
+  for inv in select value from jsonb_array_elements(p_invoices) loop
+    if btrim(coalesce(inv->>'number', '')) = '' or coalesce(inv->>'number', '') !~ '^[^[:cntrl:]]{1,60}$' or coalesce(inv->>'currency', '') !~ '^[A-Z]{3}$'
+       or (inv->>'amount') is null or (inv->>'amount')::numeric <= 0
+       or (coalesce(inv->>'link', '') <> '' and inv->>'link' !~ '^https://[a-z0-9-]+\.bukku\.my/[A-Za-z0-9/_-]+$') then
+      return jsonb_build_object('error', 'bad-invoices');
+    end if;
+  end loop;
+  perform pg_advisory_xact_lock(hashtextextended('invoice-mail:' || p_contact::text, 0));
+  select * into r from public.invoice_emails x
+   where x.bukku_contact = p_contact and x.status = 'sending' and x.created_at > now() - interval '10 minutes'
+   order by x.created_at desc limit 1;
+  if r.id is not null then return jsonb_build_object('error', 'sending'); end if;
+  hours := public.app_setting_must('wa_repeat_hours', (now() at time zone public.agency_tz())::date);
+  if hours > 0 and not coalesce(p_again, false) then
+    select * into r from public.invoice_emails x
+     where x.bukku_contact = p_contact and x.purpose = p_purpose and x.status not in ('failed', 'cancelled') and x.created_at > now() - make_interval(secs => hours * 3600)
+     order by x.created_at desc limit 1;
+    if r.id is not null then
+      return jsonb_build_object('error', 'recent', 'recent', jsonb_build_object('at', r.created_at, 'to', r.to_email,
+        'by', (select m.name from public.team_members m where m.id = r.sent_by)));
+    end if;
+  end if;
+  rcp := case when p_client is null then null else public.invoice_recipient_for(p_client, p_contact) end;
+  /* The addresses chosen on the sheet: the client's own, nothing typed. */
+  if p_to is not null or p_ccs is not null then opts := public.invoice_recipient_options(p_client, p_contact); end if;
+  if p_to is not null then
+    select x into pick from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(p_to)) limit 1;
+    if pick is null then return jsonb_build_object('error', 'bad-recipient'); end if;
+    v_to := pick->>'email';
+    v_who := coalesce(pick->>'name', 'Sir or Madam');
+    v_nm := pick->>'name' is not null;
+  else
+    v_to := coalesce(rcp->>'email', nullif(btrim(coalesce(p_email, '')), ''));
+    v_who := coalesce(rcp->>'name', 'Sir or Madam');
+    v_nm := rcp->>'name' is not null;
+  end if;
+  if v_to is null or v_to !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$' then return jsonb_build_object('error', 'no-email'); end if;
+  if p_ccs is not null then
+    select count(*), count(o.e), count(distinct lower(o.e)), count(*) filter (where lower(o.e) = lower(v_to)),
+           string_agg(o.e, ', ' order by o.i)
+      into v_k, v_m, v_d, v_n, v_cc
+      from (select a.i, (select x->>'email' from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(a.v)) limit 1) as e
+              from unnest(p_ccs) with ordinality as a (v, i)
+             where nullif(btrim(coalesce(a.v, '')), '') is not null) o;
+    if v_k > 5 or v_m <> v_k or v_d <> v_m or v_n > 0 then return jsonb_build_object('error', 'bad-copy'); end if;
+  else
+    v_cc := case when coalesce(p_cc, false) and lower(coalesce(rcp->>'cc', '')) <> lower(v_to) then rcp->>'cc' end;
+  end if;
+  v_co := coalesce(rcp->>'company', nullif(btrim(coalesce(p_name, '')), ''), 'Client');
+  v_n := jsonb_array_length(p_invoices);
+  select string_agg(public.invoice_money(s.amt, s.cur), ' and ' order by s.cur) into v_tot
+    from (select x->>'currency' as cur, sum((x->>'amount')::numeric) as amt
+            from jsonb_array_elements(p_invoices) x group by x->>'currency') s;
+  select array_agg(x->>'number' order by o) into v_list from jsonb_array_elements(p_invoices) with ordinality as a (x, o);
+  v_nos := case when v_n = 1 then v_list[1]
+                else array_to_string(v_list[1:v_n - 1], ', ') || ' and ' || v_list[v_n] end;
+  v_vals := jsonb_build_object('contact name', v_who, 'client', v_co, 'invoice no', v_nos, 'count', v_n::text,
+    'total', v_tot, 'sign off', case when v_nm then 'Yours sincerely' else 'Yours faithfully' end);
+  -- The wording in force today (INVOICE EMAILS ON TEMPLATES, 2026-12-10).
+  t := public.invoice_tpl(case p_purpose when 'invoice' then 'send' else 'reminder' end, (now() at time zone public.agency_tz())::date);
+  if t->>'body' is null then return jsonb_build_object('error', 'bad-request'); end if;
+  v_s := btrim(regexp_replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_subject, '')), ''),
+           case when v_n = 1 then (t->>'subject_one') else (t->>'subject_many') end), v_vals), '\s+', ' ', 'g'));
+  v_b := btrim(replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_body, '')), ''), (t->>'body')), v_vals), E'\r', ''));
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  if v_b !~* '\{\s*invoices\s*\}' then return jsonb_build_object('error', 'no-invoices'); end if;
+  insert into public.invoice_emails (client_id, bukku_contact, client_name, invoices, to_email, cc_email, subject, body, sent_by, purpose)
+  values (p_client, p_contact, v_co, p_invoices, v_to, nullif(v_cc, ''), v_s, v_b, me.id, p_purpose)
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id, 'to', v_to, 'cc', nullif(v_cc, ''),
+    'cc_list', coalesce(to_jsonb(string_to_array(nullif(v_cc, ''), ', ')), '[]'::jsonb), 'subject', v_s, 'body', v_b,
+    'legal', public.agency_fill((t->>'legal')), 'disclaimer', public.agency_fill((t->>'disclaimer')));
+end $$;
+revoke all on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) from public, anon, authenticated;
+grant execute on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) to service_role;
+
+-- END OF INVOICE EMAILS ON TEMPLATES -----------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- CREATOR EMAILS ON TEMPLATES (audit 2, release 13.3; 2026-12-10): see
+-- supabase/migrations/2026-12-10-creator-emails-on-templates.sql.
+-- ===========================================================================
+
+-- CREATOR EMAILS ON TEMPLATES ------------------------------------------------
+
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                              created_by_id, created_at, updated_at, published_by_id, published_at)
+select 'creator.' || s.purpose, 'creator', 'en', 1, s.subject, s.body, 'live',
+       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
+       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
+  from public.creator_email_templates s
+ where not exists (select 1 from public.templates x where x.key = 'creator.' || s.purpose);
+
+create or replace function public.creator_email_templates_get()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when not public.ops_granted('team.settings', 'work') then jsonb_build_object('error', 'denied')
+    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object(
+      'purpose', t.purpose, 'on', t.on_send, 'subject', w.subject, 'body', w.body, 'to_email', t.to_email,
+      'version', w.version, 'updated_at', t.updated_at, 'updated_by', m.name)
+      order by array_position(array['received', 'review', 'approved', 'changed', 'request', 'posted', 'paid'], t.purpose))
+      from public.creator_email_templates t
+      cross join lateral public.template_in_force('creator.' || t.purpose, 'en', (now() at time zone public.agency_tz())::date) w
+      left join public.team_members m on m.id = t.updated_by
+     where w.id is not null), '[]'::jsonb)) end
+$$;
+revoke all on function public.creator_email_templates_get() from public, anon;
+grant execute on function public.creator_email_templates_get() to authenticated;
+
+create or replace function public.creator_email_templates_save(p_rows jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  x     jsonb;
+  t     public.creator_email_templates;
+  w     public.templates;
+  v_to  text;
+  v_s   text;
+  v_b   text;
+  v_on  boolean;
+  v_moved text[] := '{}';
+  v_word text;
+  v_bad jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  -- Every row is checked before any is written: a refusal saves none
+  -- (review 2026-11-24: rows before it stood saved and unrecorded).
+  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    select * into t from public.creator_email_templates y where y.purpose = x->>'purpose' for update;
+    if t.purpose is null then return jsonb_build_object('error', 'bad-request'); end if;
+    if length(btrim(coalesce(x->>'subject', ''))) < 3 or length(x->>'subject') > 200 then
+      return jsonb_build_object('error', 'bad-subject', 'purpose', t.purpose);
+    end if;
+    if length(btrim(coalesce(x->>'body', ''))) < 10 or length(x->>'body') > 5000 then
+      return jsonb_build_object('error', 'bad-body', 'purpose', t.purpose);
+    end if;
+    v_bad := public.template_check(coalesce(x->>'subject', '') || E'\n' || coalesce(x->>'body', ''),
+      case when t.purpose in ('request', 'posted', 'paid') then 'creator-booking' else 'creator-details' end);
+    if v_bad is not null then return v_bad || jsonb_build_object('purpose', t.purpose); end if;
+    v_to := nullif(lower(btrim(coalesce(x->>'to_email', ''))), '');
+    -- The finance address is held on Details to review; Payment request goes to it too.
+    if t.purpose = 'review' and (v_to is null or v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(v_to) > 160) then
+      return jsonb_build_object('error', 'bad-email');
+    end if;
+    perform pg_advisory_xact_lock(hashtext('templates:creator.' || t.purpose));
+    w := public.template_in_force('creator.' || t.purpose, 'en', v_today);
+    if w.id is null then return jsonb_build_object('error', 'bad-request'); end if;
+  end loop;
+  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    select * into t from public.creator_email_templates y where y.purpose = x->>'purpose';
+    w := public.template_in_force('creator.' || t.purpose, 'en', v_today);
+    v_to := nullif(lower(btrim(coalesce(x->>'to_email', ''))), '');
+    if t.purpose <> 'review' then v_to := null; end if;
+    v_on := coalesce((x->>'on')::boolean, true);
+    v_s := public.template_agency_fields(btrim(x->>'subject'));
+    v_b := public.template_agency_fields(btrim(x->>'body'));
+    if (t.on_send, w.subject, w.body, t.to_email) is distinct from (v_on, v_s, v_b, v_to) then
+      v_word := case t.purpose when 'received' then 'Details received' when 'review' then 'Details to review'
+        when 'approved' then 'Details approved' when 'changed' then 'Details changed' when 'request' then 'Payment request' when 'posted' then 'Post recorded'
+        else 'Payment sent' end;
+      v_moved := v_moved || (v_word ||
+        case when t.on_send is distinct from v_on
+             then ': ' || case when t.on_send then 'Sent → Not sent' else 'Not sent → Sent' end
+             when t.to_email is distinct from v_to then ': finance email changed'
+             else ': wording changed' end);
+      if (w.subject, w.body) is distinct from (v_s, v_b) then
+        insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                      created_by_id, published_by_id, published_at)
+        values (w.key, 'creator', 'en',
+                (select coalesce(max(y.version), 0) + 1 from public.templates y where y.key = w.key and y.language = 'en'),
+                v_s, v_b, 'live', v_today, me.id, me.id, now());
+      end if;
+      update public.creator_email_templates y set on_send = v_on, to_email = v_to, updated_at = now(), updated_by = me.id
+       where y.purpose = t.purpose;
+    end if;
+  end loop;
+  if cardinality(v_moved) > 0 then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Creator emails', array_to_string(v_moved, ' · '));
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.creator_email_templates_save(jsonb) from public, anon;
+grant execute on function public.creator_email_templates_save(jsonb) to authenticated;
+
+create or replace function public.creator_mail_queue(p_purpose text, p_req uuid)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  t   public.creator_email_templates;
+  tw  public.templates;
+  r   public.creator_pay_requests;
+  c   public.creators;
+  v_to text;
+  v_sub text;
+  v_body text;
+  v_vals jsonb;
+  w   public.creator_pay_requests;
+  v_day date;
+begin
+  select * into t from public.creator_email_templates x where x.purpose = p_purpose;
+  if t.purpose is null or not t.on_send then return; end if;
+  -- The wording in force today (CREATOR EMAILS ON TEMPLATES, 2026-12-10).
+  tw := public.template_in_force('creator.' || p_purpose, 'en', (now() at time zone public.agency_tz())::date);
+  if tw.id is null then return; end if;
+  select * into r from public.creator_pay_requests x where x.id = p_req;
+  select * into c from public.creators x where x.id = r.creator_id;
+  -- Details changed goes to the email on file, the set it replaced.
+  select * into w from public.creator_pay_requests x where x.id = r.prior_id;
+  v_to := lower(btrim(coalesce(case when p_purpose = 'review' then public.agency_fill(t.to_email)
+                                    when p_purpose = 'changed' then w.email else r.email end, '')));
+  v_day := (r.created_at at time zone public.agency_tz())::date;
+  if v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return; end if;
+  v_sub := tw.subject;
+  v_body := tw.body;
+  v_vals := jsonb_build_object(
+    'creator name', c.name, 'creator id', coalesce(c.creator_code, ''), 'reference', r.ref, 'payee', r.payee,
+    'method', public.creator_pay_method(r.method, r.bank), 'account ending', right(r.account, 4),
+    'review link', 'https://' || public.agency('portal_domain') || '/admin/?s=campaigns&tab=roster&pay=' || c.id,
+    'date', public.register_day(v_day),
+    'chinese date', to_char(v_day, 'YYYY') || '年' || to_char(v_day, 'FMMM') || '月' || to_char(v_day, 'FMDD') || '日',
+    'changes', array_to_string(coalesce(r.changes, '{}'), E'\n'));
+  v_sub := public.creator_mail_fill(v_sub, v_vals);
+  -- A field filled empty (no changes) leaves no blank lines behind it.
+  v_body := regexp_replace(public.creator_mail_fill(v_body, v_vals), E'\n{3,}', E'\n\n', 'g');
+  -- Off, the email is kept as Not sent and never sent later (2026-11-10).
+  insert into public.creator_emails (purpose, creator_id, request_id, to_email, subject, body, status, error)
+  values (p_purpose, c.id, r.id, v_to, left(v_sub, 200), v_body,
+          case when public.auto_send_on('email') then 'queued' else 'failed' end,
+          case when public.auto_send_on('email') then null else 'off: Automatic emails are off.' end);
+  perform public.creator_mail_kick();
+end $$;
+revoke all on function public.creator_mail_queue(text, uuid) from public, anon, authenticated;
+
+create or replace function public.creator_mail_job(p_purpose text, p_option uuid)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  t   public.creator_email_templates;
+  fin public.creator_email_templates;
+  w   public.templates;
+  o   public.campaign_options;
+  c   public.creators;
+  m   public.campaigns;
+  r   public.creator_pay_requests;
+  b   public.creator_bills;
+  v_to text; v_sub text; v_body text; v_vals jsonb;
+begin
+  select * into t from public.creator_email_templates x where x.purpose = p_purpose;
+  if t.purpose is null or not t.on_send then return; end if;
+  -- The wording in force today (CREATOR EMAILS ON TEMPLATES, 2026-12-10).
+  w := public.template_in_force('creator.' || p_purpose, 'en', (now() at time zone public.agency_tz())::date);
+  if w.id is null then return; end if;
+  select * into o from public.campaign_options x where x.id = p_option;
+  select * into c from public.creators x where x.id = o.creator_id;
+  select * into m from public.campaigns x where x.id = o.campaign_id;
+  select * into r from public.creator_pay_requests x where x.creator_id = c.id and x.status = 'approved'
+   order by x.decided_at desc limit 1;
+  -- The bill this email is about: the one just told paid, else the newest.
+  select * into b from public.creator_bills x where x.option_id = o.id and not x.gone
+   order by x.paid_told_at desc nulls last, x.bill_date desc nulls last limit 1;
+  select * into fin from public.creator_email_templates x where x.purpose = 'review';
+  v_to := lower(btrim(coalesce(case when p_purpose = 'request' then fin.to_email else r.email end, '')));
+  if v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return; end if;
+  v_sub := w.subject;
+  v_body := w.body;
+  v_vals := jsonb_build_object(
+    'creator name', c.name, 'creator id', coalesce(c.creator_code, ''),
+    'job reference', coalesce(public.creator_job_ref(o.id), '') || coalesce(' (' || o.earlier_job || ')', ''),
+    'campaign', coalesce(m.title, ''),
+    'posted date', coalesce(public.register_day(o.posted_on), ''),
+    'pay by', coalesce(public.register_day(o.pay_by), ''),
+    'payee', coalesce(r.payee, 'Payment details pending approval'),
+    'method', coalesce(public.creator_pay_method(r.method, r.bank), ''),
+    'account ending', coalesce(right(r.account, 4), ''),
+    'amount', case when b.amount is null then '' else
+      case coalesce(b.currency, public.agency('currency')) when public.agency('currency') then public.agency('currency_sign') || ' ' when 'SGD' then 'S$ ' else b.currency || ' ' end ||
+      to_char(b.amount, 'FM999,999,990.00') end,
+    'bill number', coalesce(b.number, ''),
+    'review link', 'https://' || public.agency('portal_domain') || '/admin/?s=campaigns&tab=roster&pay=' || c.id);
+  v_sub := public.creator_mail_fill(v_sub, v_vals);
+  v_body := public.creator_mail_fill(v_body, v_vals);
+  -- Off, the email is kept as Not sent and never sent later (2026-11-10).
+  insert into public.creator_emails (purpose, creator_id, request_id, option_id, to_email, subject, body, status, error)
+  values (p_purpose, c.id, r.id, o.id, v_to, left(v_sub, 200), v_body,
+          case when public.auto_send_on('email') then 'queued' else 'failed' end,
+          case when public.auto_send_on('email') then null else 'off: Automatic emails are off.' end);
+  perform public.creator_mail_kick();
+end $$;
+revoke all on function public.creator_mail_job(text, uuid) from public, anon, authenticated;
+
+-- END OF CREATOR EMAILS ON TEMPLATES -----------------------------------------
+
+select public.functions_tidy();
+
 -- SECURITY LOWS H (2026-12-10): HR, hiring, documents, assets, outstation
 -- and team hold to who may act and what each read answers
 --
@@ -107806,6 +107943,5 @@ begin
 end $$;
 revoke all on function public.careers_doc_answer(text, uuid, text, text, jsonb) from public;
 grant execute on function public.careers_doc_answer(text, uuid, text, text, jsonb) to anon, authenticated;
-
 -- END OF SECURITY LOWS H ----------------------------------------------------
 select public.functions_tidy();

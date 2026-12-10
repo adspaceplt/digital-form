@@ -263,9 +263,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   list again once the one on its way answers. Once every email has gone
   its foot holds Done alone, tonal, never blue (it only shuts the sheet;
   the user, 2026-11-10).
-  The words are Clients' Email templates, Overdue reminder (`invoice_email_template`,
-  `team.settings`; two subjects, the message holding `{invoices}`, the
-  legal note and the disclaimer, in the dark grey). Resend's word
+  The words are Clients' Email templates, Overdue reminder (`team.settings`;
+  two subjects, the message holding `{invoices}`, the legal note and the
+  disclaimer, in the dark grey), kept as `templates` rows
+  `invoice.reminder`, `.many`, `.legal` and `.disclaimer` (the invoice
+  email's `invoice.send…` alike), each read in force through
+  `invoice_tpl` and saved through `invoice_tpl_save`, the next version of
+  each part that moved, live from today; a cleared part is an empty
+  version (release 13.2, 2026-12-10). Resend's word
   reaches it through `supplier_email_status`. `invoice_emails` and the
   template have RLS on, no policy, no grant. A client's Billing (the
   user, 2026-10-28) holds Unpaid invoices (`#odClient`,
@@ -382,7 +387,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   sends share, `invoice_mail_begin`), from ADspace Finance with the same
   table and Bukku's own link (View PDF; Bukku's API holds no PDF to
   attach), and closed as Invoice emailed to … on the client. Its own
-  words (`invoice_send_template`, Clients' Email templates, Invoice email,
+  words (Clients' Email templates, Invoice email,
   `team.settings`; `invoice_send_template_get`, `_save`, filed under
   Invoice email) and its own Sent recently: a reminder never holds an
   invoice back, nor an invoice a reminder. The Email log reads it as
