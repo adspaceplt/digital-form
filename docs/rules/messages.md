@@ -35,6 +35,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `auth.users`, kind `auth_code`, never the code): a colleague's at Team
   View, a client contact's at Clients: Contacts View on a client in scope
   (EVERY SEND IN MESSAGES, 2026-12-01).
+- Every email is one `email_log` row (section, kind, its recipient's own
+  keyed column, `sent_by_id`, a section's own fields in `extra`; RLS on, no
+  policy, no grant), its id the old log row's (ONE EMAIL LOG, release 18).
+  Until step 2 the six old logs stay what the functions write and read, and
+  each copies every insert, update and delete into it (`email_log_copy`);
+  `email_log_{section}` reads it back in each old log's shape
+  (`tests/emaillogsql.js`).
 - No ghost sends (the user, 2026-12-01: "I cannot have ghost emails or ghost
   messages sent out without anyone of us knowing"): every email and
   WhatsApp the portal sends, or a colleague copies to send by hand, is in
