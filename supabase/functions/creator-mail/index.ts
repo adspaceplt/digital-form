@@ -45,7 +45,7 @@
  * From the creators' sender, replying to its company mailbox
  * (EVERY EMAIL IN MESSAGES: Settings, Messages: Reply-to mailboxes).
  * Secrets: RESEND_API_KEY, plus the platform's SUPABASE_URL and
- * SUPABASE_SERVICE_ROLE_KEY. Verify JWT is off: pg_net calls with no session.
+ * the secret key (`_shared/keys.ts`). Verify JWT is off: pg_net calls with no session.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { resend, sender } from '../_shared/mail.ts';
@@ -54,6 +54,7 @@ import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 import { cors, json as cjson } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const PORTAL = async () => (secret('PORTAL_URL') || portalUrl(await agencyProfile())).replace(/\/+$/, '');
@@ -211,13 +212,13 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (await moduleOff('campaigns')) return cjson({ error: 'module-off' }, 200, origin);
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(),
     { auth: { persistSession: false } });
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { body = {}; }
   /* Settings' check, as the colleague: the sheet's headers and what each holds. */
   if (body.action === 'check') {
-    const me = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+    const me = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
       { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
     const g = await me.rpc('creator_sheet_get');
     if (g.error) return cjson({ error: 'needs-update' }, 200, origin);

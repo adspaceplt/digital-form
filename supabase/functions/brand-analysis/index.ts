@@ -36,7 +36,7 @@
  * Secrets: ANTHROPIC_API_KEY, ANALYSIS_MODEL (the model id; unset, it is
  *          claude-opus-5-5), META_SYSTEM_TOKEN, META_APP_SECRET and
  *          META_GRAPH_VERSION (as meta-import; without the token Meta is
- *          left out), plus the platform's SUPABASE_URL and SUPABASE_ANON_KEY.
+ *          left out), plus the platform's SUPABASE_URL and the publishable key (`_shared/keys.ts`).
  *
  * A refusal the person can act on answers 200 with { error }, so the page
  * names it; a non-2xx is kept for a malformed request. Deploy with Verify JWT
@@ -49,6 +49,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { agency, agencyProfile, zoneDay } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
    from on or before the day (app_settings_read lists them by key and day).
@@ -299,7 +300,7 @@ Deno.serve(async (req) => {
     ad_account: ACCOUNTS[String(inRaw.account || '')] || null
   };
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
 
   const may = await db.rpc('allowed', { p_section: 'clients.brand', p_level: 'view' });
@@ -674,7 +675,7 @@ Deno.serve(async (req) => {
 
     /* Filed by this function alone, as the colleague whose press it is
        (SECURITY LOWS F): the database reads the press for who. */
-    const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const service = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
     const saved = await service.rpc('brand_analysis_save', { p_press: pressId, p_analysis: analysis, p_sources: sources,
       p_basis: basis, p_hypothesis: hypothesis, p_model: usedModel });
     const row = (saved.data || {}) as Record<string, unknown>;

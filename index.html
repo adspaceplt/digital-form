@@ -242,12 +242,12 @@
   var iso = function (t) { return t.toISOString().slice(0, 10); };
   function readHolidays() {
     var cfg = window.ADSPACE_CONFIG || {};
-    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.fetch) return;
+    if (!cfg.supabaseUrl || !cfg.supabaseKey || !window.fetch) return;
     var from = iso(myt(0)), to = iso(myt(14));
     upTo = to;
     fetch(cfg.supabaseUrl + '/rest/v1/rpc/public_holidays_between', {
       method: 'POST',
-      headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json' },
+      headers: { apikey: cfg.supabaseKey, Authorization: 'Bearer ' + cfg.supabaseKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_from: from, p_to: to })
     }).then(function (r) { return r.ok ? r.json() : []; }).then(function (list) {
       HOL = {};

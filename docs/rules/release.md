@@ -56,7 +56,9 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
   answer's headers, `tests/mailfn.js`; every function acting for one
   module: `_shared/module.ts`, the switch, `tests/modulefn.js`; every
   function making a client with the caller's Authorization:
-  `_shared/caller.ts`, the caller's country, `tests/callerfn.js`), and both
+  `_shared/caller.ts`, the caller's country, `tests/callerfn.js`; every
+  function or shared file reading a project key: `_shared/keys.ts`, the
+  one read of the publishable and secret keys, `tests/fnkeys.js`), and both
   read back. The function
   setting `PORTAL_ORIGIN` (`https://` and the profile's `portal_domain`) is
   set before the first deploy of a `cors.ts` that reads it (release 9,

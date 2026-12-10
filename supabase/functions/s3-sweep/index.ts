@@ -23,6 +23,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import {
   sign, amzDateOf, parseList, plan, judged, decide, report, chunk, sameToken, uriEncode
 } from './logic.mjs';
+import { secretKey } from '../_shared/keys.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -39,7 +40,7 @@ Deno.serve(async (req) => {
   const accessKeyId = Deno.env.get('S3_SWEEP_KEY_ID') ?? '';
   const secretAccessKey = Deno.env.get('S3_SWEEP_SECRET') ?? '';
   const host = `${bucket}.s3.${region}.amazonaws.com`;
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
 
   const file = async (row: Record<string, unknown>) => {
     const { error } = await db.from('s3_sweeps').insert(row);

@@ -29,7 +29,7 @@
  * its tokens kept (`ai_draft_tokens`).
  *
  * Secrets: ANTHROPIC_API_KEY, CHECKLIST_MODEL (unset, claude-opus-5-5),
- * plus the platform's SUPABASE_URL and SUPABASE_ANON_KEY. Deploy with Verify
+ * plus the platform's SUPABASE_URL and the publishable key (`_shared/keys.ts`). Deploy with Verify
  * JWT off, as every console function.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
@@ -39,6 +39,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, zoneDay } from '../_shared/agency.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
    from on or before the day (app_settings_read lists them by key and day).
@@ -150,7 +151,7 @@ Deno.serve(async (req) => {
     countries: (Array.isArray(inRaw.countries) ? inRaw.countries : []).map((x: unknown) => text(x, 60)).slice(0, 4)
   };
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   const may = await db.rpc('allowed', { p_section: 'clients.checklists', p_level: 'work' });
   if (may.error || may.data !== true) return json({ error: 'denied' }, 200, origin);
