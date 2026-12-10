@@ -1805,8 +1805,7 @@
   function signRefused(code, d) {
     var w = t().sg.say;
     if (signGone(code)) { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); }); return; }
-    /* The quotation was revised while it was being signed: its new figures
-       are read and the signer starts again from them. */
+    /* Revised meanwhile: read again, signed afresh. */
     if (code === 'changed') { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); say('qsSideMsg', w.changed); }); return; }
     var at = SG_SAY[code];
     if (at) {
@@ -1829,7 +1828,6 @@
       /* The device as this browser reports it, kept with the signature
          (SIGNED DOCUMENT SEAL, 2026-11-17). */
       device: window.ADspaceSeal ? window.ADspaceSeal.device() : undefined,
-      /* The figures this page shows: the code is issued for them alone. */
       figures: Q && Q.figures || undefined };
   }
   /* The code goes to the billing contact's email, made by the server; the

@@ -45799,30 +45799,6 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.bukku_member_ready() from public, anon, authenticated;
 
-create or replace function public.bukku_may(p_kind text, p_id uuid, p_level text)
-returns boolean language plpgsql stable security definer set search_path = public as $$
-begin
-  if (public.ops_me()).id is null then return false; end if;
-  if p_kind = 'client' then
-    return public.allowed('clients.billing', p_level) and public.client_seen(p_id, 'view');
-  elsif p_kind = 'supplier' then
-    return public.allowed('suppliers', p_level);
-  elsif p_kind = 'creator' then
-    -- A creator is read at the Creators List; it is sent at Creator payment details.
-    return public.allowed('campaigns.creators', 'view')
-       and (p_level = 'view' or public.ops_granted('campaigns.pay', 'work'));
-  elsif p_kind = 'member' then
-    -- A colleague is a Bukku employee at Personnel, once the link can be kept.
-    return public.ops_granted('team.personnel', 'manage') and public.bukku_member_ready()
-       and exists (select 1 from public.team_members m where m.id = p_id and m.erased_at is null and not coalesce(m.system, false));
-  elsif p_kind = 'entity' then
-    return public.allowed('clients.billing', p_level)
-       and exists (select 1 from public.client_entities ce
-                    where ce.entity_id = p_id and public.client_seen(ce.client_id, 'view'));
-  end if;
-  return false;
-end $$;
-revoke all on function public.bukku_may(text, uuid, text) from public, anon, authenticated;
 
 create or replace function public.bukku_record_name(p_kind text, p_id uuid)
 returns text
@@ -45882,88 +45858,6 @@ begin
 end $$;
 revoke all on function public.bukku_print(text, uuid) from public, anon, authenticated;
 
-
-create or replace function public.bukku_linked(p_kind text, p_id uuid, p_contact bigint, p_code text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare me public.team_members := public.ops_me(); v_name text; v_code text; v_client uuid;
-begin
-  if not public.bukku_may(p_kind, p_id, 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-contact'); end if;
-  if p_kind = 'client' then
-    select x.name, x.client_code into v_name, v_code from public.clients x where x.id = p_id;
-  elsif p_kind = 'entity' then
-    v_name := public.bukku_record_name('entity', p_id);
-  elsif p_kind = 'member' then
-    select x.name, x.staff_code into v_name, v_code from public.team_members x where x.id = p_id;
-  elsif p_kind = 'creator' then
-    select coalesce(x.name, x.creator_code), x.creator_code into v_name, v_code from public.creators x where x.id = p_id;
-  else
-    select coalesce(x.name, x.code), x.code, x.client_id into v_name, v_code, v_client from public.suppliers x where x.id = p_id;
-  end if;
-  if v_name is null then return jsonb_build_object('error', 'not-found'); end if;
-  if public.bukku_contact_taken(p_kind, p_id, p_contact) then return jsonb_build_object('error', 'taken'); end if;
-  insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
-  values (p_kind, p_id, p_contact, left(p_code, 40), now(), me.id, public.bukku_print(p_kind, p_id))
-  on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code,
-    sent_at = now(), sent_by = excluded.sent_by, sent_hash = excluded.sent_hash;
-  /* One contact for a supplier that is also a client. */
-  if v_client is not null then
-    insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
-    values ('client', v_client, p_contact, left(p_code, 40), now(), me.id, null)
-    on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code;
-  end if;
-  if p_kind = 'entity' then
-    perform public.bukku_file_entity(p_id, me.name, 'Sent to Bukku · ' || coalesce(p_code, p_contact::text));
-  else
-    insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, case p_kind when 'client' then 'client.edited' when 'creator' then 'creator.updated' when 'member' then 'team.edited' else 'supplier.edited' end, v_name,
-            coalesce(v_code || ' · ', '') || 'Sent to Bukku · ' || coalesce(p_code, p_contact::text));
-  end if;
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.bukku_linked(text, uuid, bigint, text) from public, anon;
-grant execute on function public.bukku_linked(text, uuid, bigint, text) to authenticated;
-
-create or replace function public.bukku_link_only(p_kind text, p_id uuid, p_contact bigint, p_code text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare me public.team_members := public.ops_me(); v_name text; v_code text; v_client uuid;
-begin
-  if not public.bukku_may(p_kind, p_id, 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-contact'); end if;
-  if p_kind = 'client' then
-    select x.name, x.client_code into v_name, v_code from public.clients x where x.id = p_id;
-  elsif p_kind = 'entity' then
-    v_name := public.bukku_record_name('entity', p_id);
-  elsif p_kind = 'member' then
-    select x.name, x.staff_code into v_name, v_code from public.team_members x where x.id = p_id;
-  elsif p_kind = 'creator' then
-    select coalesce(x.name, x.creator_code), x.creator_code into v_name, v_code from public.creators x where x.id = p_id;
-  else
-    select coalesce(x.name, x.code), x.code, x.client_id into v_name, v_code, v_client from public.suppliers x where x.id = p_id;
-  end if;
-  if v_name is null then return jsonb_build_object('error', 'not-found'); end if;
-  if public.bukku_contact_taken(p_kind, p_id, p_contact) then return jsonb_build_object('error', 'taken'); end if;
-  insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
-  values (p_kind, p_id, p_contact, left(p_code, 40), now(), me.id, public.bukku_print(p_kind, p_id))
-  on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code,
-    sent_at = now(), sent_by = excluded.sent_by, sent_hash = excluded.sent_hash;
-  /* One contact for a supplier that is also a client. */
-  if v_client is not null then
-    insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
-    values ('client', v_client, p_contact, left(p_code, 40), now(), me.id, null)
-    on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code;
-  end if;
-  if p_kind = 'entity' then
-    perform public.bukku_file_entity(p_id, me.name, 'Linked to Bukku, nothing sent · ' || coalesce(p_code, p_contact::text));
-  else
-    insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, case p_kind when 'client' then 'client.edited' when 'creator' then 'creator.updated' when 'member' then 'team.edited' else 'supplier.edited' end, v_name,
-            coalesce(v_code || ' · ', '') || 'Linked to Bukku, nothing sent · ' || coalesce(p_code, p_contact::text));
-  end if;
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.bukku_link_only(text, uuid, bigint, text) from public, anon;
-grant execute on function public.bukku_link_only(text, uuid, bigint, text) to authenticated;
 
 -- END OF A COLLEAGUE IN BUKKU -------------------------------------------------
 
@@ -57035,33 +56929,6 @@ alter table public.campaigns add column if not exists invoice_claimed_by uuid;
 alter table public.bukku_settings add column if not exists campaign_invoice_model text default 'AINV2609023';
 
 
-create or replace function public.campaign_invoice_take(p_campaign uuid, p_bukku bigint, p_number text, p_linked boolean)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  m public.campaigns;
-  v_num text := nullif(left(btrim(coalesce(p_number, '')), 60), '');
-begin
-  if me.id is null or not public.allowed('campaigns.finance', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into m from public.campaigns x where x.id = p_campaign for update;
-  if m.id is null or not public.client_scope_ok('campaign', m.id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
-  if v_num is null or coalesce(p_bukku, 0) <= 0 then
-    -- a press that made nothing lets go of the caller's own hold alone
-    update public.campaigns x set invoice_claimed_at = null, invoice_claimed_by = null
-     where x.id = m.id and x.invoice_claimed_by = me.id;
-    return jsonb_build_object('ok', true);
-  end if;
-  if m.bukku_invoice_id is not null and m.bukku_invoice_id <> p_bukku then return jsonb_build_object('error', 'invoiced', 'number', m.invoice_no); end if;
-  update public.campaigns x set bukku_invoice_id = p_bukku, invoice_no = v_num, invoice_claimed_at = null, invoice_claimed_by = null
-   where x.id = m.id;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'campaign.invoice', m.title, 'Invoice ' || v_num ||
-          case when p_linked then ' linked from Bukku' else ' created in Bukku as a draft' end);
-  return jsonb_build_object('ok', true, 'number', v_num);
-end $$;
-revoke all on function public.campaign_invoice_take(uuid, bigint, text, boolean) from public, anon;
-grant execute on function public.campaign_invoice_take(uuid, bigint, text, boolean) to authenticated;
-
 create or replace function public.campaign_invoice_unlink(p_campaign uuid)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare
@@ -62670,116 +62537,6 @@ end $$;
 revoke all on function public.portal_request_once(uuid, text, uuid, text, text) from public, anon;
 grant execute on function public.portal_request_once(uuid, text, uuid, text, text) to authenticated;
 
-
-create or replace function public.feedback_submit(p_key text, p_answers jsonb)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  v_req   public.feedback_requests;
-  v_cl    public.clients;
-  a       jsonb := coalesce(p_answers, '{}'::jsonb);
-  q       record;
-  v_out   jsonb := '{}'::jsonb;
-  v_val   text;
-  v_int   int;
-  v_lead  int;
-  v_band  text;
-  v_mgr   int;
-  v_ct    public.client_contacts;
-  v_resp  uuid;
-  v_kword text;
-  v_ref   text;
-begin
-  if coalesce(p_key, '') !~ '^[a-z0-9]{16}$' then
-    perform public.feedback_throttle(true);
-    return jsonb_build_object('error', 'not_found');
-  end if;
-  if jsonb_typeof(a) <> 'object' then return jsonb_build_object('error', 'bad-answers'); end if;
-  select * into v_req from public.feedback_requests r where r.access_key = p_key for update;
-  if not public.feedback_throttle(v_req.id is null) then return jsonb_build_object('error', 'busy'); end if;
-  if v_req.id is null then return jsonb_build_object('error', 'not_found'); end if;
-  select * into v_cl from public.clients c where c.id = v_req.client_id;
-  if v_req.closed_reason = 'answered' then
-    return jsonb_build_object('error', 'answered', 'answered_at', v_req.answered_at,
-      'request_ref', (select s.request_ref from public.feedback_responses s where s.request_id = v_req.id));
-  end if;
-  if v_req.closed_at is not null then return jsonb_build_object('error', 'closed'); end if;
-
-  -- The lead question first: its band chooses which note is asked.
-  for q in select * from public.feedback_questions x
-            where x.kind = v_req.kind and x.lead loop
-    v_val := a ->> q.key;
-    if v_val is null or v_val !~ '^[0-9]{1,2}$' then return jsonb_build_object('error', 'required', 'key', q.key); end if;
-    v_lead := v_val::int;
-    if v_lead < q.scale_min or v_lead > q.scale_max then return jsonb_build_object('error', 'bad-score', 'key', q.key); end if;
-    v_band := case when v_lead <= q.band_low_max then 'low' when v_lead <= q.band_mid_max then 'mid' else 'high' end;
-  end loop;
-  if v_lead is null then return jsonb_build_object('error', 'bad-kind'); end if;
-
-  for q in select * from public.feedback_questions x
-            where x.kind = v_req.kind
-              and (not x.about_manager or v_req.manager_name is not null)
-              and (x.band is null or x.band = v_band)
-            order by x.n loop
-    v_val := a ->> q.key;
-    if q.type = 'scale' then
-      if v_val is null or v_val !~ '^[0-9]{1,2}$' then
-        if q.required then return jsonb_build_object('error', 'required', 'key', q.key); end if;
-        continue;
-      end if;
-      v_int := v_val::int;
-      if v_int < q.scale_min or v_int > q.scale_max then return jsonb_build_object('error', 'bad-score', 'key', q.key); end if;
-      v_out := v_out || jsonb_build_object(q.key, v_int);
-      if q.about_manager then v_mgr := v_int; end if;
-    else
-      v_val := nullif(btrim(coalesce(v_val, '')), '');
-      if v_val is null then
-        if q.required then return jsonb_build_object('error', 'required', 'key', q.key); end if;
-        continue;
-      end if;
-      if length(v_val) > 2000 then return jsonb_build_object('error', 'too-long', 'key', q.key); end if;
-      v_out := v_out || jsonb_build_object(q.key, v_val);
-    end if;
-  end loop;
-
-  -- A signed-in contact of this client is named; anyone else is the link.
-  if public.portal_contact_name(v_req.client_id) is not null then
-    select * into v_ct from public.client_contacts k
-     where k.client_id = v_req.client_id and k.portal_access and k.archived_at is null
-       and k.auth_user_id = auth.uid()
-     order by k.is_primary desc limit 1;
-  end if;
-
-  insert into public.feedback_responses (request_id, client_id, kind, answers, score, band,
-    manager_id, manager_score, contact_id, contact_name)
-  values (v_req.id, v_req.client_id, v_req.kind, v_out, v_lead, v_band,
-    v_req.manager_id, v_mgr, v_ct.id, v_ct.name)
-  returning id, request_ref into v_resp, v_ref;
-  update public.feedback_requests r set answered_at = now(), closed_at = now(), closed_reason = 'answered',
-         opened_at = coalesce(r.opened_at, now())
-   where r.id = v_req.id;
-
-  v_kword := case v_req.kind when 'quick' then 'Service rating' else 'Performance review' end;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (coalesce(v_ct.name, 'Feedback form'), 'client.edited', v_cl.name,
-          v_kword || ' answered: ' || v_lead || ' of ' ||
-          (select x.scale_max from public.feedback_questions x where x.kind = v_req.kind and x.lead) ||
-          coalesce(' · ' || v_ref, ''));
-  -- The account manager told, else whoever sent it; a low score says so.
-  insert into public.ops_notifications (team_member_id, kind, title, body, client_id, dedupe_key)
-  select m.id, 'client.feedback',
-         case when v_band = 'low' then 'Low score · ' else 'Feedback received · ' end || v_cl.name,
-         v_kword || ': ' || v_lead || ' of ' ||
-         (select x.scale_max from public.feedback_questions x where x.kind = v_req.kind and x.lead) ||
-         case when v_band = 'low' then '. Open the client''s Feedback to follow up.' else '.' end,
-         v_cl.id, 'client.feedback:' || v_resp || ':' || m.id
-    from public.team_members m
-   where m.active and m.id = coalesce(v_req.manager_id, v_req.sent_by)
-  on conflict (dedupe_key) do nothing;
-  return jsonb_build_object('ok', true, 'request_ref', v_ref);
-end $$;
-revoke all on function public.feedback_submit(text, jsonb) from public;
-grant execute on function public.feedback_submit(text, jsonb) to anon, authenticated;
 
 create or replace function public.delete_client(p_client uuid, p_code text)
 returns text
@@ -74720,37 +74477,6 @@ end $$;
 revoke all on function public.creator_bill_auto_ok(uuid) from public, anon, authenticated;
 grant execute on function public.creator_bill_auto_ok(uuid) to authenticated;
 
-create or replace function public.reset_creator_code(p_creator uuid)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  fresh text;
-begin
-  if not public.module_on('campaigns') then return jsonb_build_object('error', 'module-off'); end if;
-  if not public.is_team() then
-    return jsonb_build_object('error', 'not-allowed');
-  end if;
-  fresh := public.new_creator_code();
-  update creators set access_code = fresh, code_issued_at = now() where id = p_creator;
-  if not found then return jsonb_build_object('error', 'not-found'); end if;
-  return jsonb_build_object('code', fresh);
-end $$;
-grant execute on function public.reset_creator_code(uuid) to authenticated;
-
-create or replace function public.bukku_send_sent(p_kind text, p_id uuid, p_code text, p_contact bigint)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare me public.team_members := public.ops_me();
-begin
-  if not public.module_on('bukku') then return jsonb_build_object('error', 'module-off'); end if;
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  update public.bukku_send_claims c
-     set sent_code = coalesce(left(nullif(btrim(coalesce(p_code, '')), ''), 40), c.sent_code),
-         made_contact = coalesce(p_contact, c.made_contact)
-   where c.kind = p_kind and c.record_id = p_id and c.claimed_by = me.id;
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.bukku_send_sent(text, uuid, text, bigint) from public, anon;
-grant execute on function public.bukku_send_sent(text, uuid, text, bigint) to authenticated;
 
 create or replace function public.bukku_send_release(p_kind text, p_id uuid)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
@@ -76371,77 +76097,6 @@ begin
 end $$;
 revoke all on function public.wa_copy_note(jsonb) from public, anon;
 grant execute on function public.wa_copy_note(jsonb) to authenticated;
-
-create or replace function public.wa_messages(p_month date default null)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  v_from date := date_trunc('month', coalesce(p_month, (now() at time zone public.agency_tz())::date))::date;
-  v_a    timestamptz;
-  v_b    timestamptz;
-  v_team boolean := public.allowed('team', 'view');
-  v_quo  boolean := public.allowed('clients.quotes', 'view');
-  v_all  boolean := public.allowed('whatsapp', 'manage');
-begin
-  if me.id is null or not public.allowed('whatsapp', 'view') then return jsonb_build_object('error', 'denied'); end if;
-  v_a := v_from::timestamp at time zone public.agency_tz();
-  v_b := (v_from + interval '1 month')::timestamp at time zone public.agency_tz();
-  return jsonb_build_object(
-    'month', v_from,
-    'items', coalesce((select jsonb_agg(x order by x.created_at desc) from (
-        select * from (
-          select o.id, o.purpose, o.template, o.category, o.to_kind, o.to_name,
-                 case when o.to_kind = 'colleague' and not v_team and o.to_number <> ''
-                      then '••••' || right(o.to_number, 4) else o.to_number end as to_number, o.client_id,
-                 c.name as client, o.state, o.error, o.created_at, o.sent_at, o.created_by,
-                 o.delivered_at, o.read_at, o.failed_at, o.fail_code, o.fail_title, o.ref_kind, o.ref_id,
-                 false as by_hand, null::text as body
-            from public.wa_outbox o
-            left join public.clients c on c.id = o.client_id
-           where o.created_at >= v_a and o.created_at < v_b
-             and (o.client_id is null or public.client_seen(o.client_id, 'view'))
-          union all
-          -- Copied to send by hand (EVERY SEND IN MESSAGES, 2026-12-01).
-          select w.id, w.purpose, null, null, case when w.contact_id is not null then 'contact' end, w.to_name,
-                 '', w.client_id, c.name, 'copied', null, w.created_at, w.created_at, t.name,
-                 null, null, null, null, null,
-                 case when w.feedback_id is not null then 'feedback' when w.quotation_id is not null then 'quotation' end,
-                 coalesce(w.feedback_id, w.quotation_id),
-                 true, w.body
-            from public.wa_copies w
-            left join public.clients c on c.id = w.client_id
-            left join public.team_members t on t.id = w.created_by
-           where w.created_at >= v_a and w.created_at < v_b
-             and (case when w.client_id is not null then public.client_seen(w.client_id, 'view')
-                       when w.quotation_id is not null then v_quo
-                       else v_all or w.created_by = me.id end)
-        ) u
-        order by u.created_at desc
-        limit 2000) x), '[]'::jsonb),
-    'counts', (select jsonb_build_object(
-        'utility',        count(*) filter (where o.category = 'utility'),
-        'marketing',      count(*) filter (where o.category = 'marketing'),
-        'authentication', count(*) filter (where o.category = 'authentication'))
-      from public.wa_outbox o
-     where o.state = 'sent' and o.failed_at is null and o.created_at >= v_a and o.created_at < v_b)
-     || jsonb_build_object('copied', (select count(*) from public.wa_copies w
-                                       where w.created_at >= v_a and w.created_at < v_b
-                                         and (case when w.client_id is not null then public.client_seen(w.client_id, 'view')
-                                                   when w.quotation_id is not null then v_quo
-                                                   else v_all or w.created_by = me.id end))),
-    'queue', (select jsonb_build_object(
-        'queued',  count(*) filter (where o.state = 'queued'),
-        'sending', count(*) filter (where o.state = 'sending'),
-        'failed',  count(*) filter (where o.state = 'failed' and o.created_at > now() - interval '7 days'),
-        -- Not confirmed: may have reached the person, so a colleague looks
-        -- before sending again (2026-10-17).
-        'unknown', count(*) filter (where o.state = 'unknown' and o.created_at > now() - interval '7 days'),
-        'oldest',  min(o.created_at) filter (where o.state in ('queued', 'sending')))
-      from public.wa_outbox o));
-end $$;
-revoke all on function public.wa_messages(date) from public, anon;
-grant execute on function public.wa_messages(date) to authenticated;
 
 
 create or replace function public.mail_retention()
@@ -92545,26 +92200,6 @@ begin
 end $$;
 insert into public.wa_templates (purpose) values ('overdue') on conflict (purpose) do nothing;
 
-create or replace function public.wa_may_send(p_purpose text, p_to_kind text)
-returns boolean
-language sql stable security definer set search_path = public as $$
-  select public.send_ok('whatsapp') and case p_purpose
-    when 'report'   then public.allowed('reports', 'view')
-    when 'feedback' then public.allowed('clients', 'view')
-    when 'creator'  then public.allowed('campaigns', 'view')
-    when 'approval' then p_to_kind = 'contact'
-                         and (public.allowed('review.sets', 'view') or public.allowed('campaigns.campaigns', 'view'))
-    when 'quotation' then p_to_kind = 'contact' and public.allowed('clients.quotes', 'view')
-    when 'offer'    then p_to_kind = 'contact' and public.allowed('clients.documents', 'view')
-    when 'representative' then p_to_kind = 'contact' and public.allowed('clients.leads', 'view')
-    -- an overdue reminder is a billing send, as its email is (2026-12-08)
-    when 'overdue'  then p_to_kind = 'contact' and public.allowed('clients.billing', 'work')
-    when 'message'  then case p_to_kind when 'contact' then public.allowed('clients.contacts', 'view')
-                                        when 'creator' then public.allowed('campaigns.creators', 'view')
-                                        else false end
-    else false end
-$$;
-revoke all on function public.wa_may_send(text, text) from public, anon, authenticated;
 
 create or replace function public.wa_compose_prepare(p_to_kind text, p_to uuid, p_purpose text, p_ref uuid)
 returns jsonb
@@ -105977,6 +105612,527 @@ begin
 end $$;
 
 -- END OF BUKKU NIGHTLY RETRIED ------------------------------------------------
+select public.functions_tidy();
+
+-- ===========================================================================
+-- BUKKU LINKS OFFERED (2026-12-10): a record links only the Bukku contact or invoice the portal offered it,
+-- and a supplier that is also a client is sent with the client's permission
+--
+-- WHY (whole-portal security audit of 10 Dec, medium): the database stored
+-- whatever Bukku contact or invoice id a link named, trusting bukku-sync to
+-- have checked it; and a supplier that is also a client shares the client's
+-- Bukku contact, yet was linked and sent under the Suppliers permission alone.
+--
+-- WHAT:
+--   * bukku_may: a supplier that is also a client is acted on (sent, linked,
+--     unlinked) only by a colleague who may act on that client's Bukku link
+--     too, Clients: Billing at Work and the client in scope; reading it is
+--     unchanged. Every Bukku act asks this one check, so the band is not
+--     drawn where the send would be refused.
+--   * bukku_offers: what bukku-sync offered a colleague for one record (a
+--     contact for a client, supplier, entity, creator or colleague; an
+--     invoice for a campaign), written by the service role alone after its
+--     own checks, good for ten minutes. Closed to every page.
+--   * bukku_linked, bukku_link_only, bukku_send_sent: a contact is stored for
+--     a record only where it is the record's own already, the colleague sees
+--     every client, or bukku-sync offered it; else `not-offered`, nothing written.
+--   * campaign_invoice_take: an invoice is stored for a campaign only where
+--     bukku-sync offered that invoice, under that number, for that campaign.
+--
+-- ORDER: bukku-sync first (it offers before it links, a call the old database
+-- does not hold, and a refused offer changes nothing there), then this file.
+-- No page changes. Between the two an open tab meets nothing new; with this
+-- file before the function a colleague who does not see every client would
+-- meet `not-offered` on Link and Send until the function deploys.
+-- Safe to run twice.
+--
+-- ROLLBACK: run the five functions' previous definitions (bukku_may and
+-- bukku_linked, bukku_link_only from A COLLEAGUE IN BUKKU; bukku_send_sent
+-- from its own band; campaign_invoice_take from CAMPAIGN INVOICE FROM BUKKU),
+-- then:
+--   drop function if exists public.bukku_contact_offered(text, uuid, bigint);
+--   drop function if exists public.bukku_offered(text, uuid, bigint, text);
+--   drop function if exists public.bukku_offer(uuid, text, uuid, bigint, text);
+--   drop table if exists public.bukku_offers;
+
+create table if not exists public.bukku_offers (
+  id bigserial primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('client', 'supplier', 'entity', 'creator', 'member', 'campaign-invoice')),
+  record_id uuid not null,
+  ref bigint not null check (ref > 0),
+  code text,
+  made_at timestamptz not null default now()
+);
+comment on column public.bukku_offers.record_id is 'A client, supplier, entity, creator, colleague or campaign by kind: polymorphic, no foreign key.';
+comment on column public.bukku_offers.ref is 'The Bukku contact or invoice id bukku-sync offered.';
+comment on column public.bukku_offers.code is 'The Bukku invoice number offered with it; none for a contact.';
+create index if not exists bukku_offers_find on public.bukku_offers (user_id, kind, record_id, ref);
+alter table public.bukku_offers enable row level security;
+revoke all on table public.bukku_offers from public, anon, authenticated;
+revoke all on sequence public.bukku_offers_id_seq from public, anon, authenticated;
+
+create or replace function public.bukku_offer(p_user uuid, p_kind text, p_id uuid, p_ref bigint, p_code text)
+returns void language plpgsql volatile security definer set search_path = public as $$
+begin
+  if p_user is null or p_id is null or coalesce(p_ref, 0) <= 0
+     or p_kind not in ('client', 'supplier', 'entity', 'creator', 'member', 'campaign-invoice') then
+    return;
+  end if;
+  delete from public.bukku_offers o where o.made_at < now() - interval '1 day';
+  insert into public.bukku_offers (user_id, kind, record_id, ref, code)
+  values (p_user, p_kind, p_id, p_ref, nullif(left(btrim(coalesce(p_code, '')), 60), ''));
+end $$;
+revoke all on function public.bukku_offer(uuid, text, uuid, bigint, text) from public, anon, authenticated;
+grant execute on function public.bukku_offer(uuid, text, uuid, bigint, text) to service_role;
+
+create or replace function public.bukku_offered(p_kind text, p_id uuid, p_ref bigint, p_code text default null)
+returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and exists (
+    select 1 from public.bukku_offers o
+     where o.user_id = auth.uid() and o.kind = p_kind and o.record_id = p_id and o.ref = p_ref
+       and (p_code is null or o.code = nullif(left(btrim(p_code), 60), ''))
+       and o.made_at > now() - interval '10 minutes')
+$$;
+revoke all on function public.bukku_offered(text, uuid, bigint, text) from public, anon, authenticated;
+
+create or replace function public.bukku_contact_offered(p_kind text, p_id uuid, p_contact bigint)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.bukku_links l where l.kind = p_kind and l.record_id = p_id and l.contact_id = p_contact)
+      or (public.allowed('clients.billing', 'view') and public.client_scope_free('view'))
+      or public.bukku_offered(p_kind, p_id, p_contact)
+$$;
+revoke all on function public.bukku_contact_offered(text, uuid, bigint) from public, anon, authenticated;
+
+create or replace function public.bukku_may(p_kind text, p_id uuid, p_level text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  if (public.ops_me()).id is null then return false; end if;
+  if p_kind = 'client' then
+    return public.allowed('clients.billing', p_level) and public.client_seen(p_id, 'view');
+  elsif p_kind = 'supplier' then
+    -- A supplier that is also a client shares the client's contact: acting on
+    -- it needs the client's own Bukku permission too.
+    return public.allowed('suppliers', p_level)
+       and (p_level = 'view' or coalesce((select public.bukku_may('client', s.client_id, p_level)
+              from public.suppliers s where s.id = p_id and s.client_id is not null), true));
+  elsif p_kind = 'creator' then
+    -- A creator is read at the Creators List; it is sent at Creator payment details.
+    return public.allowed('campaigns.creators', 'view')
+       and (p_level = 'view' or public.ops_granted('campaigns.pay', 'work'));
+  elsif p_kind = 'member' then
+    -- A colleague is a Bukku employee at Personnel, once the link can be kept.
+    return public.ops_granted('team.personnel', 'manage') and public.bukku_member_ready()
+       and exists (select 1 from public.team_members m where m.id = p_id and m.erased_at is null and not coalesce(m.system, false));
+  elsif p_kind = 'entity' then
+    return public.allowed('clients.billing', p_level)
+       and exists (select 1 from public.client_entities ce
+                    where ce.entity_id = p_id and public.client_seen(ce.client_id, 'view'));
+  end if;
+  return false;
+end $$;
+revoke all on function public.bukku_may(text, uuid, text) from public, anon, authenticated;
+
+create or replace function public.bukku_linked(p_kind text, p_id uuid, p_contact bigint, p_code text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare me public.team_members := public.ops_me(); v_name text; v_code text; v_client uuid;
+begin
+  if not public.bukku_may(p_kind, p_id, 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-contact'); end if;
+  if p_kind = 'client' then
+    select x.name, x.client_code into v_name, v_code from public.clients x where x.id = p_id;
+  elsif p_kind = 'entity' then
+    v_name := public.bukku_record_name('entity', p_id);
+  elsif p_kind = 'member' then
+    select x.name, x.staff_code into v_name, v_code from public.team_members x where x.id = p_id;
+  elsif p_kind = 'creator' then
+    select coalesce(x.name, x.creator_code), x.creator_code into v_name, v_code from public.creators x where x.id = p_id;
+  else
+    select coalesce(x.name, x.code), x.code, x.client_id into v_name, v_code, v_client from public.suppliers x where x.id = p_id;
+  end if;
+  if v_name is null then return jsonb_build_object('error', 'not-found'); end if;
+  if public.bukku_contact_taken(p_kind, p_id, p_contact) then return jsonb_build_object('error', 'taken'); end if;
+  if not public.bukku_contact_offered(p_kind, p_id, p_contact) then return jsonb_build_object('error', 'not-offered'); end if;
+  insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
+  values (p_kind, p_id, p_contact, left(p_code, 40), now(), me.id, public.bukku_print(p_kind, p_id))
+  on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code,
+    sent_at = now(), sent_by = excluded.sent_by, sent_hash = excluded.sent_hash;
+  /* One contact for a supplier that is also a client. */
+  if v_client is not null then
+    insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
+    values ('client', v_client, p_contact, left(p_code, 40), now(), me.id, null)
+    on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code;
+  end if;
+  if p_kind = 'entity' then
+    perform public.bukku_file_entity(p_id, me.name, 'Sent to Bukku · ' || coalesce(p_code, p_contact::text));
+  else
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, case p_kind when 'client' then 'client.edited' when 'creator' then 'creator.updated' when 'member' then 'team.edited' else 'supplier.edited' end, v_name,
+            coalesce(v_code || ' · ', '') || 'Sent to Bukku · ' || coalesce(p_code, p_contact::text));
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.bukku_linked(text, uuid, bigint, text) from public, anon;
+grant execute on function public.bukku_linked(text, uuid, bigint, text) to authenticated;
+
+create or replace function public.bukku_link_only(p_kind text, p_id uuid, p_contact bigint, p_code text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare me public.team_members := public.ops_me(); v_name text; v_code text; v_client uuid;
+begin
+  if not public.bukku_may(p_kind, p_id, 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-contact'); end if;
+  if p_kind = 'client' then
+    select x.name, x.client_code into v_name, v_code from public.clients x where x.id = p_id;
+  elsif p_kind = 'entity' then
+    v_name := public.bukku_record_name('entity', p_id);
+  elsif p_kind = 'member' then
+    select x.name, x.staff_code into v_name, v_code from public.team_members x where x.id = p_id;
+  elsif p_kind = 'creator' then
+    select coalesce(x.name, x.creator_code), x.creator_code into v_name, v_code from public.creators x where x.id = p_id;
+  else
+    select coalesce(x.name, x.code), x.code, x.client_id into v_name, v_code, v_client from public.suppliers x where x.id = p_id;
+  end if;
+  if v_name is null then return jsonb_build_object('error', 'not-found'); end if;
+  if public.bukku_contact_taken(p_kind, p_id, p_contact) then return jsonb_build_object('error', 'taken'); end if;
+  if not public.bukku_contact_offered(p_kind, p_id, p_contact) then return jsonb_build_object('error', 'not-offered'); end if;
+  insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
+  values (p_kind, p_id, p_contact, left(p_code, 40), now(), me.id, public.bukku_print(p_kind, p_id))
+  on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code,
+    sent_at = now(), sent_by = excluded.sent_by, sent_hash = excluded.sent_hash;
+  /* One contact for a supplier that is also a client. */
+  if v_client is not null then
+    insert into public.bukku_links (kind, record_id, contact_id, code, sent_at, sent_by, sent_hash)
+    values ('client', v_client, p_contact, left(p_code, 40), now(), me.id, null)
+    on conflict (kind, record_id) do update set contact_id = excluded.contact_id, code = excluded.code;
+  end if;
+  if p_kind = 'entity' then
+    perform public.bukku_file_entity(p_id, me.name, 'Linked to Bukku, nothing sent · ' || coalesce(p_code, p_contact::text));
+  else
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, case p_kind when 'client' then 'client.edited' when 'creator' then 'creator.updated' when 'member' then 'team.edited' else 'supplier.edited' end, v_name,
+            coalesce(v_code || ' · ', '') || 'Linked to Bukku, nothing sent · ' || coalesce(p_code, p_contact::text));
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.bukku_link_only(text, uuid, bigint, text) from public, anon;
+grant execute on function public.bukku_link_only(text, uuid, bigint, text) to authenticated;
+
+create or replace function public.bukku_send_sent(p_kind text, p_id uuid, p_code text, p_contact bigint)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare me public.team_members := public.ops_me();
+begin
+  if not public.module_on('bukku') then return jsonb_build_object('error', 'module-off'); end if;
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if p_contact is not null and not public.bukku_contact_offered(p_kind, p_id, p_contact) then
+    return jsonb_build_object('error', 'not-offered');
+  end if;
+  update public.bukku_send_claims c
+     set sent_code = coalesce(left(nullif(btrim(coalesce(p_code, '')), ''), 40), c.sent_code),
+         made_contact = coalesce(p_contact, c.made_contact)
+   where c.kind = p_kind and c.record_id = p_id and c.claimed_by = me.id;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.bukku_send_sent(text, uuid, text, bigint) from public, anon;
+grant execute on function public.bukku_send_sent(text, uuid, text, bigint) to authenticated;
+
+create or replace function public.campaign_invoice_take(p_campaign uuid, p_bukku bigint, p_number text, p_linked boolean)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  m public.campaigns;
+  v_num text := nullif(left(btrim(coalesce(p_number, '')), 60), '');
+begin
+  if me.id is null or not public.allowed('campaigns.finance', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.campaigns x where x.id = p_campaign for update;
+  if m.id is null or not public.client_scope_ok('campaign', m.id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  if v_num is null or coalesce(p_bukku, 0) <= 0 then
+    -- a press that made nothing lets go of the caller's own hold alone
+    update public.campaigns x set invoice_claimed_at = null, invoice_claimed_by = null
+     where x.id = m.id and x.invoice_claimed_by = me.id;
+    return jsonb_build_object('ok', true);
+  end if;
+  if m.bukku_invoice_id is not null and m.bukku_invoice_id <> p_bukku then return jsonb_build_object('error', 'invoiced', 'number', m.invoice_no); end if;
+  -- An invoice is the campaign's only as bukku-sync offered it: that id, under that number.
+  if not public.bukku_offered('campaign-invoice', m.id, p_bukku, v_num) then return jsonb_build_object('error', 'not-offered'); end if;
+  update public.campaigns x set bukku_invoice_id = p_bukku, invoice_no = v_num, invoice_claimed_at = null, invoice_claimed_by = null
+   where x.id = m.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'campaign.invoice', m.title, 'Invoice ' || v_num ||
+          case when p_linked then ' linked from Bukku' else ' created in Bukku as a draft' end);
+  return jsonb_build_object('ok', true, 'number', v_num);
+end $$;
+revoke all on function public.campaign_invoice_take(uuid, bigint, text, boolean) from public, anon;
+grant execute on function public.campaign_invoice_take(uuid, bigint, text, boolean) to authenticated;
+
+-- END OF BUKKU LINKS OFFERED --------------------------------------------------
+select public.functions_tidy();
+
+-- SECURITY MEDIUMS C (2026-12-10): creators, messages and client feedback
+-- each hold to the access their record already asks
+--
+-- WHY (whole-portal security audit of 10 Dec, medium; QR approved): four
+-- functions answered more than the record they serve allows.
+--
+-- WHAT:
+--   * reset_creator_code: a creator's link is reset at Creators Work alone.
+--   * wa_may_send: a booking sent on WhatsApp, which carries the creator's
+--     own link, needs Creators read as well as Campaigns.
+--   * feedback_submit: an answer is filed by the client alone; a signed-in
+--     colleague is refused (`colleague`), said on /feedback/. The colleague
+--     still copies, sends and resends the link as before.
+--   * wa_messages: a copied message keeps its words in Messages; the live
+--     link inside a feedback, details form or quotation copy is shown only to
+--     a colleague who may hand that link out from its record.
+--
+-- ORDER: pages first (the creator Reset link and Resend booking read the new
+-- refusals; /feedback/ says `colleague`), then this file. No edge function
+-- changes. An open tab meets each refusal in words it already has: Reset
+-- link and Resend booking are drawn only where the database now answers.
+-- Safe to run twice.
+--
+-- ROLLBACK: restate the four functions as `schema.sql` held them at 7c8605a
+-- (`git show 7c8605a:supabase/schema.sql`).
+
+create or replace function public.reset_creator_code(p_creator uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  fresh text;
+begin
+  if not public.module_on('campaigns') then return jsonb_build_object('error', 'module-off'); end if;
+  -- A creator's link is reset at Creators Work, as their profile is saved.
+  if not public.is_team() or not public.allowed('campaigns.creators', 'work') then
+    return jsonb_build_object('error', 'not-allowed');
+  end if;
+  fresh := public.new_creator_code();
+  update creators set access_code = fresh, code_issued_at = now() where id = p_creator;
+  if not found then return jsonb_build_object('error', 'not-found'); end if;
+  return jsonb_build_object('code', fresh);
+end $$;
+revoke all on function public.reset_creator_code(uuid) from public, anon;
+grant execute on function public.reset_creator_code(uuid) to authenticated;
+
+create or replace function public.wa_may_send(p_purpose text, p_to_kind text)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.send_ok('whatsapp') and case p_purpose
+    when 'report'   then public.allowed('reports', 'view')
+    when 'feedback' then public.allowed('clients', 'view')
+    -- a booking carries the creator's own link: Creators read, as a message to them
+    when 'creator'  then public.allowed('campaigns', 'view') and public.allowed('campaigns.creators', 'view')
+    when 'approval' then p_to_kind = 'contact'
+                         and (public.allowed('review.sets', 'view') or public.allowed('campaigns.campaigns', 'view'))
+    when 'quotation' then p_to_kind = 'contact' and public.allowed('clients.quotes', 'view')
+    when 'offer'    then p_to_kind = 'contact' and public.allowed('clients.documents', 'view')
+    when 'representative' then p_to_kind = 'contact' and public.allowed('clients.leads', 'view')
+    -- an overdue reminder is a billing send, as its email is (2026-12-08)
+    when 'overdue'  then p_to_kind = 'contact' and public.allowed('clients.billing', 'work')
+    when 'message'  then case p_to_kind when 'contact' then public.allowed('clients.contacts', 'view')
+                                        when 'creator' then public.allowed('campaigns.creators', 'view')
+                                        else false end
+    else false end
+$$;
+revoke all on function public.wa_may_send(text, text) from public, anon, authenticated;
+
+create or replace function public.feedback_submit(p_key text, p_answers jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_req   public.feedback_requests;
+  v_cl    public.clients;
+  a       jsonb := coalesce(p_answers, '{}'::jsonb);
+  q       record;
+  v_out   jsonb := '{}'::jsonb;
+  v_val   text;
+  v_int   int;
+  v_lead  int;
+  v_band  text;
+  v_mgr   int;
+  v_ct    public.client_contacts;
+  v_resp  uuid;
+  v_kword text;
+  v_ref   text;
+begin
+  if coalesce(p_key, '') !~ '^[a-z0-9]{16}$' then
+    perform public.feedback_throttle(true);
+    return jsonb_build_object('error', 'not_found');
+  end if;
+  if jsonb_typeof(a) <> 'object' then return jsonb_build_object('error', 'bad-answers'); end if;
+  select * into v_req from public.feedback_requests r where r.access_key = p_key for update;
+  if not public.feedback_throttle(v_req.id is null) then return jsonb_build_object('error', 'busy'); end if;
+  if v_req.id is null then return jsonb_build_object('error', 'not_found'); end if;
+  select * into v_cl from public.clients c where c.id = v_req.client_id;
+  if v_req.closed_reason = 'answered' then
+    return jsonb_build_object('error', 'answered', 'answered_at', v_req.answered_at,
+      'request_ref', (select s.request_ref from public.feedback_responses s where s.request_id = v_req.id));
+  end if;
+  if v_req.closed_at is not null then return jsonb_build_object('error', 'closed'); end if;
+  -- The client's answer is the client's: a colleague signed in files none,
+  -- whoever handed the link out.
+  if auth.uid() is not null and exists (select 1 from public.team_members t
+                                         where t.auth_user_id = auth.uid() and t.active) then
+    return jsonb_build_object('error', 'colleague');
+  end if;
+
+  -- The lead question first: its band chooses which note is asked.
+  for q in select * from public.feedback_questions x
+            where x.kind = v_req.kind and x.lead loop
+    v_val := a ->> q.key;
+    if v_val is null or v_val !~ '^[0-9]{1,2}$' then return jsonb_build_object('error', 'required', 'key', q.key); end if;
+    v_lead := v_val::int;
+    if v_lead < q.scale_min or v_lead > q.scale_max then return jsonb_build_object('error', 'bad-score', 'key', q.key); end if;
+    v_band := case when v_lead <= q.band_low_max then 'low' when v_lead <= q.band_mid_max then 'mid' else 'high' end;
+  end loop;
+  if v_lead is null then return jsonb_build_object('error', 'bad-kind'); end if;
+
+  for q in select * from public.feedback_questions x
+            where x.kind = v_req.kind
+              and (not x.about_manager or v_req.manager_name is not null)
+              and (x.band is null or x.band = v_band)
+            order by x.n loop
+    v_val := a ->> q.key;
+    if q.type = 'scale' then
+      if v_val is null or v_val !~ '^[0-9]{1,2}$' then
+        if q.required then return jsonb_build_object('error', 'required', 'key', q.key); end if;
+        continue;
+      end if;
+      v_int := v_val::int;
+      if v_int < q.scale_min or v_int > q.scale_max then return jsonb_build_object('error', 'bad-score', 'key', q.key); end if;
+      v_out := v_out || jsonb_build_object(q.key, v_int);
+      if q.about_manager then v_mgr := v_int; end if;
+    else
+      v_val := nullif(btrim(coalesce(v_val, '')), '');
+      if v_val is null then
+        if q.required then return jsonb_build_object('error', 'required', 'key', q.key); end if;
+        continue;
+      end if;
+      if length(v_val) > 2000 then return jsonb_build_object('error', 'too-long', 'key', q.key); end if;
+      v_out := v_out || jsonb_build_object(q.key, v_val);
+    end if;
+  end loop;
+
+  -- A signed-in contact of this client is named; anyone else is the link.
+  if public.portal_contact_name(v_req.client_id) is not null then
+    select * into v_ct from public.client_contacts k
+     where k.client_id = v_req.client_id and k.portal_access and k.archived_at is null
+       and k.auth_user_id = auth.uid()
+     order by k.is_primary desc limit 1;
+  end if;
+
+  insert into public.feedback_responses (request_id, client_id, kind, answers, score, band,
+    manager_id, manager_score, contact_id, contact_name)
+  values (v_req.id, v_req.client_id, v_req.kind, v_out, v_lead, v_band,
+    v_req.manager_id, v_mgr, v_ct.id, v_ct.name)
+  returning id, request_ref into v_resp, v_ref;
+  update public.feedback_requests r set answered_at = now(), closed_at = now(), closed_reason = 'answered',
+         opened_at = coalesce(r.opened_at, now())
+   where r.id = v_req.id;
+
+  v_kword := case v_req.kind when 'quick' then 'Service rating' else 'Performance review' end;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (coalesce(v_ct.name, 'Feedback form'), 'client.edited', v_cl.name,
+          v_kword || ' answered: ' || v_lead || ' of ' ||
+          (select x.scale_max from public.feedback_questions x where x.kind = v_req.kind and x.lead) ||
+          coalesce(' · ' || v_ref, ''));
+  -- The account manager told, else whoever sent it; a low score says so.
+  insert into public.ops_notifications (team_member_id, kind, title, body, client_id, dedupe_key)
+  select m.id, 'client.feedback',
+         case when v_band = 'low' then 'Low score · ' else 'Feedback received · ' end || v_cl.name,
+         v_kword || ': ' || v_lead || ' of ' ||
+         (select x.scale_max from public.feedback_questions x where x.kind = v_req.kind and x.lead) ||
+         case when v_band = 'low' then '. Open the client''s Feedback to follow up.' else '.' end,
+         v_cl.id, 'client.feedback:' || v_resp || ':' || m.id
+    from public.team_members m
+   where m.active and m.id = coalesce(v_req.manager_id, v_req.sent_by)
+  on conflict (dedupe_key) do nothing;
+  return jsonb_build_object('ok', true, 'request_ref', v_ref);
+end $$;
+revoke all on function public.feedback_submit(text, jsonb) from public;
+grant execute on function public.feedback_submit(text, jsonb) to anon, authenticated;
+
+create or replace function public.wa_messages(p_month date default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  v_from date := date_trunc('month', coalesce(p_month, (now() at time zone public.agency_tz())::date))::date;
+  v_a    timestamptz;
+  v_b    timestamptz;
+  v_team boolean := public.allowed('team', 'view');
+  v_quo  boolean := public.allowed('clients.quotes', 'view');
+  v_all  boolean := public.allowed('whatsapp', 'manage');
+begin
+  if me.id is null or not public.allowed('whatsapp', 'view') then return jsonb_build_object('error', 'denied'); end if;
+  v_a := v_from::timestamp at time zone public.agency_tz();
+  v_b := (v_from + interval '1 month')::timestamp at time zone public.agency_tz();
+  return jsonb_build_object(
+    'month', v_from,
+    'items', coalesce((select jsonb_agg(x order by x.created_at desc) from (
+        select * from (
+          select o.id, o.purpose, o.template, o.category, o.to_kind, o.to_name,
+                 case when o.to_kind = 'colleague' and not v_team and o.to_number <> ''
+                      then '••••' || right(o.to_number, 4) else o.to_number end as to_number, o.client_id,
+                 c.name as client, o.state, o.error, o.created_at, o.sent_at, o.created_by,
+                 o.delivered_at, o.read_at, o.failed_at, o.fail_code, o.fail_title, o.ref_kind, o.ref_id,
+                 false as by_hand, null::text as body
+            from public.wa_outbox o
+            left join public.clients c on c.id = o.client_id
+           where o.created_at >= v_a and o.created_at < v_b
+             and (o.client_id is null or public.client_seen(o.client_id, 'view'))
+          union all
+          -- Copied to send by hand (EVERY SEND IN MESSAGES, 2026-12-01).
+          select w.id, w.purpose, null, null, case when w.contact_id is not null then 'contact' end, w.to_name,
+                 '', w.client_id, c.name, 'copied', null, w.created_at, w.created_at, t.name,
+                 null, null, null, null, null,
+                 case when w.feedback_id is not null then 'feedback' when w.quotation_id is not null then 'quotation' end,
+                 coalesce(w.feedback_id, w.quotation_id),
+                 true,
+                 -- A copy's live link is shown to whoever may hand that link
+                 -- out from its record; anyone else reads the words alone.
+                 case when w.purpose not in ('feedback', 'details', 'details_form')
+                        or (w.purpose = 'feedback' and public.allowed('clients', 'work')
+                            and w.client_id is not null and public.client_seen(w.client_id, 'work'))
+                        or (w.purpose = 'details_form' and public.allowed('clients.billing', 'work')
+                            and w.client_id is not null and public.client_seen(w.client_id, 'work'))
+                        or (w.purpose = 'details' and public.allowed('clients.quotes', 'work')
+                            and (w.client_id is null or public.client_seen(w.client_id, 'work')))
+                      then w.body
+                      else regexp_replace(w.body, '(https?://)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[^\s]*', '[Link not shown]', 'g') end
+            from public.wa_copies w
+            left join public.clients c on c.id = w.client_id
+            left join public.team_members t on t.id = w.created_by
+           where w.created_at >= v_a and w.created_at < v_b
+             and (case when w.client_id is not null then public.client_seen(w.client_id, 'view')
+                       when w.quotation_id is not null then v_quo
+                       else v_all or w.created_by = me.id end)
+        ) u
+        order by u.created_at desc
+        limit 2000) x), '[]'::jsonb),
+    'counts', (select jsonb_build_object(
+        'utility',        count(*) filter (where o.category = 'utility'),
+        'marketing',      count(*) filter (where o.category = 'marketing'),
+        'authentication', count(*) filter (where o.category = 'authentication'))
+      from public.wa_outbox o
+     where o.state = 'sent' and o.failed_at is null and o.created_at >= v_a and o.created_at < v_b)
+     || jsonb_build_object('copied', (select count(*) from public.wa_copies w
+                                       where w.created_at >= v_a and w.created_at < v_b
+                                         and (case when w.client_id is not null then public.client_seen(w.client_id, 'view')
+                                                   when w.quotation_id is not null then v_quo
+                                                   else v_all or w.created_by = me.id end))),
+    'queue', (select jsonb_build_object(
+        'queued',  count(*) filter (where o.state = 'queued'),
+        'sending', count(*) filter (where o.state = 'sending'),
+        'failed',  count(*) filter (where o.state = 'failed' and o.created_at > now() - interval '7 days'),
+        -- Not confirmed: may have reached the person, so a colleague looks
+        -- before sending again (2026-10-17).
+        'unknown', count(*) filter (where o.state = 'unknown' and o.created_at > now() - interval '7 days'),
+        'oldest',  min(o.created_at) filter (where o.state in ('queued', 'sending')))
+      from public.wa_outbox o));
+end $$;
+revoke all on function public.wa_messages(date) from public, anon;
+grant execute on function public.wa_messages(date) to authenticated;
+
+-- END OF SECURITY MEDIUMS C ---------------------------------------------------
 select public.functions_tidy();
 
 -- ===========================================================================
