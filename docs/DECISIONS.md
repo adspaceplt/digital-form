@@ -13174,6 +13174,9 @@ Audit 2 (T9) found each voice screening set's versions keyed `voice.{set id}` in
 ### 2026-12-11 · Meeting message on templates (audit 2, release 15.5)
 
 The content meeting's WhatsApp message stood in a one-row table beside the one versioned store, each save writing over the last. QR approved release 15 on 9 Dec (relayed by the coordinator): storage only, screens unchanged. The message was copied once into `templates` (kind `meeting`, whose fields `template_fields('meeting')` already listed; `meeting.message`, version 1 from the day and by whom it was last saved); `meeting_message_get` answers the version in force as the table did (body, when, by whom), `meeting_message_save` keeps every refusal and writes the next version, live from today, so each earlier message is kept. `meetmsgwordssql` replays main's reader before the band and compares. The table is dropped in its own file after the snapshot.
+### 2026-12-11 · Bukku link keys (audit 2, release 17a)
+
+Audit 2 (F1) found the Bukku family's links naming a record by a kind and a bare uuid (`bukku_links`, `bukku_links_gone`, `bukku_send_claims`), so nothing held the record and a delete left its link pointing at nothing. Release 17, split by family; this is the Bukku family, storage only. Each table takes one column a kind (`client_id`, `supplier_id`, `creator_id`, `entity_id`, `member_id`), generated from (kind, record_id) and stored, `derived:`, each with its foreign key on delete cascade (a link cannot stand without its record; a generated column cannot take set null), added `not valid` and validated where no row names a record gone (live: none). Chosen over rewriting the tables as one column a kind: every function keeps reading (kind, record_id), so no writer or reader changed (`bukkukeyssql`).
 
 ### 2026-12-11 · Rate Card wording on templates (audit 2, release 15.1)
 
