@@ -101,3 +101,4 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Quotations, read from `quotations` (no copy): the reference, its state as
   the record says it, the brand, the company that signed, the day; its ⋯
   Download (the sealed copy, where sealed) and Open client record.
+- A drawn signature is one pen (`ADspaceSeal.drawSig`, `sigPath`): kept only as the pad writes it (M then L, absolute points), each point held in its 300 by 100 box and the drawing clipped to its cell, on a letter, a quotation, an HR document and a sealed copy's Record page alike; the database keeps only such a path (`sign_path_ok`, read by `quote_sign_signer` and `careers_doc_answer`). An HR document's signing, paper signing, revert and seal are filed under HR naming no address or signer (`doc_subject`). SECURITY LOWS H, 2026-12-10.

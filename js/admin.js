@@ -8082,7 +8082,21 @@
     };
   }
 
+  /* One cell of every export a spreadsheet opens (a CSV download, a copy
+     for payroll): a tab or a line break read as a space, and a value that
+     would start a formula (=, +, -, @ after any leading space) led by a
+     quote, so it is read as words. */
+  function cell(v) {
+    var s = String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
+    return /^\s*[=+\-@]/.test(s) ? '\'' + s : s;
+  }
+  /* A row of a CSV file: each cell as above, quoted where it holds a comma
+     or a quote. */
+  function csvRow(r) {
+    return r.map(function (v) { var s = cell(v); return /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
+  }
   window.ADspaceAdmin = {
+    cell: cell, csvRow: csvRow,
     GRANTED: OPS_GRANTED,
     figsEye: figsEye,
     figsHidden: figsHidden,

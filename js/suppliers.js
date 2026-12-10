@@ -51,6 +51,7 @@
     'bad-payee_name': 'Enter the payee name.', 'bad-bank_name': 'Choose a bank.', 'bad-bank_account': 'Enter the account number, digits only.',
     'bad-swift': 'Enter a SWIFT code of 8 or 11 letters or digits.', 'bad-bank_address': 'Enter a bank address of up to 300 characters.',
     'incomplete': 'Approve once the details, the payment term and the bank account are saved.',
+    'own-bank': 'You changed the bank details. Ask another colleague to approve this supplier.',
     'no-email': 'Save the supplier\'s email first.', 'not-active': 'Approve the supplier first.',
     'bad-document': 'This letter is void or no longer belongs to this supplier. Choose another letter.', 'bad-purpose': 'Choose a template.',
     'bad-subject': window.ADspaceWords.line.subject, 'bad-body': window.ADspaceWords.line.message,
@@ -808,7 +809,7 @@
     var fb = formBlock(), quiet = s.status !== 'pending' && !(state.form && state.form.state === 'submitted');
     var menu = (work ? '<button class="kmenu-item" data-g="2" type="button" data-s="edit" role="menuitem">Edit</button>' +
         (s.status === 'active' ? '<button class="kmenu-item" data-g="5" type="button" data-s="off" role="menuitem">Set inactive</button>' : '') +
-        (s.status === 'inactive' ? '<button class="kmenu-item" data-g="5" type="button" data-s="on" role="menuitem">Set active</button>' : '') : '') +
+        (s.status === 'inactive' && !s.bank_mine ? '<button class="kmenu-item" data-g="5" type="button" data-s="on" role="menuitem">Set active</button>' : '') : '') +
       (may('suppliers', 'manage') ? '<button class="kmenu-item is-danger" data-g="6" type="button" data-s="del" role="menuitem">Delete</button>' : '');
     var noDetails = !GROUPS.some(function (g) { return g[1].some(function (it) { return it[0] !== 'currency' && valueOf(s, it[0]); }); });
     var group = function (g) { return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">' + esc(g[0]) + '</h4></div>' + factsOf(s, g[1]) + '</section>'; };
@@ -864,7 +865,9 @@
           '</div></div>' +
           /* The forward move under the head at its own width, so the name
              keeps its line beside the state and the ⋯ (2026-10-27, SUP-10). */
-          (s.status === 'pending' && work && complete ? '<div class="sup-go"><button class="btn btn-sm btn-primary" type="button" data-s="approve">Approve</button></div>' : '') +
+          /* A bank change is approved by someone other than who made it
+             (`own-bank`, `bank_mine`). */
+          (s.status === 'pending' && work && complete && !s.bank_mine ? '<div class="sup-go"><button class="btn btn-sm btn-primary" type="button" data-s="approve">Approve</button></div>' : '') +
         '</div>' +
       /* The record's grid, as a creator's (SUPPLIER BILLS, 2026-11-22): the
          strip and the pane, and a rail of its totals that follows the pane

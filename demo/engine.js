@@ -831,7 +831,7 @@
     outstation_check_out_office: 'p_trip p_lat p_lng p_accuracy p_read_at p_note p_rating',
     outstation_checkout_edit: 'p_trip p_note p_rating',
     outstation_trip_delete: 'p_trip p_confirm',
-    outstation_geo_may: 'p_stop p_trip',
+    outstation_geo_may: 'p_stop p_trip', outstation_geo_near_may: '',
     team_session_end: 'p_id p_session',
     team_sessions_end_all: 'p_id',
     team_sessions_idle_end: 'p_now',
@@ -7228,6 +7228,8 @@ function cardSlugFree(name, self, email) {
     }
 
     if (name === 'perf_save_field') {
+
+      if (own(a.p_member)) return own(a.p_member);
       var fp = String(a.p_field || '').split('.'), fpart = fp[0], fk = fp[1] || '';
       var fok = (fpart === 'score' || fpart === 'note') ? PERF_CATS.indexOf(fk) > -1
         : fpart === 'rate' ? ['posting', 'timeline', 'satisfaction', 'pacing', 'sla'].indexOf(fk) > -1
@@ -7976,7 +7978,7 @@ function cardSlugFree(name, self, email) {
       return { ok: true };
     }
     if (name === 'asset_terms_status') {
-      if (!me) return { error: 'denied' };
+      if (!me || !(opsGranted('team.settings', 'work') || may('view'))) return { error: 'denied' };
       var ts = astTerms();
       if (!ts) return { ok: true };
       var holders = {}, acked = {};
@@ -8011,7 +8013,11 @@ function cardSlugFree(name, self, email) {
       var code = String(a.p_code || '').trim().toUpperCase(), area = String(a.p_area || '').trim().toLowerCase();
       if (code) {
         var ca2 = DB.assets.filter(function (x) { return x.ref.toUpperCase() === code; })[0];
-        return ca2 ? { ok: true, me: me.name, rows: [scanItem(ca2.id)] } : { error: 'not-found' };
+        if (!ca2) return { error: 'not-found' };
+
+        var ci2 = scanItem(ca2.id);
+        if (!ci2.shared && !may('view')) { delete ci2.type; delete ci2.location; ci2.name = ci2.ref; }
+        return { ok: true, me: me.name, rows: [ci2] };
       }
       if (area) {
         var inArea = DB.assets.filter(function (x) {
@@ -8246,6 +8252,7 @@ function cardSlugFree(name, self, email) {
       var rh = DB.asset_assignments.filter(function (h) { return h.id === a.p_assignment; })[0];
       if (!rh) return { error: 'not-found' };
       if (rh.returned_on) return { error: 'returned' };
+      if (rh.member_id && rh.member_id === me.id && !may('manage')) return { error: 'own' };
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.p_on || '')) || a.p_on > today || a.p_on < rh.handed_on) return { error: 'bad-date' };
       if (!cond[a.p_condition]) return { error: 'bad-condition' };
       var rn = String(a.p_note || '').trim();
@@ -8520,6 +8527,7 @@ function cardSlugFree(name, self, email) {
     var r = rep(a.p_id);
     if (/^asset_report_/.test(name) && name !== 'asset_report_pay_undo' && !r) return { error: 'not-found' };
     if (name === 'asset_report_edit') {
+      if (r.member_id && r.member_id === me.id && !may('manage')) return { error: 'own-report' };
       if (r.final) return { error: 'decided' };
       Object.assign(r, { kind: a.p_kind, happened_on: a.p_on, what: String(a.p_what || '').trim(), updated_at: now });
       logAct('asset.report_edited', r.ref, 'What happened changed');
@@ -8538,9 +8546,10 @@ function cardSlugFree(name, self, email) {
       if (a.p_expected && r.updated_at !== a.p_expected) return { error: 'stale', row: astRepJson(r, true) };
       if (r.final) return { error: 'decided' };
       if (name === 'asset_report_decide' && setting('asset_decide_two') === 1 && !r.rec) return { error: 'not-recommended' };
+      if (name === 'asset_report_decide' && setting('asset_decide_two') === 1 && r.rec && r.rec.by_id === me.id) return { error: 'own-recommendation' };
       var cv = check(r, a.p_values);
       if (cv.error) return cv;
-      var by = Object.assign(cv.v, { by: me.name, at: now });
+      var by = Object.assign(cv.v, { by: me.name, by_id: me.id, at: now });
       if (name === 'asset_report_recommend') { r.rec = by; logAct('asset.recommended', r.ref, OUT_WORD(cv.v)); }
       else { r.final = by; r.window_days = setting('asset_dispute_days'); logAct('asset.decided', r.ref, OUT_WORD(cv.v));
         tell(r.member_id, 'asset.decided', 'Decision: ' + (find(r.asset_id) || {}).name, cv.v.amount > 0 ? 'Accept or dispute.' : 'No charge.', 'asset.decided:' + r.id + ':' + now); }
@@ -14408,6 +14417,16 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return ((oDay(t.started_at) >= args.p_from && oDay(t.started_at) <= args.p_to) || (t.state === 'open' && t.driver_id === oMe.id)) &&
             (args.p_all || t.driver_id === oMe.id || t.companions.indexOf(oMe.id) > -1);
         }).sort(function (a, b) { return a.started_at < b.started_at ? 1 : -1; }).map(oJson) });
+      }
+
+      if (name === 'outstation_geo_near_may') {
+        if (!oMe || !opsAllowed('ops', 'work')) return oOk('denied');
+        OST.asks = OST.asks || {};
+        var qa = OST.asks[oMe.id];
+        if (!qa || Date.now() - qa.since > 6e5) { OST.asks[oMe.id] = { since: Date.now(), n: 1 }; return oOk('ok'); }
+        if (qa.n >= 20) return oOk('busy');
+        qa.n++;
+        return oOk('ok');
       }
       if (name === 'outstation_photo_may') {
         var pmT = oOwn(args.p_trip);
@@ -23568,7 +23587,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (mk === 'cancelled' && (iv.state !== 'cancelled' || !iv.approved_at || !iv.picked)) return hNo('not-cancelled');
           if (mk === 'cancelled' && DB.hiring_interviews.some(function (j) { return j.candidate_id === iv.candidate_id && j.id !== iv.id && j.invited_at > iv.invited_at && j.state !== 'cancelled' && j.state !== 'replaced'; })) return hNo('replaced');
           if (['invite', 'confirm', 'rescheduled', 'held', 'moved', 'cancelled'].indexOf(mk) < 0) return hNo('bad-kind');
-          return Promise.resolve({ data: { id: iv.id, kind: mk, to: icand.email, name: icand.name, position: icand.position, key: icand.link_key, mode: iv.mode,
+          return Promise.resolve({ data: { id: iv.id, kind: mk, to: icand.email, name: icand.name, position: icand.position, candidate: icand.id, mode: iv.mode,
             minutes: iv.minutes, note: iv.note || null, link: mk !== 'cancelled' && iv.meeting_link || null, times: iv.slots.map(hWhen),
             when: iv.picked ? hWhen(iv.slots[iv.picked - 1]) : null, was: mk === 'rescheduled' ? hWhen(iv.moved_from) : null, contact: mk === 'confirm' || mk === 'rescheduled' ? mailSendersFull().careers.reply_to : null,
             moved_key: mk === 'rescheduled' ? Date.parse(iv.moved_at) : null, reply_by: mk === 'invite' && iv.state === 'invited' && iv.reply_by ? hWhen(iv.reply_by) : null,
@@ -23920,7 +23939,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           if (!mc || mc.removed_at || !mc.link_key) return hNo('not-found');
           if ((ms.state !== 'sent' && ms.state !== 'declined') || !vsLive(mc) || vsState(ms) === 'expired') return hNo('not-open');
-          return Promise.resolve({ data: { id: ms.id, kind: 'screen', to: mc.email, name: mc.name, position: mc.position, ref: mc.request_ref || null, key: mc.link_key,
+          return Promise.resolve({ data: { id: ms.id, kind: 'screen', to: mc.email, name: mc.name, position: mc.position, ref: mc.request_ref || null, candidate: mc.id,
             reply_by: ms.due_at ? window.ADspaceClock.date(ms.due_at) + ', ' + window.ADspaceClock.clock(ms.due_at) : null,
             contact: mailSendersFull().careers.reply_to, sender: hMe.name, system: !!hMe.system }, error: null });
         }
@@ -24558,6 +24577,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!pay) SECRET.forEach(function (k) { delete o[k]; });
         var by = x.approved_by && (DB.team_members || []).filter(function (m) { return m.id === x.approved_by; })[0];
         o.approved_by = by && !by.system ? by.name : null;
+
+        o.bank_mine = Boolean(x.bank_changed_by_id && spMe && x.bank_changed_by_id === spMe.id && (!x.approved_at || x.bank_changed_at > x.approved_at));
+        delete o.bank_changed_by_id; delete o.bank_changed_at;
         Object.keys(o).forEach(function (k) { if (o[k] == null) delete o[k]; });
         return o;
       };
@@ -24812,10 +24834,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         var repend = payWork && sx.status === 'active' && sx.bank_account != null &&
           ['payee_name', 'bank_name', 'bank_account'].some(function (k) { return (v[k] == null ? null : v[k]) !== (sx[k] == null ? null : sx[k]); });
+        var bankMoved = ['payee_name', 'bank_name', 'bank_account'].some(function (k) { return k in v && (v[k] == null ? null : v[k]) !== (sx[k] == null ? null : sx[k]); });
         Object.keys(v).forEach(function (k) { sx[k] = v[k]; });
+        if (bankMoved) { sx.bank_changed_at = spNow.toISOString(); sx.bank_changed_by_id = spMe.id; }
         if (repend) sx.status = 'pending';
         sx.updated_at = spNow.toISOString();
         if (args.p_form) { var uf = DB.supplier_forms.filter(function (f) { return f.id === args.p_form && f.supplier_id === sx.id && f.submitted_at; })[0]; if (uf) { uf.used_at = uf.used_at || spNow.toISOString(); uf.used_by = uf.used_by || spMe.id; } }
+
+        if (args.p_form && uf && sx.bank_changed_by_id === spMe.id && ['payee_name', 'bank_name', 'bank_account'].every(function (k) { return String(sx[k] == null ? '' : sx[k]) === String((uf.answers || {})[k] == null ? '' : uf.answers[k]); })) sx.bank_changed_by_id = null;
         if (moved.length) DB.activity_log.unshift({ id: nid('al'), actor: spMe.name, action: 'supplier.edited', subject: sx.name, detail: sx.code + ' · ' + moved.join(', ') + (repend ? ' · Active → Pending until approved again' : ''), created_at: spNow.toISOString() });
         return spOk({ repending: repend, supplier: spJson(sx, payView) });
       }
@@ -24825,12 +24851,16 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (sx.status === to) return spOk({ status: to });
         if (to === 'active' && !(sx.name && sx.kind && sx.tin && sx.address && sx.email && sx.payment_term && sx.bank_account)) return spNo('incomplete');
         var was = sx.status;
+
+        var bankNew = Boolean(sx.bank_changed_at && (!sx.approved_at || sx.bank_changed_at > sx.approved_at));
+        var approve = to === 'active' && (was === 'pending' || bankNew);
+        if (approve && bankNew && sx.bank_changed_by_id === spMe.id) return spNo('own-bank');
         sx.status = to; sx.updated_at = spNow.toISOString();
-        if (to === 'active' && was === 'pending') { sx.approved_at = spNow.toISOString(); sx.approved_by = spMe.id; }
+        if (approve) { sx.approved_at = spNow.toISOString(); sx.approved_by = spMe.id; }
 
         var shut = DB.supplier_forms.filter(function (f) { return f.supplier_id === sx.id && !f.voided_at && !f.submitted_at && Date.parse(f.expires_at) > spNow.getTime(); });
         shut.forEach(function (f) { f.expires_at = new Date(spNow.getTime() - 1000).toISOString(); });
-        DB.activity_log.unshift({ id: nid('al'), actor: spMe.name, action: was === 'pending' ? 'supplier.approved' : 'supplier.edited', subject: sx.name, detail: sx.code + ' · ' + was + ' → ' + to + (shut.length ? ' · details form link closed' : ''), created_at: spNow.toISOString() });
+        DB.activity_log.unshift({ id: nid('al'), actor: spMe.name, action: approve ? 'supplier.approved' : 'supplier.edited', subject: sx.name, detail: sx.code + ' · ' + was + ' → ' + to + (shut.length ? ' · details form link closed' : ''), created_at: spNow.toISOString() });
         return spOk({ status: to, closed: shut.length });
       }
       if (name === 'supplier_delete') {
@@ -26440,8 +26470,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var gb = (opts && opts.body) || {};
 
           if (gb.near) {
-            return rpc('allowed', { p_section: 'ops', p_level: 'work' }).then(function (r) {
-              if (r.error || r.data !== true) return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', status: 403 } };
+            return rpc('outstation_geo_near_may', {}).then(function (r) {
+              if (!r.error && r.data === 'busy') return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', status: 429 } };
+              if (r.error || r.data !== 'ok') return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', status: 403 } };
               var pl = (window.__ostPlace && window.__ostPlace(gb.near)) || { address: 'Jalan Setia Tropika 1/15, Johor Bahru, 81200, Johor', zone: 'johor' };
               return { data: { ok: true, address: pl.address, zone: pl.zone }, error: null };
             });
@@ -26798,7 +26829,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var vg = hireGate({ byHand: true }, 'screen', function () { return Promise.resolve(); }, {});
             if (vg) return vg;
             var st = window.__mailStatus || 'sent';
-            window.__hireMail = (window.__hireMail || []).concat([{ to: m.to, kind: 'screen', key: m.key, byHand: true }]);
+            window.__hireMail = (window.__hireMail || []).concat([{ to: m.to, kind: 'screen', key: ((DB.hiring_candidates || []).filter(function (x) { return x.id === m.candidate; })[0] || {}).link_key, byHand: true }]);
             DB.system_emails = DB.system_emails || [];
             DB.system_emails.push({ id: nid('se'), kind: 'hiring_screen', to_email: m.to, to_name: m.name || null, subject: 'Voice screening: ' + m.position, body: '',
               status: st, ref_id: vsm.screenId, sent_by: (opsMe() || {}).id || null, created_at: new Date().toISOString() });

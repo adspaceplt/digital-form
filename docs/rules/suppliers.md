@@ -233,3 +233,4 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   and the page repaints and says `ADspaceWords.line.stale`
   (`2026-11-24-supplier-save-version.sql`, `tests/suppliersql.js`,
   `tests/editstamps.js`).
+- A change of payee, bank or account is stamped with its time and the colleague whose session made it (`bank_changed_at`, `bank_changed_by_id`, `suppliers_bank_stamp`; none for the supplier's own form); a move to Active after it is an approval from any status, refused to that colleague (`own-bank`: You changed the bank details. Ask another colleague to approve this supplier.), Approve and Set active not drawn for them (`supplier_json` `bank_mine`; SECURITY LOWS H, 2026-12-10).

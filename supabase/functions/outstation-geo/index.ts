@@ -76,10 +76,12 @@ function addressOf(p: Record<string, string>): string {
     .filter((x, i, all) => x && all.indexOf(x) === i);
   return (parts.length ? parts.join(', ') : String(p.label || '')).slice(0, 300);
 }
-/* The place for a point, or null; one request a second across the portal. */
+/* The place for a point, or null; one request a second across the portal,
+   never asked while the shared queue is full (`outstation_geo_turn` -1). */
 async function placeOf(admin: ReturnType<typeof createClient>, key: string, lat: number, lng: number) {
-  const { data: wait } = await admin.rpc('outstation_geo_turn');
-  if (Number(wait) > 0) await new Promise((r) => setTimeout(r, Math.min(Number(wait), 8000)));
+  const { data: wait, error: waitErr } = await admin.rpc('outstation_geo_turn');
+  if (waitErr || Number(wait) < 0) return null;
+  if (Number(wait) > 0) await new Promise((r) => setTimeout(r, Number(wait)));
   try {
     const r = await fetch(`${ORS_BASE}/pelias/v1/reverse?point.lat=${lat}&point.lon=${lng}&size=1`,
       { headers: { 'Authorization': key, 'Accept': 'application/json' }, signal: AbortSignal.timeout(15000) });
@@ -108,8 +110,11 @@ Deno.serve(async (req) => {
     if (!auth0.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const url0 = Deno.env.get('SUPABASE_URL')!;
     const supa0 = createClient(url0, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth0, ...(await callerPlace(req)) } } });
-    const { data: may0, error: mayErr0 } = await supa0.rpc('allowed', { p_section: 'ops', p_level: 'work' });
-    if (mayErr0 || may0 !== true) return json({ error: 'not_allowed' }, 403, origin);
+    /* A colleague who may record trips, within their lookups a window
+       (`outstation_geo_near_may`). */
+    const { data: may0, error: mayErr0 } = await supa0.rpc('outstation_geo_near_may');
+    if (!mayErr0 && may0 === 'busy') return json({ error: 'busy' }, 429, origin);
+    if (mayErr0 || may0 !== 'ok') return json({ error: 'not_allowed' }, 403, origin);
     const key0 = (Deno.env.get('ORS_API_KEY') ?? '').trim();
     if (!key0) return json({ off: true }, 200, origin);
     const admin0 = createClient(url0, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);

@@ -229,3 +229,4 @@ Form"; claims are release 2. One place per fact, as CLAUDE.md §0.
   count only those not removed; each check-out reads the office position
   again; a drive back never saved is asked again (OUTSTATION WRITES HELD,
   2026-11-25, `tests/outstationsql.js`).
+- The shared place lookup queues 5 seconds at most, else it is busy and the geocoder is not asked (`outstation_geo_turn` -1); a reading's place is looked up 20 times in 10 minutes a colleague (`outstation_geo_near_may`, `outstation_geo_asks`; outstation-geo answers `busy`, the forms show no place). SECURITY LOWS H, 2026-12-10.

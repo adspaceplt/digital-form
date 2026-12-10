@@ -277,9 +277,10 @@
       yy -= 4;
       pn.page.drawRectangle({ x: x, y: yy - cellH, width: colW, height: cellH, borderColor: pn.line, borderWidth: 0.6 });
       /* A signature made online: the path drawn on the pad, or the name typed. */
-      if (c.sig && c.sig.type === 'drawn' && /^[MLQCZmlqcz0-9 .,-]+$/.test(String(c.sig.path || ''))) {
+      if (c.sig && c.sig.type === 'drawn' && window.ADspaceSeal.sigPath(c.sig.path)) {
         var ss = Math.min((colW - 16) / 300, (cellH - 8) / 100);
-        try { pn.page.drawSvgPath(String(c.sig.path), { x: x + 8, y: yy - 4, scale: ss, borderColor: pn.strong, borderWidth: 1.6 / ss }); } catch (e) { /* the cell stays as signed below */ }
+        window.ADspaceSeal.drawSig(pn.PDF || window.PDFLib, pn.page, c.sig.path, { x: x + 8, y: yy - 4, scale: ss, borderColor: pn.strong, borderWidth: 1.6 / ss },
+          { x: x, y: yy - cellH, w: colW, h: cellH });
       } else if (c.sig && c.sig.type === 'typed' && c.sig.text) {
         pn.text(String(c.sig.text).slice(0, 60), x + 10, yy - cellH / 2 - 4, 13, med, pn.strong);
       }

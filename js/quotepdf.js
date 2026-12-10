@@ -805,12 +805,10 @@
     /* The signature as the client drew it (an SVG path in a 300 by 100
        box) or typed it; a signature made on paper is held by its scan. */
     var sig = signer && signer.signature;
-    if (sig && sig.type === 'drawn' && /^[MLQCZmlqcz0-9 .,-]+$/.test(String(sig.path || ''))) {
+    if (sig && sig.type === 'drawn' && window.ADspaceSeal.sigPath(sig.path)) {
       var sc = Math.min((cw - 16) / 300, (sh - 22) / 100);
-      try {
-        pn.page.drawSvgPath(sig.path, { x: M + 8 + ((cw - 16) - 300 * sc) / 2, y: y - 4, scale: sc,
-          borderColor: ink, borderWidth: 1.6 / sc });
-      } catch (e) { /* a path the PDF tools cannot read leaves the box as signed below */ }
+      window.ADspaceSeal.drawSig(pn.PDF || window.PDFLib, pn.page, sig.path, { x: M + 8 + ((cw - 16) - 300 * sc) / 2, y: y - 4, scale: sc,
+        borderColor: ink, borderWidth: 1.6 / sc }, { x: M, y: y - sh, w: cw, h: sh });
     } else if (sig && sig.type === 'typed' && sig.text) {
       text(sig.text, M + 10, y - sh / 2 - 2, 18, reg);
     }
