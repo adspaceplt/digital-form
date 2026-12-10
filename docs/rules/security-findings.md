@@ -3,7 +3,7 @@
 
 Moved whole from `STANDARD.md` §24 Open security findings, which keeps the open items and a one-line pointer here; read before a security audit or a change to sign-in, policies or functions.
 
-- The whole-portal audit of 2026-12-10 (2bed043; the security-audit skill's unit review, about 200 agents): 2 High closed the same day (`2026-12-10-link-reset-ends-devices.sql`, `js/admin.js`; `docs/DECISIONS.md` 2026-12-10); 22 Medium and 88 Low open (`STANDARD.md` §24), their details in QR's private report alone, never in this public repository.
+- The whole-portal audit of 2026-12-10 (2bed043; the security-audit skill's unit review, about 200 agents): 2 High closed the same day (`2026-12-10-link-reset-ends-devices.sql`, `js/admin.js`; `docs/DECISIONS.md` 2026-12-10); 22 Medium and 88 Low, of which Security mediums C closed five (`2026-12-10-security-mediums-c.sql`, `js/workorders.js`, `js/feedback.js`; `tests/secmedcsql.js`, `tests/whoesc.js`) and found one already held (a report's delete is held to client access by `client_scope_removal`); the rest open (`STANDARD.md` §24), their details in QR's private report alone, never in this public repository.
 - The audit of 2026-12-10 (b6eb94d; the releases since 24 Nov): two Medium and five Low, all closed in one release (`2026-12-10-security-audit-fixes.sql`, `js/api.js`, the agent's prompt; `docs/DECISIONS.md` 2026-12-10). Placing a colleague into a role at Team Full control was left as built (QR: intended).
 
 - The audit of 2026-11-07 (run 1, 0a858d0) and its scoped second run of

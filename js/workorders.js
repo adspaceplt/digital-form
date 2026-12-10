@@ -123,7 +123,7 @@
         var items = ['<button class="kmenu-item" data-g="1" data-a="pdf" type="button" role="menuitem">Download PDF</button>'];
         if (maySet && !w.issued_at && ctx.may('clients.quotes', 'manage')) items.push('<button class="kmenu-item is-danger" data-g="6" data-a="delete" data-need="clients.quotes:manage" type="button" role="menuitem">Delete</button>');
         return '<div class="qt-gonerow" data-id="' + esc(w.id) + '"><span class="qt-gonename"><b class="qt-ref">' + window.ADspaceCopy.ref(w.ref) + '</b>' +
-          '<small>' + esc(period(w) + ' · Removed ' + day(w.removed_at)) + (w.removed_by ? ' by ' + window.ADspaceAdmin.whoIs(w.removed_by_id, w.removed_by) : '') + '</small></span>' +
+          '<small>' + esc(period(w) + ' · Removed ' + day(w.removed_at) + (w.removed_by ? ' by ' + window.ADspaceAdmin.whoIs(w.removed_by_id, w.removed_by) : '')) + '</small></span>' +
           '<span class="qt-goneacts">' + (maySet ? '<button class="btn btn-sm" data-a="restore" type="button">Restore</button>' : '') +
           '<span class="team-act"><button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions" aria-expanded="false">' + DOTS +
           '</button><div class="kmenu" data-menu hidden>' + items.join('') + '</div></span></span></div>';

@@ -2181,7 +2181,9 @@
       opener: opener || null
     }, function () {
       db.rpc('reset_creator_code', { p_creator: c.id }).then(function (r) {
+        var d = r.data || {};
         if (r.error) { crMsg(r.error.message, 'err'); return; }
+        if (d.error) { crMsg(d.error === 'not-allowed' ? 'You do not have permission to reset this link. Please ask an admin.' : 'Not reset. The database refused the request.', 'err'); return; }
         c.access_code = (r.data && r.data.code) || '';
         log('creator.code', { name: c.name, creator: c.id }, '');
         loadRoster(function () { crMsg('Link reset. Send the new link to ' + c.name + '.', 'ok'); });

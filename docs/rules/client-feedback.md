@@ -70,6 +70,10 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   Withdrawn or Closed; a row opens its answers read only, and a low one
   offers Create follow-up task (My Work at Work), linked by
   `feedback_followup`. Its rows are the phone row on a narrow pane.
+- An answer is the client's: a colleague signed in files none
+  (`feedback_submit` `colleague`), /feedback/ saying Signed in as a
+  colleague; the colleague still copies, sends and resends the link
+  (SECURITY MEDIUMS C, 2026-12-10).
 - An open request keeps its link on the record until it is answered or
   closed (LINKS STAY ON THE RECORD, QR 2026-12-08;
   `2026-12-09-feedback-link-stays.sql`): its row unfolds to the address,
