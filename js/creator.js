@@ -57,6 +57,9 @@
       codeTitle: 'Access code',
       codeText: 'Enter the access code provided.',
       codeWrong: 'Incorrect access code. Please try again.',
+      switchTitle: 'Open this link?',
+      switchText: 'This device is signed in as {name}. Open the page in this link instead?',
+      switchGo: 'Open link',
       standDown: 'No bookings',
       standDownText: 'Please contact your ' + AGENCY.trading_name + ' account manager.',
       lang: '中文',
@@ -161,6 +164,9 @@
       codeTitle: '访问码',
       codeText: '请输入您收到的访问码。',
       codeWrong: '访问码不正确，请重新输入。',
+      switchTitle: '打开此链接？',
+      switchText: '此设备已登录为 {name}。要改为打开此链接中的页面吗？',
+      switchGo: '打开链接',
       standDown: '暂无合作',
       standDownText: '请联系您的 ' + AGENCY.trading_name + ' 客户经理。',
       lang: 'EN',
@@ -366,7 +372,12 @@
         if (typed) {
           $('stateMsg').textContent = t().codeWrong;
           $('stateMsg').className = 'msg err';
-        } else { forget(); askCode(); if (c === fromLink) linkWrong(c); }
+        } else {
+          /* A link's code that opens nothing leaves the code this device
+             keeps where it is: only a stored code that fails is forgotten. */
+          if (!(c === fromLink && kept && kept !== c)) forget();
+          askCode(); if (c === fromLink) linkWrong(c);
+        }
         return;
       }
       if (code !== c) { code = c; draftsLoad(); }
@@ -377,6 +388,7 @@
       return Promise.all([M && M.pass ? M.pass({ creator: c }) : Promise.resolve(), loadPay()]).then(function () {
         paint();
         follow();
+        return true;
       });
     }).catch(function () { cover(t().failTitle, t().failText); });
   }
@@ -1892,6 +1904,20 @@
     history.replaceState(null, '', location.pathname + (rest.toString() ? '?' + rest.toString() : '') + location.hash);
   }
   /* The page's own turning mark stands while it loads (`.pageload`, 2026-10-15). */
-  if (start.length === 8) load(start);
+  /* A link carrying another code than the one this device keeps: the kept
+     page opens, and the link's is opened only once the person says so. A
+     kept code that no longer opens anything gives way to the link's. */
+  if (fromLink && kept.length === 8 && fromLink !== kept) {
+    load(kept).then(function (ok) {
+      if (!ok) { load(fromLink); return; }
+      /* The question is fetched only when it is asked (`#lazyScripts`). */
+      var name = (feed && feed.creator && feed.creator.name) || '', Ch = window.ADspaceChrome;
+      if (!Ch || !Ch.need) return;
+      Ch.need('confirm').then(function () {
+        window.ADspaceConfirm.ask({ title: t().switchTitle, body: t().switchText.replace('{name}', name), go: t().switchGo, cancel: t().cancel },
+          function () { load(fromLink); });
+      }).catch(function () {});
+    });
+  } else if (start.length === 8) load(start);
   else { askCode(); if (fromLink) linkWrong(fromLink); }
 })();
