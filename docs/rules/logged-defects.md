@@ -44,3 +44,4 @@ single quiet run cannot clear it; the day's full gate reads each again.
   three-argument `job_beat`. Brought by the nightly Bukku retry (#1882),
   which this release does not touch; the suite's replay of the older band
   is to be brought up to that release.
+- 2026-12-10 (MYT), `newcompanysql`, `agencytracesql`, `idguard`, `guardself` (invoice emails release 13.2's run, and again on main at b277a7b): a new company's database fails at `relation "auth.sessions" does not exist` (the push band's trigger on `auth.sessions`, #1887, needs a first-run guard), and idguard counts `push_subscriptions.session_id` as a new uuid column with no reference (a key to `auth.sessions`, or its comment as a polymorphic or external id). Brought by #1887, which 13.2 does not touch.
