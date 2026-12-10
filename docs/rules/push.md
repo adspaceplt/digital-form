@@ -12,6 +12,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     campaigns (`push_subscriptions`, unique `(endpoint, target)`). A target
     takes five new devices an hour and twenty in all (`too-many`), and none
     is pushed out for another (2026-10-22, BE-11).
+  - A colleague's device is held to the sign-in it was turned on under
+    (`push_subscriptions.session_id`): that session ended, the device ends,
+    and every device of theirs once no sign-in is left
+    (`auth_sessions_push_end` on `auth.sessions`; SECURITY LOWS G). A
+    creator's code reset or deactivation, a campaign's link reset and a
+    client made Past end theirs (`*_push_end`, 2026-12-10).
   - Only a push service's address is stored (`push_endpoint_ok`: Google,
     Apple, Mozilla, Microsoft), and `push-send` checks it again: the sender
     never posts anywhere else.

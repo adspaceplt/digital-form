@@ -2494,8 +2494,17 @@
     api.single = function () { single = 'one'; return api; };
     api.maybeSingle = function () { single = 'maybe'; return api; };
 
+    var roHeld = function (verb) {
+      var A = window.ADspaceAPI;
+      if (!(A && A.readOnly && A.readOnly())) return false;
+      mode = 'refused'; rows = [];
+      api.__err = { code: '25006', message: 'cannot execute ' + verb + ' in a read-only transaction' };
+      (window.__readOnlyRefused = window.__readOnlyRefused || []).push(table + ':' + verb);
+      return true;
+    };
     var FN_ONLY = { campaign_confirmations: 1, reviews: 1, option_reviews: 1, creator_profiles: 1, campaign_option_platforms: 1, platforms: 1 };
     api.insert = function (row) { api.__wrote = true;
+      if (roHeld('INSERT')) return api;
       if (FN_ONLY[table]) { rows = []; api.__err = { code: '42501', message: 'new row violates row-level security policy for table "' + table + '"' }; return api; }
 
       if (window.__refuseInsert && window.__refuseInsert[table]) { rows = []; api.__err = { code: '42501', message: 'new row violates row-level security policy for table "' + table + '"' }; return api; }
@@ -2638,6 +2647,7 @@
     };
 
     api.upsert = function (row, opts) {
+      if (roHeld('INSERT')) return api;
       var arr = Array.isArray(row) ? row : [row];
 
       var keys = String((opts && opts.onConflict) || 'id').split(',').map(function (k) { return k.trim(); });
@@ -2668,6 +2678,7 @@
       return api;
     };
     api.update = function (patch) {
+      if (roHeld('UPDATE')) return api;
       var refused = schemaRefusal(table, patch);
       if (refused) { mode = 'refused'; rows = []; api.__err = refused; return api; }
       if (FN_ONLY[table]) { mode = 'refused'; rows = []; return api; }
@@ -2675,6 +2686,7 @@
       mode = 'update'; pending = patch; return api;
     };
     api.delete = function () {
+      if (roHeld('DELETE')) return api;
       if (FN_ONLY[table] || !policyOk(table, 'd')) { mode = 'refused'; rows = []; return api; }
       mode = 'delete'; return api;
     };
@@ -26131,6 +26143,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
       channel: rtChannel, removeChannel: function (ch) { return ch && ch.unsubscribe ? ch.unsubscribe() : Promise.resolve('ok'); },
       getChannels: function () { return RT_CH.slice(); }, realtime: { setAuth: function () { return Promise.resolve(); } },
       functions: { invoke: function fnInvoke(name, opts) {
+
+        var ROA = window.ADspaceAPI;
+        if (ROA && ROA.readOnly && ROA.readOnly() && !/^(sign-download|media-pass|analytics-read)$/.test(name)) {
+          (window.__readOnlyRefused = window.__readOnlyRefused || []).push('fn:' + name);
+          return Promise.resolve({ data: null, error: { name: 'FunctionsHttpError', message: 'read-only', context: { status: 403 } } });
+        }
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
 
         if (opts && opts.body && opts.body.preview === true && /^(supplier-mail|hiring-mail|doc-sign|pay-create)$/.test(name)) {
