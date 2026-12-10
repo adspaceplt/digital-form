@@ -399,7 +399,7 @@
     supplier_link: 'p_id p_reset',
     supplier_link_close: 'p_id',
     bukku_config: '', bukku_config_set: 'p_client p_supplier p_creator', bukku_link_get: 'p_kind p_id',
-    bukku_prepare: 'p_kind p_id', bukku_creator_link_prep: 'p_id', bukku_linked: 'p_kind p_id p_contact p_code', bukku_contact_check: 'p_kind p_id p_contact', bukku_contacts_held: 'p_kind p_id p_contacts', bukku_link_only: 'p_kind p_id p_contact p_code', bukku_unlink: 'p_kind p_id', bukku_unlink_undo: 'p_kind p_id p_stamp',
+    bukku_prepare: 'p_kind p_id', bukku_creator_link_prep: 'p_id', bukku_linked: 'p_kind p_id p_contact p_code', bukku_contact_check: 'p_kind p_id p_contact', bukku_contacts_held: 'p_kind p_id p_contacts', bukku_match_gaps: 'p_kind p_id', bukku_link_only: 'p_kind p_id p_contact p_code', bukku_unlink: 'p_kind p_id', bukku_unlink_undo: 'p_kind p_id p_stamp',
     bukku_read_may: 'p_kind p_id p_level', bukku_prepare_with: 'p_kind p_id p_values',
     client_entities_list: 'p_client', billing_entities_find: 'p_q', client_entity_add: 'p_client p_entity p_values', client_entity_from_bukku: 'p_client p_contact p_code p_values', client_entity_save: 'p_client p_entity p_values p_expected', client_entity_main: 'p_client p_entity', client_entity_contact: 'p_client p_entity p_contact p_every', client_entity_remove: 'p_client p_entity', client_entities_removed: 'p_client', client_entity_delete: 'p_client p_entity p_name',
     supplier_save: 'p_id p_values p_form',
@@ -22435,6 +22435,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       if (name === 'bukku_contact_check') return Promise.resolve({ data: bkTaken(args.p_kind, args.p_id, args.p_contact) ? { error: 'taken' } : { ok: true }, error: null });
 
+      if (name === 'bukku_match_gaps') {
+        if (!bkMay(args.p_kind, 'view', args.p_id)) return bkNo('denied');
+        var mgPd = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === args.p_id; })[0];
+        return bkOk({ gaps: args.p_kind === 'member' && !String((mgPd && mgPd.data && mgPd.data.full_name) || '').trim() ? ['nric-name'] : [] });
+      }
       if (name === 'bukku_contacts_held') {
         if (!bkMay(args.p_kind, 'view', args.p_id)) return bkNo('denied');
         var bhNames = scopeFreeStub('view');
@@ -27611,8 +27616,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 .map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, types: c.types, why: 'job', job: byJob[c.id] }; })
                 .concat(held.filter(function (c) { return !byJob[c.id] && ((p.reg_no && c.reg_no === p.reg_no) || c.legal_name === p.legal_name); })
                 .map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, types: c.types, why: p.reg_no && c.reg_no === p.reg_no ? 'brn' : 'name' }; }));
-              return Promise.all([bkHeld(cands.slice(0, 5)), bkAll()]).then(function (ca) {
-                return { data: { ok: true, candidates: ca[0], next_code: nextC(), details: p.details !== false, search: ca[1] }, error: null };
+              var bkGaps = bkb.kind === 'member' ? rpc('bukku_match_gaps', { p_kind: bkb.kind, p_id: bkb.id }).then(function (g) {
+                return !g.error && g.data && Array.isArray(g.data.gaps) ? g.data.gaps : []; })
+                : Promise.resolve(/_COMPANY$/.test(String(p.entity_type || '')) && !String(p.reg_no || '').replace(/[^0-9A-Za-z]/g, '') ? ['reg-no'] : []);
+              return Promise.all([bkHeld(cands.slice(0, 5)), bkAll(), bkGaps]).then(function (ca) {
+                return { data: { ok: true, candidates: ca[0], next_code: nextC(), details: p.details !== false, search: ca[1], gaps: ca[2] }, error: null };
               });
             }
             if (!bkb.contact && p.contact_id) return { data: { error: 'linked' }, error: null };

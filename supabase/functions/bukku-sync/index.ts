@@ -2601,8 +2601,17 @@ Deno.serve(async (req) => {
       }
       const rank: Record<string, number> = { job: 0, brn: 1, name: 2, similar: 3 };
       found.sort((a, b) => rank[a.why] - rank[b.why]);
+      /* What the match cannot read is said on the sheet (2026-12-10, QR: a
+         colleague's name as per NRIC was empty, so their portal name was
+         matched and nothing suggested): a colleague's name as per NRIC, a
+         company's registration no. */
+      const gaps: string[] = [];
+      if (kind === 'member') {
+        const g = await db.rpc('bukku_match_gaps', { p_kind: kind, p_id: id });
+        if (!g.error && g.data && Array.isArray(g.data.gaps)) gaps.push(...g.data.gaps.map(String));
+      } else if (/_COMPANY$/.test(String((p as any).entity_type || '')) && !digits(p.reg_no)) gaps.push('reg-no');
       return json({ ok: true, candidates: await markHeld(db, kind, id, found.slice(0, 5)), next_code: nextCode(all, p.legal_name),
-        details: (p as any).details !== false, search: await everyClient() }, 200, origin);
+        details: (p as any).details !== false, search: await everyClient(), gaps }, 200, origin);
     }
 
     const contact = body.contact == null || body.contact === '' ? null : Number(body.contact);

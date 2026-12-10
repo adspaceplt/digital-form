@@ -22,10 +22,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   contact picked kept listed while another is typed. A contact another
   record holds is drawn Linked to {whose} and never pickable
   (`bukku_contacts_held`, as the caller, the name only to one who sees
-  every client; else Linked to another record). The box is drawn, and `q`
+  every client; else Already linked). The box is drawn, and `q`
   answered, only for one who sees every client (`find` `search`; a name
   alone reaches a contact only for them, review 2026-11-24), never for a
-  linked record or a supplier offered its client's contact; what
+  linked record or a supplier offered its client's contact. What the
+  match cannot read is one warn line over them (`#bkGap`, `find`
+  `gaps`): a colleague with no name as per NRIC (`bukku_match_gaps`;
+  QR's own record, 2026-12-10: the portal's name was matched instead), a
+  company with no Business Registration No., each naming where it is
+  added; never a silent New contact alone; what
   changes field by field (`preview`); Send, Link and send where it links.
   What goes is `bukku_prepare`'s answer as the colleague (a company's name in
   capitals, a person's each word capitalised, `bukku_name_case`; the NRIC

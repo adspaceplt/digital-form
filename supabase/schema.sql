@@ -31860,6 +31860,26 @@ end $$;
 revoke all on function public.bukku_contacts_held(text, uuid, bigint[]) from public, anon;
 grant execute on function public.bukku_contacts_held(text, uuid, bigint[]) to authenticated;
 
+/* What a colleague's Bukku match cannot read (2026-12-10, QR: their name as
+   per NRIC was empty, so the portal's name was matched and nothing was
+   suggested): `nric-name` where Personnel holds no name as per NRIC. Read
+   at the record's Bukku level; the name itself is never answered. */
+create or replace function public.bukku_match_gaps(p_kind text, p_id uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_gaps text[] := '{}';
+begin
+  if not public.bukku_may(p_kind, p_id, 'view') then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind = 'member' and coalesce(btrim((select x.data->>'full_name' from public.personnel_records x
+                                            where x.team_member_id = p_id)), '') = '' then
+    v_gaps := v_gaps || 'nric-name'::text;
+  end if;
+  return jsonb_build_object('ok', true, 'gaps', to_jsonb(v_gaps));
+end $$;
+revoke all on function public.bukku_match_gaps(text, uuid) from public, anon;
+grant execute on function public.bukku_match_gaps(text, uuid) to authenticated;
+
 
 /* Who an entity's reminder goes to: its billing contact (else its brand's
    main contact), with their salutation; its finance email to copy where it

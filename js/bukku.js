@@ -358,8 +358,9 @@
       '<button class="iconbtn" type="button" data-a="x" aria-label="Close">' + X + '</button></div>' +
       '<div class="sheet-body">' +
         '<section class="fsec"><h4 class="fsec-h" id="bkPickH">Choose a contact in Bukku</h4>' +
-          '<div class="bk-find" id="bkFindRow" hidden><label class="field-label" for="bkFind">Search Bukku contacts</label>' +
-          '<input class="input" id="bkFind" type="search" autocomplete="off" data-nodraft placeholder="Name, code, Business Registration No., email or phone"></div>' +
+          '<p class="msg warn bk-gap" id="bkGap" hidden></p>' +
+          '<div class="row bk-find" id="bkFindRow" hidden><div><label class="field-label" for="bkFind">Search Bukku contacts</label>' +
+          '<input class="input" id="bkFind" type="search" autocomplete="off" data-nodraft placeholder="Name, code, Business Registration No., email or phone"></div></div>' +
           '<div id="bkPick" role="radiogroup" aria-labelledby="bkPickH"></div></section>' +
         '<section class="fsec"><h4 class="fsec-h" id="bkRowsH">Changes</h4><div id="bkRows"></div></section>' +
         '<div class="msg" id="bkMsg" role="status"></div>' +
@@ -403,6 +404,13 @@
      not logical"): what is typed is asked of Bukku as it is typed, the
      automatic matches staying first as suggestions and New contact last; a
      contact another record holds is said with whose and never picked. */
+  /* What the match cannot read, and where it is added (2026-12-10). */
+  var GAP_AT = { client: 'Billing', entity: 'Billing', supplier: 'the supplier\'s details', creator: 'the creator\'s payment details' };
+  function gapLine(kind, gaps) {
+    if (gaps.indexOf('nric-name') > -1) return 'Bukku contacts cannot be suggested without the Full Name as per NRIC. Please add it in Personnel.';
+    if (gaps.indexOf('reg-no') > -1 && GAP_AT[kind]) return 'Bukku contacts cannot be suggested without the Business Registration No. Please add it in ' + GAP_AT[kind] + '.';
+    return '';
+  }
   function findTyped(me) {
     var seq = me.findSeq;
     call({ action: 'find', kind: me.kind, id: me.id, q: me.q }).then(function (d) {
@@ -416,7 +424,7 @@
   }
   function candRow(c, me) {
     var why = c.why === 'search' ? [c.other, c.reg_no] : [(WHY[c.why] || '') + (c.why === 'job' ? ' ' + c.job : '')];
-    var meta = why.concat([c.archived ? 'Archived' : '', c.taken ? (c.by ? 'Linked to ' + c.by : 'Linked to another record') : ''])
+    var meta = why.concat([c.archived ? 'Archived' : '', c.taken ? (c.by ? 'Linked to ' + c.by : 'Already linked') : ''])
       .filter(function (x) { return x && String(x).trim(); }).join(' · ');
     return '<label class="tickline bk-cand"><input type="radio" name="bkPick" value="' + esc(c.id) + '"' +
       (c.taken ? ' disabled' : String(c.id) === me.contact ? ' checked' : '') + '> ' +
@@ -454,7 +462,7 @@
     $('bkTitle').textContent = cur.mode === 'link' ? 'Link to Bukku' : 'Send to Bukku';
     $('bkPick').innerHTML = '<p class="muted">Reading Bukku.</p>';
     $('bkRows').innerHTML = '';
-    $('bkFind').value = ''; $('bkFindRow').hidden = true;
+    $('bkFind').value = ''; $('bkFindRow').hidden = true; $('bkGap').hidden = true;
     $('bkGo').disabled = true; $('bkGo').textContent = 'Send';
     say('');
     window.ADspaceSheet.show(sheet, { opener: btn });
@@ -474,6 +482,8 @@
         /* Searched only by one who sees every client (the function says so). */
         me.search = d.search === true && !me.shared;
         $('bkFindRow').hidden = !me.search;
+        var gap = gapLine(kind, d.gaps || []);
+        $('bkGap').textContent = gap; $('bkGap').hidden = !gap;
         paintPick(me);
         /* Linked only, a creator is never made in Bukku from here. */
         if (me.only && !list.length && !me.search) say('No Bukku contact matches this creator\'s name or a bill for their earlier job IDs. Add an earlier job ID, or approve their payment details.', 'warn');
