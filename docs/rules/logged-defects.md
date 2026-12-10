@@ -38,3 +38,9 @@ single quiet run cannot clear it; the day's full gate reads each again.
   Not reached by that release (it touches no My Work function); its cause,
   a run-order or clock dependence in the suite or the post's template, is to
   be found.
+- 2026-12-10 (MYT), `levels` (Security mediums D's run, on main's
+  fc8c2db merged): "it runs twice, seeding 30 days once" fails, the
+  sign-out job's run meeting a `job_beats` without `partly` and no
+  three-argument `job_beat`. Brought by the nightly Bukku retry (#1882),
+  which this release does not touch; the suite's replay of the older band
+  is to be brought up to that release.

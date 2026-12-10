@@ -20,8 +20,9 @@
 --     (every signed-out quotation call), the candidate page, its documents
 --     and its voice screening, the client's review, selection and script
 --     links and their previews, a creator's code (`creator_code_try`, which
---     keeps its own five tries and its steps), a document's signing code
---     (also compared with its newest code alone) and the client delete code
+--     keeps its own five tries and its steps), a document's and a
+--     quotation's signing code (each compared with its newest code alone)
+--     and the client delete code
 --     (counted per colleague, each wrong code filed).
 --   * A candidate's page answers `not_found` for every refusal before its
 --     key is matched.
@@ -825,6 +826,9 @@ begin
     'valid_until', case when not v_unsent then q.valid_until end,
     'lines', case when not v_unsent then q.lines end,
     'totals', case when not v_unsent then q.totals end,
+    -- The figures shown, as the signing code and its finish compare them
+    -- (SECURITY MEDIUMS D, 2026-12-10).
+    'figures', case when not v_unsent then public.quote_figures(q.lines, q.totals, q.valid_until) end,
     'reply_due', case when v_stage = 'review' then q.reply_due end,
     'details_at', case when v_stage = 'review' then q.details_at end,
     'ask', case when v_stage = 'details' then jsonb_build_object(
@@ -1161,6 +1165,93 @@ begin
   insert into public.activity_log (actor, action, subject, detail)
   values ('Signing page', 'document.signed', coalesce((select c.name from public.clients c where c.id = d.client_id), 'Documents'),
     d.serial || ' · signed online by ' || (s.payload -> 'signer' ->> 'name'));
+  return jsonb_build_object('ok', true, 'at', v_at);
+end $$;
+
+create or replace function public.quote_sign_finish(p_key text, p_code text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  o   jsonb := public.quote_sign_open(p_key);
+  q   public.quotations;
+  s   public.quote_sign_codes;
+  c   public.clients;
+  h   json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
+  v_at timestamptz := now();
+  v_fig text;
+  v_ok boolean;
+  v_lock integer;
+begin
+  if o ? 'error' then return o; end if;
+  select * into q from public.quotations where id = (o->>'id')::uuid for update;
+  -- Read again once the row is held: a colleague's Mark signed, Cancel or
+  -- revision meanwhile is seen (audit 2026-11-04).
+  o := public.quote_sign_open(p_key);
+  if o ? 'error' then return o; end if;
+  if (o->>'id')::uuid is distinct from q.id then return jsonb_build_object('error', 'not-found'); end if;
+  select * into s from public.quote_sign_codes x
+   where x.quotation_id = q.id and x.used_at is null
+   order by x.created_at desc limit 1 for update;
+  /* Signed only at the figures the code was issued for: a quotation
+     revised since asks for a new code at its new figures (SECURITY
+     MEDIUMS D, 2026-12-10). */
+  v_fig := public.quote_figures(q.lines, q.totals, q.valid_until);
+  if s.id is null then
+    if exists (select 1 from public.quote_sign_codes x
+                where x.quotation_id = q.id and x.created_at > now() - interval '15 minutes'
+                  and x.figures is distinct from v_fig) then
+      return jsonb_build_object('error', 'changed');
+    end if;
+    return jsonb_build_object('error', 'no-code');
+  end if;
+  if s.figures is distinct from v_fig then
+    update public.quote_sign_codes set used_at = now() where id = s.id;
+    return jsonb_build_object('error', 'changed');
+  end if;
+  if s.expires_at <= now() then return jsonb_build_object('error', 'code-expired'); end if;
+  if s.tries >= 5 then return jsonb_build_object('error', 'locked'); end if;
+  v_ok := regexp_replace(coalesce(p_code, ''), '\s+', '', 'g') ~ '^[0-9]{6}$'
+          and crypt(regexp_replace(p_code, '\s+', '', 'g'), s.code_hash) = s.code_hash;
+  -- Every try is counted against the quotation as well as the code, so a
+  -- new code adds no tries (KEY TRIES, 2026-12-10).
+  v_lock := public.key_try('sign-code', v_ok, q.id::text);
+  if v_lock > 0 then return jsonb_build_object('error', 'locked', 'minutes', v_lock); end if;
+  if not v_ok then
+    update public.quote_sign_codes set tries = tries + 1 where id = s.id;
+    return jsonb_build_object('error', 'wrong', 'left', greatest(0, 4 - s.tries));
+  end if;
+  update public.quote_sign_codes set used_at = v_at where id = s.id;
+  update public.quotations
+     set signed_at = v_at,
+         signed = jsonb_build_object('via', 'online') || (s.payload - 'device') || jsonb_build_object('record', jsonb_build_object(
+           'at', v_at, 'email', s.email,
+           'in_contacts', exists (select 1 from public.client_contacts k
+                                   where k.client_id = q.client_id and k.archived_at is null
+                                     and lower(btrim(coalesce(k.email, ''))) = lower(btrim(coalesce(s.email, ''))))
+                          or lower(btrim(coalesce(q.contact->>'email', ''))) = lower(btrim(coalesce(s.email, ''))),
+           'ip', nullif(public.request_ip(), ''), 'country', nullif(public.request_country(), ''),
+           'agent', left(coalesce(h ->> 'user-agent', ''), 300),
+           -- The device as the signer's browser reported it with the code.
+           'device', s.payload->>'device',
+           'fingerprint', upper(left(encode(digest(q.ref || q.lines::text || q.totals::text || s.payload::text || v_at::text, 'sha256'), 'hex'), 16)))),
+         returned_at = null, return_note = null, returned_by = null
+   where id = q.id;
+  select * into c from public.clients where id = q.client_id;
+  perform public.quote_activity(q, 'quotation.signed',
+    q.ref || ' · ' || (s.payload->'signer'->>'name') || ' for ' || (s.payload->'company'->>'legal_name'),
+    jsonb_build_object('name', s.payload->'signer'->>'name', 'email', s.email));
+  -- Who prepared it and the person in charge are told; where neither is
+  -- here (a website lead nobody has taken), the team who work leads.
+  if public.quote_sign_member(q.made_by_id) is null and public.quote_sign_member(c.owner_id) is null then
+    perform public.quote_tell(q.client_id, 'quote.signed', 'Quotation signed · ' || q.brand,
+      q.ref || ' · ' || (s.payload->'signer'->>'name') || ' for ' || (s.payload->'company'->>'legal_name') || ' · check and submit',
+      q.id::text || ':' || v_at::text);
+  else
+    perform public.quote_sign_tell(array[public.quote_sign_member(q.made_by_id), public.quote_sign_member(c.owner_id)],
+      'quote.signed', 'Quotation signed · ' || q.brand,
+      q.ref || ' · ' || (s.payload->'signer'->>'name') || ' for ' || (s.payload->'company'->>'legal_name') || ' · check and submit',
+      q.client_id, q.id::text || ':' || v_at::text);
+  end if;
   return jsonb_build_object('ok', true, 'at', v_at);
 end $$;
 

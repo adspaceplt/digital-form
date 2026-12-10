@@ -1403,8 +1403,9 @@
       });
     });
   }
-  /* A PDF picked and stored in the candidate's private folder; answers its
-     path. */
+  /* A PDF picked and stored in the candidate's private folder, under the
+     prefix HR alone reads (an offer's or a contract's signed copy); answers
+     its path. */
   function pickPdf(label) {
     return new Promise(function (resolve, reject) {
       var inp = document.createElement('input');
@@ -1414,7 +1415,7 @@
         if (!f) { reject(new Error('')); return; }
         if (!/\.pdf$/i.test(f.name) || (f.type && f.type !== 'application/pdf')) { reject(new Error(DOC_SAID['bad-file'])); return; }
         if (f.size > MAX_MB * 1048576) { reject(new Error('Choose a file of ' + MAX_MB + ' MB or less.')); return; }
-        var path = state.rec.id + '/' + Date.now() + '-' + label + '.pdf';
+        var path = state.rec.id + '/hr-' + Date.now() + '-' + label + '.pdf';
         db.storage.from(BUCKET).upload(path, f, { contentType: 'application/pdf', upsert: false }).then(function (x) {
           if (x.error) reject(new Error('The file was not uploaded. Please try again.')); else resolve(path);
         }, function () { reject(new Error('The file was not uploaded. Please try again.')); });
