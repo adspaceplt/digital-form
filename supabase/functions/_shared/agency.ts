@@ -16,13 +16,15 @@
  *   homeCode()       the home currency's code (MYR), from profileNow()
  *   homeSign()       its sign (RM), from profileNow()
  */
+
+import { secretKey } from './keys.ts';
 const TTL = 60_000;
 let held: Promise<Record<string, string>> | null = null;
 let heldAt = 0;
 let last: Record<string, string> = {};
 
 async function read(): Promise<Record<string, string>> {
-  const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const url = Deno.env.get('SUPABASE_URL'), key = secretKey();
   if (!url || !key) return {};
   try {
     const res = await fetch(url + '/rest/v1/rpc/agency_profile_read', {

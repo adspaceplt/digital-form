@@ -33,6 +33,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { esc, resend, sender, fileSent, callerEmail } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl, mailSite } from '../_shared/agency.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 const BATCH = 5;
 const BUCKET = 'xmas2026';
@@ -133,7 +134,7 @@ Deno.serve(async (req) => {
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { /* an empty ask is mail */ }
   const URL_ = Deno.env.get('SUPABASE_URL')!;
-  const asCaller = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, db: { schema: 'xmas2026' } });
+  const asCaller = createClient(URL_, publicKey(), { global: { headers: { Authorization: auth } }, db: { schema: 'xmas2026' } });
   const hostR = await asCaller.rpc('host', { p_filter: 'tree', p_page: 0 });
   const host = hostR.data as Record<string, any> | null;
   if (hostR.error || !host || host.error) return json({ error: 'denied' }, 403, origin);
@@ -142,7 +143,7 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get('RESEND_API_KEY') ?? '';
   if (!apiKey) return json({ error: 'mail-not-set-up' }, 200, origin);
 
-  const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { db: { schema: 'xmas2026' } });
+  const admin = createClient(URL_, secretKey(), { db: { schema: 'xmas2026' } });
   const store = admin.storage.from(BUCKET);
   const pic = (p: string) => URL_ + '/storage/v1/object/public/' + BUCKET + '/' + p;
   const ag = await agencyProfile();

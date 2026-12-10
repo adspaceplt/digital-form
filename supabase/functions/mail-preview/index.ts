@@ -30,6 +30,7 @@ import { codeEmail } from '../_shared/mail.ts';
 import { renderMail, CREATOR_ACTIONS } from '../_shared/mailrender.ts';
 import { agencyProfile, agencyFields, portalUrl, homeCode, homeSign, placeName } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 /* A filled sample's marks, kept through the layout's escaping and turned
    into tinted words after it (the console's `.mt-f`, `.mt-f.is-bad`). */
@@ -97,7 +98,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(), { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
   const team = await db.rpc('template_fields_all');
   if (team.error || !team.data) return json({ error: 'denied' }, 200, origin);
 

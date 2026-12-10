@@ -14,13 +14,15 @@
  *                                beside its Authorization.
  */
 
+import { secretKey } from './keys.ts';
+
 let secret: Promise<string> | null = null;
 
 /* Read once per worker with the service key, never sent to a browser. */
 function relaySecret(): Promise<string> {
   if (secret) return secret;
   const url = Deno.env.get('SUPABASE_URL') || '';
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  const key = secretKey();
   if (!url || !key) return Promise.resolve('');
   secret = fetch(url + '/rest/v1/app_secrets?select=value&key=eq.ip_relay_secret',
     { headers: { apikey: key, Authorization: 'Bearer ' + key } })

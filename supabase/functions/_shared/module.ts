@@ -15,8 +15,10 @@
  * the caller is (a colleague, a public page, a provider), never cached: a
  * switch reaches the next call.
  */
+
+import { secretKey } from './keys.ts';
 export async function moduleOff(key: string): Promise<boolean> {
-  const url = Deno.env.get('SUPABASE_URL'), sk = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const url = Deno.env.get('SUPABASE_URL'), sk = secretKey();
   if (!url || !sk) return false;
   try {
     const res = await fetch(url + '/rest/v1/rpc/module_on', {

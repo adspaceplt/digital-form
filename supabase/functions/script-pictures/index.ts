@@ -38,7 +38,7 @@
  *
  * Secrets: ANTHROPIC_API_KEY, and FRAME_MODEL (the model id; unset, it is
  *          claude-opus-5-5), plus the platform's SUPABASE_URL and
- *          SUPABASE_ANON_KEY. Verify JWT off: the caller is asked here.
+ *          the publishable key (`_shared/keys.ts`). Verify JWT off: the caller is asked here.
  */
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
@@ -46,6 +46,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const text = (v: unknown, n: number) => String(v ?? '').replace(/\r/g, '').trim().slice(0, n);
@@ -95,7 +96,7 @@ Deno.serve(async (req) => {
   want.forEach((id: string) => { const n = text(given[id], 500); if (n) notes[id] = n; });
 
   const auth = req.headers.get('Authorization') ?? '';
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
   const may = await db.rpc('allowed', { p_section: 'scripts', p_level: 'work' });
   if (may.error || may.data !== true) return json({ error: 'denied' }, 200, origin);

@@ -14,7 +14,7 @@
  *
  * Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN
  *          (docs/GOOGLE-MEET-SETUP.md), plus the platform's SUPABASE_URL and
- *          SUPABASE_ANON_KEY.
+ *          the publishable key (`_shared/keys.ts`).
  *
  * A refusal the person can act on (not set up, the slot taken, not allowed)
  * answers 200 with { error }, so the page reads the reason from the body; a
@@ -30,6 +30,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 const CAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
@@ -127,7 +128,7 @@ Deno.serve(async (req) => {
     if (isNaN(from.getTime()) || isNaN(to.getTime()) || to <= from || to.getTime() - from.getTime() > 15 * 86400000) {
       return json({ error: 'bad_span' }, 400, origin);
     }
-    const asker = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+    const asker = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
       { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const may = await asker.rpc('hiring_busy_may');
     if (may.error || !may.data || (may.data as Record<string, unknown>).error) return json({ error: 'denied' }, 200, origin);
@@ -147,7 +148,7 @@ Deno.serve(async (req) => {
   /* Every question about the caller is asked as the caller: the database
      decides whether this person may work this month, as it does for every
      other write on it. */
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
   const prep = await db.rpc(PREP, { [KEY]: eid });
   if (prep.error) return json({ error: 'denied', detail: prep.error.message }, 200, origin);
