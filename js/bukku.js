@@ -53,6 +53,7 @@
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
     'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
+    'bukku-busy': window.ADspaceWords.line.bukkuBusy,
     'bukku-gone': 'That contact is no longer in Bukku. Choose another.',
     'no-field': 'Choose Bukku\'s Client ID and Supplier ID fields on the Settings page (Accounting, Bukku) first.',
     linked: 'This record is already linked to a contact in Bukku. Refresh the page.',

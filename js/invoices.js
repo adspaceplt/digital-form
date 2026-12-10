@@ -35,6 +35,7 @@
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
     'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
+    'bukku-busy': window.ADspaceWords.line.bukkuBusy,
     'bukku-refused': window.ADspaceWords.line.bukkuRefused,
     'mail-not-set-up': window.ADspaceWords.line.mailOff,
     'needs-update': 'This feature is not available yet. Please contact an admin.',

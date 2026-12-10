@@ -211,6 +211,7 @@
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
     'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
+    'bukku-busy': window.ADspaceWords.line.bukkuBusy,
     'bukku-refused': window.ADspaceWords.line.bukkuRefused,
     failed: 'The request failed. Please try again.'
   };

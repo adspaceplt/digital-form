@@ -187,7 +187,44 @@ class BukkuError extends Error {
   status: number;
   constructor(code: string, status: number, message: string) { super(message); this.code = code; this.status = status; }
 }
-async function bukku(method: string, path: string, body?: unknown): Promise<any> {
+/* Bukku's rate limit (2026-12-10, QR: "Scheduled jobs failed"; the night
+   of 9 Dec every read after the bills answered 429 "Too Many Attempts."):
+   no figure is published, so every call is paced by what Bukku answers.
+   Its remaining calls (`X-RateLimit-Remaining`, with `-Limit`) are kept;
+   with four or fewer left the next call waits for the window to turn
+   (`X-RateLimit-Reset`, else a minute from the window's first call). A
+   429 waits for `Retry-After` (else a minute) and is tried once more where
+   that fits the wait allowed (`paceCap`: a press 8 seconds, the nightly
+   run its own time left); else it ends as `bukku-busy`, which the nightly
+   run takes as partly read, never as failed. */
+export const pace = { remaining: Infinity, limit: 0, windowAt: 0, resetAt: 0, cap: 8000 };
+export function paceRead(h: Headers, now = Date.now(), status = 200): void {
+  const num = (k: string) => { const v = h.get(k); return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
+  const rem = num('x-ratelimit-remaining'), lim = num('x-ratelimit-limit'), reset = num('x-ratelimit-reset'), ra = num('retry-after');
+  if (lim != null) pace.limit = lim;
+  if (rem != null) {
+    if (pace.limit && rem >= pace.limit - 1) pace.windowAt = now;
+    pace.remaining = rem;
+  }
+  if (status === 429) {
+    pace.remaining = 0;
+    pace.resetAt = now + (ra != null ? ra * 1000 : reset != null ? Math.max(0, reset * 1000 - now) : 60000);
+  } else if (reset != null) pace.resetAt = reset * 1000;
+  else if (rem != null && rem <= 4) pace.resetAt = Math.max(pace.resetAt, (pace.windowAt || now) + 60000);
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function paceSlot(): Promise<void> {
+  const now = Date.now();
+  if (pace.remaining <= 4 && pace.resetAt > now) {
+    const wait = pace.resetAt - now;
+    if (wait > pace.cap) throw new BukkuError('bukku-busy', 429, 'Too Many Attempts.');
+    await pause(wait);
+    pace.remaining = Infinity;
+  } else if (pace.resetAt && pace.resetAt <= now && pace.remaining <= 4) pace.remaining = Infinity;
+  if (pace.remaining !== Infinity) pace.remaining--;
+}
+async function bukku(method: string, path: string, body?: unknown, again = false): Promise<any> {
+  await paceSlot();
   const base = (secret('BUKKU_API') || 'https://api.bukku.my').replace(/\/+$/, '');
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 20000);
@@ -210,6 +247,12 @@ async function bukku(method: string, path: string, body?: unknown): Promise<any>
   const text = await res.text();
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (res.headers) paceRead(res.headers, Date.now(), res.status);
+  if (res.status === 429) {
+    const wait = Math.max(0, pace.resetAt - Date.now());
+    if (!again && wait <= pace.cap) { await pause(wait); pace.remaining = Infinity; return bukku(method, path, body, true); }
+    throw new BukkuError('bukku-busy', 429, 'Too Many Attempts.');
+  }
   if (res.status === 401 || res.status === 403) throw new BukkuError('bukku-token', res.status, 'refused');
   if (!res.ok) {
     /* Bukku's reason field by field where it gives one, never only "The
@@ -676,19 +719,25 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
   const ok = await svc.rpc('wake_secret_ok', { p_given: req.headers.get('x-adspace-wake') || '' });
   if (ok.error || ok.data !== true) return json({ error: 'unauthorised' }, 401, origin);
   const began = Date.now(), until = began + 100000;
-  let stop = '';
+  let stop = '', busy = false;
+  /* Bukku asking the run to slow down ends it as partly read: what is left
+     waits for the next run (2026-12-10), never a failure. */
   const halt = (e: unknown) => {
+    if (e instanceof BukkuError && e.code === 'bukku-busy') { busy = true; return true; }
     if (e instanceof BukkuError && (e.code === 'bukku-token' || e.code === 'bukku-unreachable')) {
       stop = e.code === 'bukku-token' ? "Bukku refused the portal's connection" : 'Bukku did not respond';
     }
     return !!stop;
   };
+  const capWas = pace.cap;
+  pace.cap = 20000;
+  try {
   /* Creators' bills (2026-11-09): each creator with a booking posted and not
      yet read Paid, in the first 35 seconds. */
   let bills = 0;
   const due = await svc.rpc('creator_bills_due');
   for (const d of ((due.data || []) as any[])) {
-    if (stop || Date.now() > began + 35000) break;
+    if (stop || busy || Date.now() > began + 35000) break;
     try { const r = await creatorBills(String(d.creator), Number(d.contact)); if (!r.error) bills++; }
     catch (e) {
       console.error('bukku-sync: nightly bills', d.creator, String((e as Error).message || e));
@@ -697,9 +746,9 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
   }
   /* Months not yet matched to their invoice (2026-11-10), up to 60 seconds. */
   let months = 0;
-  const mdue = stop ? { data: [], error: null } : await svc.rpc('ops_month_invoices_due');
+  const mdue = stop || busy ? { data: [], error: null } : await svc.rpc('ops_month_invoices_due');
   for (const m of ((mdue.data || []) as any[])) {
-    if (stop || Date.now() > began + 60000) break;
+    if (stop || busy || Date.now() > began + 60000) break;
     try {
       const found = await monthInvoices((m.contacts || []).map(Number), String(m.from), String(m.to));
       const t = await svc.rpc('ops_month_invoice_take', { p_engagement: m.engagement, p_invoices: found });
@@ -714,12 +763,12 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
   let history = '';
   const ends = { invoice: 70000, bill: 78000, expense: 84000 };
   for (const kind of ['invoice', 'bill', 'expense'] as const) {
-    if (stop) break;
+    if (stop || busy) break;
     try { const h = await payHistory(kind, began + ends[kind]); if (h.error) history = h.error; }
     catch (e) {
       console.error('bukku-sync: nightly history', kind, String((e as Error).message || e));
-      history = 'failed';
       if (halt(e)) break;
+      history = 'failed';
     }
   }
   /* Every held link read again, the oldest first, in the time left. */
@@ -727,7 +776,7 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
   const rows = (list.data || []) as any[];
   let read = 0, failed = 0;
   for (const l of rows) {
-    if (stop || Date.now() > until) break;
+    if (stop || busy || Date.now() > until) break;
     try {
       const cur = await contactOf(Number(l.contact_id));
       if (!cur) { failed++; continue; }
@@ -735,16 +784,18 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
       const t = await take(null, l.kind, l.id, vals, await hashOf(vals), differs(portal, vals, portal.country === 'SG' ? 'SG' : 'MY'), 'read');
       if (t.error) failed++; else read++;
     } catch (e) {
-      failed++;
       console.error('bukku-sync: nightly', l.kind, l.id, String((e as Error).message || e));
-      if (halt(e)) break;
+      if (halt(e)) { if (!busy) failed++; break; }
+      failed++;
     }
   }
   const bad = stop || (list.error || due.error || mdue.error ? 'the database did not answer' : '') ||
     (history ? 'the payment history was not saved' : '');
-  await svc.rpc('job_beat', { p_job: 'bukku-nightly', p_ok: !bad, p_detail: bad || null });
+  await svc.rpc('job_beat', { p_job: 'bukku-nightly', p_ok: !bad,
+    p_detail: bad || (busy ? 'Partly read; Bukku asked the portal to slow down' : null) });
   if (list.error) return json({ error: 'needs-update' }, 200, origin);
-  return json({ ok: true, read, failed, left: rows.length - read - failed, bills, months, history: history || 'ok' }, 200, origin);
+  return json({ ok: true, read, failed, left: rows.length - read - failed, bills, months, history: history || 'ok', partly: busy }, 200, origin);
+  } finally { pace.cap = capWas; }
 }
 
 // ---- Creators to their Bukku contacts (2026-11-11) --------------------------

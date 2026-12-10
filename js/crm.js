@@ -4292,7 +4292,7 @@
         if (d.error || !d.id) {
           msg('entAddMsg', d.error === 'bukku-gone' ? 'This company is no longer in Bukku. Choose another, or add it as a new entity.'
             : d.error === 'taken' && !d.held ? 'This Bukku company is already linked to another billing entity. Choose another.'
-            : window.ADspaceBukku && ['bukku-token', 'bukku-unreachable', 'bukku-refused', 'bukku-not-set-up'].indexOf(d.error) > -1 ? window.ADspaceBukku.said(d)
+            : window.ADspaceBukku && ['bukku-token', 'bukku-unreachable', 'bukku-busy', 'bukku-refused', 'bukku-not-set-up'].indexOf(d.error) > -1 ? window.ADspaceBukku.said(d)
             : entSaid({ data: d }), 'err');
           return;
         }
