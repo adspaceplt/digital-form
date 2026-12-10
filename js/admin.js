@@ -7513,7 +7513,7 @@
       ['watch_refresh_day', 'Refreshes per colleague per day', 'wref', '', 'Refreshes', function (v) { return v + ' per day'; }],
       /* A post still with the client this close to its day is urgent for
          its person in charge (QR, 2026-12-09). */
-      ['watch_client_wait_before_post_days', 'Post waiting on the client before its post date', 'wref', '', 'Post waiting on the client', function (v) { return setPlural(v, 'working day', 'working days') + ' before the post date'; }]] },
+      ['watch_client_wait_before_post_days', 'Post waiting on the client', 'wref', '', 'Post waiting on the client', function (v) { return setPlural(v, 'working day', 'working days') + ' before the post date'; }]] },
     /* Shared equipment loans (COMPANY ASSETS 1B, 2026-12-05): a loan out
        longer than this tells the colleague and HR; 0 tells no one. */
     /* Loans and yearly check (the Settings review R2): the shared
