@@ -48,7 +48,7 @@
     supplier_forms: 'id supplier_id access_key created_at created_by expires_at voided_at submitted_at answers used_at used_by purpose',
     quotations: 'id ref client_id brand version version_id selection lines totals status source issued_at valid_until made_by made_by_id submitted_by_id contact access_key requested_at idem removed_at removed_by proceed_at proceed_due proceed_start proceed_decider proceed_reminded_at replaces no_contact_at no_contact_by released_at released_by reply_due review_reminded_at signed_at signed submitted_at submitted_by reviewer_id reviewer_name reviewed_at reviewed_by reviewed_role returned_at return_note returned_by sign_history sent_out_at seal_key seal_sha seal_pages_sha sealed_at sealed_by declined_at decline_reason withdrawn_at withdrawn_on withdrawn_reason withdrawn_by withdrawn_lines doc_code commence_on confirmed_by_id details_asked_by_id no_contact_by_id released_by_id removed_by_id returned_by_id reviewed_by_id sealed_by_id withdrawn_by_id revision revised_at merged_into',
     client_touches: 'id client_id kind happened_at by_whom contact_name summary next_action next_at created_at archived_at done_at updated_at meet_at meet_minutes meet_link meet_event_id by_whom_id',
-    clients: 'id name logo_url access_token passcode active created_at drive_folder handle_ig handle_fb handle_tiktok handle_xhs stage industry industry_id owner owner_id market sst_applies company_no sst_no billing_address website source brand_notes updated_at legal_name company_no_old tin bill_contact bill_contact_email bill_contact_phone finance_email phone social_ig social_fb social_tiktok social_xhs review_hidden deal_value deal_note bill_contact_id slug stage_since stage_log commence client_code moved_token stage_reason stage_note white_label report_logo script_key brief restricted_platform restricted_since restricted_note vic_at vic_by vic_note bill_sgd sales_by owner_id commence_on portal_kept_at portal_kept_by stage_next stage_next_on stage_next_reason stage_next_note is_test',
+    clients: 'id name logo_url access_token passcode active created_at drive_folder handle_ig handle_fb handle_tiktok handle_xhs stage industry industry_id owner owner_id market sst_applies company_no sst_no billing_address website source brand_notes updated_at legal_name company_no_old tin finance_email phone social_ig social_fb social_tiktok social_xhs review_hidden deal_value deal_note bill_contact_id slug stage_since stage_log commence client_code moved_token stage_reason stage_note white_label report_logo script_key brief restricted_platform restricted_since restricted_note vic_at vic_by vic_note bill_sgd sales_by owner_id commence_on portal_kept_at portal_kept_by stage_next stage_next_on stage_next_reason stage_next_note is_test',
     creator_profile_changes: 'id creator_id source actor before after restored_from created_at actor_id',
     creator_profiles: 'id creator_id platform url handle created_at',
     creators: 'id name followers cost_rate client_rate industries notes active created_by created_at updated_at access_code code_issued_at whatsapp creator_code inactive_reason created_by_id',
@@ -1396,7 +1396,7 @@
   var REVIEW_COLS = ['handle_ig', 'handle_fb', 'handle_tiktok', 'handle_xhs', 'logo_url', 'passcode',
     'access_token', 'review_hidden', 'drive_folder', 'updated_at'];
   var BILL_COLS = ['legal_name', 'company_no', 'company_no_old', 'tin', 'sst_no', 'bill_contact_id',
-    'bill_contact', 'bill_contact_email', 'bill_contact_phone', 'finance_email', 'billing_address'];
+    'finance_email', 'billing_address'];
   function billAsked(cols) {
     var want = String(cols || '*').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     return !want.length || want.some(function (k) { return k === '*' || BILL_COLS.indexOf(k) > -1; });
@@ -21095,12 +21095,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var dn = function (v) { v = v == null ? '' : String(v).trim(); return v || null; };
           var dks = (DB.client_contacts || []).filter(function (k) { return k.client_id === dcl.id && !k.archived_at; });
           var dbk = dks.filter(function (k) { return dcl.bill_contact_id && k.id === dcl.bill_contact_id; })[0], dc = {};
-          if (!dbk && dn((dcl.bill_contact || '') + (dcl.bill_contact_phone || '') + (dcl.bill_contact_email || ''))) dc = { name: dcl.bill_contact, phone: dcl.bill_contact_phone, email: dcl.bill_contact_email };
-          else {
-            dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
-            if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
-              phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
-          }
+          dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
+          if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
+            phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
           var dq = ((DB.quotations || []).filter(function (q) { return q.client_id === dcl.id && q.source === 'website' && !q.removed_at && q.contact; })
             .sort(function (x, y) { return String(y.issued_at || '').localeCompare(String(x.issued_at || '')); })[0] || {}).contact || {};
           var dpre = { legal_name: dn(dcl.legal_name) || dn(dq.legal), company_no: dn(dcl.company_no) || dn(dq.brn), company_no_old: dn(dcl.company_no_old),
