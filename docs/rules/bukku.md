@@ -165,8 +165,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   and files `client.billing` naming the fields (Read from Bukku by Bukku,
   Saved to Bukku, Took Bukku's details); every held link is read again at
   00:30 MYT (pg_cron `bukku-read-nightly`, the wake secret, 100 seconds a
-  run: creators' bills first to 35 seconds, months' invoices to 60, the
-  payment history (Payments, below) to 80, then the links, the oldest read first, in what is left; the run writes its beat,
+  run in six steps: creators' bills, months' invoices, the payment history
+  (Payments, below) of invoices, bills and money out, then the links, the
+  oldest read first; each step not finished shares the time left equally
+  with those after it; the run writes its beat,
   `job_beat('bukku-nightly')`, which `jobs_watch` reads; audit 2026-11-15). An entity is the same inside its fold.
   A supplier links as a client does (`2026-11-22-supplier-bukku-link.sql`;
   the user, 2026-11-22: "Link clients, Link creators, But no link
@@ -215,6 +217,23 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   missing, failed or partly read, never after a complete run; `jobs_watch`
   reads tonight's beat alone and names a night failed or partly read at its
   last try (`2026-12-10-bukku-nightly-retried.sql`, `tests/bukkunightsql.js`).
+  A retry carries on where the last run stopped, never from the start
+  (BUKKU NIGHTLY RESUMED, 2026-12-11: every retry of 11 Dec read the same
+  91 bills and 39 invoices and met the limit at the same point): tonight's
+  progress (`bukku_nights`, `bukku_night_read`, `bukku_night_save`, the
+  service role's alone, `2026-12-11-bukku-nightly-resumed.sql`) holds each
+  step done, the creators, months and links done, and each history kind's
+  queue of what to read whole with its cursor; the new and the moving are
+  listed once a night; what is read whole is kept twenty at a time and
+  where Bukku stops the run, the rest of a four left next in the queue.
+  A night is complete when every step is (`partly` false); else partly
+  read, "Bukku asked the portal to slow down" or "the run ran out of
+  time". The rate (`pace.learned`, calls a minute): Bukku's
+  `X-RateLimit-Limit` where sent, else nine tenths of the calls of the
+  minute before a 429 (ten up; a 429 at that rate takes it down a fifth);
+  each call takes the next even slot of the minute; kept for the next run
+  and logged (`bukku-sync: nightly pace`); the nightly run waits up to its
+  own time left (`pace.until`), a press 8 seconds (`tests/bukkufn.js`).
 - Overdue invoices (`js/invoices.js`, `2026-10-28-overdue-invoice-reminders.sql`;
   the user, 2026-10-28: "pull those overdues data from bukku and inside
   Portal and selectively send by users", Bukku's own reminder "fully bukku
