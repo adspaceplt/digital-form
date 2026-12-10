@@ -40,6 +40,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json as send } from '../_shared/cors.ts';
 import { agencyProfile } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* Every answer is no-store: it carries a signed pass or link. */
 const json = (body: unknown, status: number, origin: string | null) =>
@@ -204,7 +205,7 @@ Deno.serve(async (req) => {
   } else {
     const auth = req.headers.get('Authorization') ?? '';
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data: { user }, error: authErr } = await supa.auth.getUser();
     if (authErr || !user?.id) return json({ error: 'not_signed_in' }, 401, origin);
     // The colleague is the row this login is linked to (ACCESS BY ACCOUNT

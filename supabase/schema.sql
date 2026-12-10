@@ -21815,6 +21815,8 @@ declare
   who      text := lower(coalesce(auth.jwt() ->> 'email', ''));
   was      boolean;
   will     boolean;
+  v_new    jsonb;
+  v_old    jsonb;
 begin
   if who = '' or pg_trigger_depth() > 1 then
     if tg_op = 'DELETE' then return old; end if;
@@ -21854,6 +21856,16 @@ begin
   end if;
   if tg_op = 'UPDATE' and new.role is distinct from old.role and old.auth_user_id = auth.uid() then
     raise exception 'admin-only' using errcode = '42501', hint = 'Only an admin changes your own group.';
+  end if;
+  /* A colleague's exceptions are an admin's (team_member_exception_set): a
+     placement into a role keeps or drops them, never adds or raises one,
+     and never on the caller's own record. Read through to_jsonb, so a
+     database without the column stands. */
+  v_new := coalesce(to_jsonb(new) -> 'access_plus', '{}'::jsonb);
+  v_old := case when tg_op = 'UPDATE' then coalesce(to_jsonb(old) -> 'access_plus', '{}'::jsonb) else '{}'::jsonb end;
+  if v_new is distinct from v_old
+     and (tg_op = 'INSERT' or old.auth_user_id = auth.uid() or not (v_new <@ v_old)) then
+    raise exception 'admin-only' using errcode = '42501', hint = 'Only an admin changes a colleague''s exceptions.';
   end if;
   if will and not coalesce(was, false) then
     raise exception 'admin-only' using errcode = '42501', hint = 'Only an admin makes a colleague admin.';
@@ -28385,13 +28397,6 @@ insert into public.app_settings (key, from_date, value)
 select 'abroad_days', date '2023-08-14', 14
  where not exists (select 1 from public.app_settings s where s.key = 'abroad_days');
 
-create or replace function public.request_country()
-returns text
-language sql stable set search_path = public as $$
-  select upper(left(coalesce(nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2))
-  from (select coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json as h) r
-$$;
-revoke all on function public.request_country() from public, anon, authenticated;
 
 create or replace function public.team_home_country(p_country text)
 returns boolean
@@ -42197,20 +42202,6 @@ select 1, 'Your ADspace verification code {purpose}',
   E'Dear {name},\n\nPlease enter the following code {purpose}:\n\n{code}\n\nThe code expires in {minutes} minutes.\n\nYours sincerely,\nADspace',
   'The code may be used once. If you did not request it, please disregard this email; nothing is signed without the code.'
 where not exists (select 1 from public.code_email_template);
-
-
-create or replace function public.code_email_template_get()
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  t public.code_email_template;
-begin
-  if public.ops_me() is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into t from public.code_email_template where id = 1;
-  return jsonb_build_object('subject', t.subject, 'body', t.body, 'foot', t.foot);
-end $$;
-revoke all on function public.code_email_template_get() from public, anon;
-grant execute on function public.code_email_template_get() to authenticated;
 
 
 -- END OF VERIFICATION CODE TEMPLATE -------------------------------------------
@@ -60697,61 +60688,6 @@ revoke all on function public.portal_clients() from public, anon;
 grant execute on function public.portal_clients() to authenticated;
 
 
-create or replace function public.team_session_end(p_id uuid, p_session uuid)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  m      public.team_members;
-  v_dev  text;
-begin
-  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
-  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if coalesce(m.system, false) and m.id <> me.id then return jsonb_build_object('error', 'system-account'); end if;
-  -- An admin's devices are an admin's to sign out (MINOR ABUSE PATHS HELD).
-  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
-  if p_session::text = coalesce(auth.jwt() ->> 'session_id', '') then return jsonb_build_object('error', 'own-session'); end if;
-  select public.session_device(s.user_agent) into v_dev
-    from auth.sessions s
-   where s.id = p_session and s.user_id = m.auth_user_id;
-  if v_dev is null then return jsonb_build_object('error', 'not-found'); end if;
-  delete from auth.sessions s where s.id = p_session;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Signed-in devices',
-          m.name || ' was signed out on ' || v_dev || ' (' || left(p_session::text, 6) || ').');
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.team_session_end(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.team_session_end(uuid, uuid) to authenticated;
-
-create or replace function public.team_sessions_end_all(p_id uuid)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me   public.team_members := public.ops_me();
-  m    public.team_members;
-  v_n  integer := 0;
-begin
-  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
-  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if m.id = me.id or m.auth_user_id = me.auth_user_id then return jsonb_build_object('error', 'own-account'); end if;
-  if coalesce(m.system, false) then return jsonb_build_object('error', 'system-account'); end if;
-  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
-  delete from auth.sessions s
-   where s.user_id = m.auth_user_id;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then return jsonb_build_object('error', 'none'); end if;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Signed-in devices',
-          m.name || ' was signed out on ' || v_n || case when v_n = 1 then ' device.' else ' devices.' end);
-  return jsonb_build_object('ok', true, 'ended', v_n);
-end $$;
-revoke all on function public.team_sessions_end_all(uuid) from public, anon, authenticated;
-grant execute on function public.team_sessions_end_all(uuid) to authenticated;
-
-
 create or replace function public.portal_request_once(
   p_client uuid, p_kind text, p_service uuid, p_note text, p_idem text)
 returns jsonb
@@ -64820,6 +64756,7 @@ begin
       case when p_type = 'commented' then md5(body) else to_char(now(), 'YYYYMMDDHH24MI') end);
 end $$;
 revoke execute on function public.ops_log(uuid, text, jsonb, jsonb, jsonb) from service_role;
+revoke all on function public.ops_log(uuid, text, jsonb, jsonb, jsonb) from public, anon, authenticated;
 
 
 create or replace function public.client_checklist(p_client uuid, p_kind text)
@@ -70923,20 +70860,6 @@ begin
 end $$;
 
 
-create or replace function public.hiring_email_templates_get()
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select case when not public.ops_granted('team.settings', 'work') then jsonb_build_object('error', 'denied')
-    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object(
-      'kind', t.kind, 'on', t.on_send, 'subject', t.subject, 'body', t.body, 'updated_at', t.updated_at, 'updated_by', m.name)
-      order by array_position(array['invite', 'confirm', 'rescheduled', 'cancelled', 'held', 'moved', 'pool', 'not', 'missed', 'doc', 'doc_again', 'confirmed', 'expired',
-        'screen', 'screen_reminder', 'screen_expired'], t.kind))
-      from public.hiring_email_templates t left join public.team_members m on m.id = t.updated_by), '[]'::jsonb)) end
-$$;
-revoke all on function public.hiring_email_templates_get() from public, anon;
-grant execute on function public.hiring_email_templates_get() to authenticated;
-
-
 /* The candidate's request reference an email names (`{reference}`), for
    hiring-mail as the service role, from the id it sends about: an
    interview, a document, a screening or the candidate. */
@@ -72053,18 +71976,6 @@ grant execute on function public.override_service_state(uuid, text, text) to aut
 
 /* The Handbook has nothing due while it is off. */
 
-create or replace function public.hiring_mail_gate(p_kinds text[])
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select case when not (public.is_team() or coalesce(auth.jwt() ->> 'role', '') = 'service_role') then jsonb_build_object('error', 'denied')
-    when not public.module_on('hiring') then jsonb_build_object('error', 'module-off')
-    else jsonb_build_object('ok', true, 'auto', public.auto_send_on('email'),
-      'hand', case when public.is_team() then public.send_ok('email') else false end,
-      'tpl', coalesce((select jsonb_object_agg(t.kind, jsonb_build_object('on', t.on_send, 'subject', t.subject, 'body', t.body))
-        from public.hiring_email_templates t where t.kind = any (coalesce(p_kinds, '{}'::text[]))), '{}'::jsonb)) end
-$$;
-revoke all on function public.hiring_mail_gate(text[]) from public, anon;
-grant execute on function public.hiring_mail_gate(text[]) to authenticated, service_role;
 
 create or replace function public.wa_templates_read()
 returns jsonb
@@ -72500,13 +72411,6 @@ grant execute on function public.email_new_prepare(text, uuid, uuid, text, text,
    `quotation_details_ask` file these words; Ask for details shows them
    before Send email or Copy. Nothing is filed. */
 
-create or replace function public.code_email_template_read()
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('subject', public.agency_fill(t.subject), 'body', public.agency_fill(t.body), 'foot', public.agency_fill(t.foot)) from public.code_email_template t where t.id = 1 $$;
-revoke all on function public.code_email_template_read() from public, anon, authenticated;
-grant execute on function public.code_email_template_read() to service_role;
-
 
 create or replace function public.checklist_template(p_kind text)
 returns jsonb
@@ -72894,96 +72798,6 @@ end $$;
 revoke all on function public.quote_email_template_save(text, text, text, text, text) from public, anon;
 grant execute on function public.quote_email_template_save(text, text, text, text, text) to authenticated;
 
-create or replace function public.code_email_template_save(p_subject text, p_body text, p_foot text)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me  public.team_members := public.ops_me();
-  t   public.code_email_template;
-  v_s text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
-  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
-  v_f text := btrim(replace(coalesce(p_foot, ''), E'\r', ''));
-  moved text[] := '{}';
-  v_bad jsonb;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
-  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
-  if length(v_f) > 1000 then return jsonb_build_object('error', 'foot-long'); end if;
-  if v_s ~* '\{\s*code\s*\}' then return jsonb_build_object('error', 'code-in-subject'); end if;
-  if v_b !~* '\{\s*code\s*\}' then return jsonb_build_object('error', 'no-code'); end if;
-  v_bad := public.template_check(v_s || E'\n' || v_b || E'\n' || v_f, 'code');
-  if v_bad is not null then return v_bad; end if;
-  select * into t from public.code_email_template where id = 1 for update;
-  t.subject := public.agency_fill(t.subject); t.body := public.agency_fill(t.body); t.foot := public.agency_fill(t.foot);
-  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
-  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
-  if t.foot is distinct from v_f then moved := moved || 'Fine print'::text; end if;
-  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
-  update public.code_email_template set subject = v_s, body = v_b, foot = v_f, updated_at = now(), updated_by = me.id where id = 1;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Email templates', 'Verification code · ' || array_to_string(moved, ' · '));
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.code_email_template_save(text, text, text) from public, anon;
-grant execute on function public.code_email_template_save(text, text, text) to authenticated;
-
-create or replace function public.hiring_email_templates_save(p_rows jsonb)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me      public.team_members := public.ops_me();
-  x       jsonb;
-  t       public.hiring_email_templates;
-  v_bad   jsonb;
-  v_moved text[] := '{}';
-  v_word  text;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  -- Every row is checked before any is written: a refusal saves none
-  -- (review 2026-11-24: rows before it stood saved and unrecorded).
-  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
-    select * into t from public.hiring_email_templates y where y.kind = x->>'kind' for update;
-    if t.kind is null then return jsonb_build_object('error', 'bad-request'); end if;
-    if length(btrim(coalesce(x->>'subject', ''))) < 3 or length(x->>'subject') > 200 then
-      return jsonb_build_object('error', 'bad-subject', 'kind', t.kind);
-    end if;
-    if length(btrim(coalesce(x->>'body', ''))) < 10 or length(x->>'body') > 5000 then
-      return jsonb_build_object('error', 'bad-body', 'kind', t.kind);
-    end if;
-    v_bad := public.template_check(coalesce(x->>'subject', '') || ' ' || coalesce(x->>'body', ''), 'candidate');
-    if v_bad is not null then return v_bad || jsonb_build_object('kind', t.kind); end if;
-  end loop;
-  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
-    select * into t from public.hiring_email_templates y where y.kind = x->>'kind';
-    t.subject := public.agency_fill(t.subject); t.body := public.agency_fill(t.body);
-    if (t.on_send, t.subject, t.body) is distinct from
-       (coalesce((x->>'on')::boolean, true), btrim(x->>'subject'), btrim(x->>'body')) then
-      v_word := case t.kind when 'invite' then 'Interview invitation' when 'confirm' then 'Interview confirmed'
-        when 'rescheduled' then 'Interview time changed'
-        when 'cancelled' then 'Interview cancelled' when 'held' then 'Thank you for your interview'
-        when 'moved' then 'Decision date changed' when 'pool' then 'Talent pool' when 'not' then 'Application unsuccessful'
-        when 'missed' then 'Interview missed'
-        when 'doc' then 'Employment document' when 'doc_again' then 'Employment document sent again'
-        when 'confirmed' then 'Document confirmed' when 'screen' then 'Voice screening invitation'
-        when 'screen_reminder' then 'Voice screening reminder' when 'screen_expired' then 'Voice screening closed'
-        else 'Document expired' end;
-      v_moved := v_moved || (v_word ||
-        case when t.on_send is distinct from coalesce((x->>'on')::boolean, true)
-             then ': ' || case when t.on_send then 'Sent → Not sent' else 'Not sent → Sent' end
-             else ': wording changed' end);
-      update public.hiring_email_templates y set on_send = coalesce((x->>'on')::boolean, true), subject = btrim(x->>'subject'),
-        body = btrim(x->>'body'), updated_at = now(), updated_by = me.id where y.kind = t.kind;
-    end if;
-  end loop;
-  if cardinality(v_moved) > 0 then
-    insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, 'team.changed', 'Candidate emails', array_to_string(v_moved, ' · '));
-  end if;
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.hiring_email_templates_save(jsonb) from public, anon;
-grant execute on function public.hiring_email_templates_save(jsonb) to authenticated;
 
 -- The rollback's restore, after the triggers are dropped (as the owner):
 -- do $rb$
@@ -107984,4 +107798,336 @@ drop function if exists public.wa_send_begin(text, uuid, text, uuid, text, text,
 drop function if exists public.wa_send_done(uuid, boolean, text, text);
 
 -- END OF SECURITY LOWS F, CLOSE ---------------------------------------------
+select public.functions_tidy();
+
+
+-- ACCESS AND SIGN-IN HOLDS (2026-12-10) ------------------------------------------
+create or replace function public.request_country()
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  h json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
+  v text;
+begin
+  /* The relayed country is asked only beside the relay header, so a
+     browser's call reads Cloudflare's header and nothing more. */
+  if nullif(h ->> 'x-adspace-relay', '') is not null then
+    v := public.request_relayed('country');
+  end if;
+  return upper(left(coalesce(v, nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2));
+end $$;
+revoke all on function public.request_country() from public, anon, authenticated;
+
+revoke all on function public.team_admin_guard() from public, anon, authenticated;
+
+/* A hand-over still running that goes, by any path, takes what it gave
+   with it: its receiver composes again. */
+create or replace function public.access_handovers_gone()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update public.team_members x set access_plus = x.access_plus where x.id = old.to_id;
+  return null;
+end $$;
+revoke all on function public.access_handovers_gone() from public, anon, authenticated;
+drop trigger if exists access_handovers_gone on public.access_handovers;
+create trigger access_handovers_gone after delete on public.access_handovers
+  for each row when (old.ended_at is null) execute function public.access_handovers_gone();
+
+create or replace function public.team_session_end(p_id uuid, p_session uuid)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  m      public.team_members;
+  v_dev  text;
+  v_pk   integer := 0;
+begin
+  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if coalesce(m.system, false) and m.id <> me.id then return jsonb_build_object('error', 'system-account'); end if;
+  -- An admin's devices are an admin's to sign out (MINOR ABUSE PATHS HELD).
+  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
+  if p_session::text = coalesce(auth.jwt() ->> 'session_id', '') then return jsonb_build_object('error', 'own-session'); end if;
+  select public.session_device(s.user_agent) into v_dev
+    from auth.sessions s
+   where s.id = p_session and s.user_id = m.auth_user_id;
+  if v_dev is null then return jsonb_build_object('error', 'not-found'); end if;
+  delete from auth.sessions s where s.id = p_session;
+  v_pk := public.team_second_factors_end(m.auth_user_id);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Signed-in devices',
+          m.name || ' was signed out on ' || v_dev || ' (' || left(p_session::text, 6) || ')'
+          || case when v_pk > 0 then ', and their passkeys were removed.' else '.' end);
+  return jsonb_build_object('ok', true, 'passkeys', v_pk);
+end $$;
+revoke all on function public.team_session_end(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.team_session_end(uuid, uuid) to authenticated;
+
+create or replace function public.team_sessions_end_all(p_id uuid)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me   public.team_members := public.ops_me();
+  m    public.team_members;
+  v_n  integer := 0;
+  v_pk integer := 0;
+begin
+  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if m.id = me.id or m.auth_user_id = me.auth_user_id then return jsonb_build_object('error', 'own-account'); end if;
+  if coalesce(m.system, false) then return jsonb_build_object('error', 'system-account'); end if;
+  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
+  delete from auth.sessions s
+   where s.user_id = m.auth_user_id;
+  get diagnostics v_n = row_count;
+  v_pk := public.team_second_factors_end(m.auth_user_id);
+  if v_n = 0 and v_pk = 0 then return jsonb_build_object('error', 'none'); end if;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Signed-in devices',
+          m.name || ' was signed out on ' || v_n || case when v_n = 1 then ' device' else ' devices' end
+          || case when v_pk > 0 then ', and their passkeys were removed.' else '.' end);
+  return jsonb_build_object('ok', true, 'ended', v_n, 'passkeys', v_pk);
+end $$;
+revoke all on function public.team_sessions_end_all(uuid) from public, anon, authenticated;
+grant execute on function public.team_sessions_end_all(uuid) to authenticated;
+
+/* A login's passkeys and any other second factor Supabase Auth holds, ended
+   with its sessions; asked by name, so a database without Auth's tables
+   stands. Answers how many passkeys went. */
+create or replace function public.team_second_factors_end(p_user uuid)
+returns integer language plpgsql volatile security definer set search_path = public as $$
+declare v_n integer := 0;
+begin
+  if p_user is null then return 0; end if;
+  if to_regclass('auth.webauthn_credentials') is not null then
+    execute 'delete from auth.webauthn_credentials w where w.user_id = $1' using p_user;
+    get diagnostics v_n = row_count;
+  end if;
+  if to_regclass('auth.mfa_factors') is not null then
+    execute 'delete from auth.mfa_factors f where f.user_id = $1' using p_user;
+  end if;
+  return v_n;
+end $$;
+revoke all on function public.team_second_factors_end(uuid) from public, anon, authenticated;
+
+revoke all on function public.ops_log(uuid, text, jsonb, jsonb, jsonb) from public, anon, authenticated;
+-- END OF ACCESS AND SIGN-IN HOLDS ---------------------------------------------
+select public.functions_tidy();
+
+-- ===========================================================================
+-- CANDIDATE EMAILS ON TEMPLATES (audit 2, release 13.4; 2026-12-10): see
+-- supabase/migrations/2026-12-10-candidate-emails-on-templates.sql.
+-- ===========================================================================
+
+-- CANDIDATE EMAILS ON TEMPLATES ----------------------------------------------
+
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                              created_by_id, created_at, updated_at, published_by_id, published_at)
+select 'candidate.' || s.kind, 'candidate', 'en', 1, s.subject, s.body, 'live',
+       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
+       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
+  from public.hiring_email_templates s
+ where not exists (select 1 from public.templates x where x.key = 'candidate.' || s.kind);
+
+create or replace function public.hiring_email_templates_get()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when not public.ops_granted('team.settings', 'work') then jsonb_build_object('error', 'denied')
+    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object(
+      'kind', t.kind, 'on', t.on_send, 'subject', w.subject, 'body', w.body, 'version', w.version,
+      'updated_at', t.updated_at, 'updated_by', m.name)
+      order by array_position(array['invite', 'confirm', 'rescheduled', 'cancelled', 'held', 'moved', 'pool', 'not', 'missed', 'doc', 'doc_again', 'confirmed', 'expired',
+        'screen', 'screen_reminder', 'screen_expired'], t.kind))
+      from public.hiring_email_templates t
+      cross join lateral public.template_in_force('candidate.' || t.kind, 'en', (now() at time zone public.agency_tz())::date) w
+      left join public.team_members m on m.id = t.updated_by
+     where w.id is not null), '[]'::jsonb)) end
+$$;
+revoke all on function public.hiring_email_templates_get() from public, anon;
+grant execute on function public.hiring_email_templates_get() to authenticated;
+
+create or replace function public.hiring_email_templates_save(p_rows jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me      public.team_members := public.ops_me();
+  x       jsonb;
+  t       public.hiring_email_templates;
+  w       public.templates;
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_on    boolean;
+  v_s     text;
+  v_b     text;
+  v_bad   jsonb;
+  v_moved text[] := '{}';
+  v_word  text;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  -- Every row is checked before any is written: a refusal saves none
+  -- (review 2026-11-24: rows before it stood saved and unrecorded).
+  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    select * into t from public.hiring_email_templates y where y.kind = x->>'kind' for update;
+    if t.kind is null then return jsonb_build_object('error', 'bad-request'); end if;
+    if length(btrim(coalesce(x->>'subject', ''))) < 3 or length(x->>'subject') > 200 then
+      return jsonb_build_object('error', 'bad-subject', 'kind', t.kind);
+    end if;
+    if length(btrim(coalesce(x->>'body', ''))) < 10 or length(x->>'body') > 5000 then
+      return jsonb_build_object('error', 'bad-body', 'kind', t.kind);
+    end if;
+    v_bad := public.template_check(coalesce(x->>'subject', '') || ' ' || coalesce(x->>'body', ''), 'candidate');
+    if v_bad is not null then return v_bad || jsonb_build_object('kind', t.kind); end if;
+    perform pg_advisory_xact_lock(hashtext('templates:candidate.' || t.kind));
+    w := public.template_in_force('candidate.' || t.kind, 'en', v_today);
+    if w.id is null then return jsonb_build_object('error', 'bad-request'); end if;
+  end loop;
+  for x in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    select * into t from public.hiring_email_templates y where y.kind = x->>'kind';
+    -- The wording in force today (CANDIDATE EMAILS ON TEMPLATES, 2026-12-10).
+    w := public.template_in_force('candidate.' || t.kind, 'en', v_today);
+    v_on := coalesce((x->>'on')::boolean, true);
+    v_s := public.template_agency_fields(btrim(x->>'subject'));
+    v_b := public.template_agency_fields(btrim(x->>'body'));
+    if (t.on_send, w.subject, w.body) is distinct from (v_on, v_s, v_b) then
+      v_word := case t.kind when 'invite' then 'Interview invitation' when 'confirm' then 'Interview confirmed'
+        when 'rescheduled' then 'Interview time changed'
+        when 'cancelled' then 'Interview cancelled' when 'held' then 'Thank you for your interview'
+        when 'moved' then 'Decision date changed' when 'pool' then 'Talent pool' when 'not' then 'Application unsuccessful'
+        when 'missed' then 'Interview missed'
+        when 'doc' then 'Employment document' when 'doc_again' then 'Employment document sent again'
+        when 'confirmed' then 'Document confirmed' when 'screen' then 'Voice screening invitation'
+        when 'screen_reminder' then 'Voice screening reminder' when 'screen_expired' then 'Voice screening closed'
+        else 'Document expired' end;
+      v_moved := v_moved || (v_word ||
+        case when t.on_send is distinct from v_on
+             then ': ' || case when t.on_send then 'Sent → Not sent' else 'Not sent → Sent' end
+             else ': wording changed' end);
+      if (w.subject, w.body) is distinct from (v_s, v_b) then
+        insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                      created_by_id, published_by_id, published_at)
+        values (w.key, 'candidate', 'en',
+                (select coalesce(max(y.version), 0) + 1 from public.templates y where y.key = w.key and y.language = 'en'),
+                v_s, v_b, 'live', v_today, me.id, me.id, now());
+      end if;
+      update public.hiring_email_templates y set on_send = v_on, updated_at = now(), updated_by = me.id where y.kind = t.kind;
+    end if;
+  end loop;
+  if cardinality(v_moved) > 0 then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Candidate emails', array_to_string(v_moved, ' · '));
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.hiring_email_templates_save(jsonb) from public, anon;
+grant execute on function public.hiring_email_templates_save(jsonb) to authenticated;
+
+create or replace function public.hiring_mail_gate(p_kinds text[])
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when not (public.is_team() or coalesce(auth.jwt() ->> 'role', '') = 'service_role') then jsonb_build_object('error', 'denied')
+    when not public.module_on('hiring') then jsonb_build_object('error', 'module-off')
+    else jsonb_build_object('ok', true, 'auto', public.auto_send_on('email'),
+      'hand', case when public.is_team() then public.send_ok('email') else false end,
+      'tpl', coalesce((select jsonb_object_agg(t.kind, jsonb_build_object('on', t.on_send, 'subject', w.subject, 'body', w.body))
+        from public.hiring_email_templates t
+        cross join lateral public.template_in_force('candidate.' || t.kind, 'en', (now() at time zone public.agency_tz())::date) w
+       where t.kind = any (coalesce(p_kinds, '{}'::text[])) and w.id is not null), '{}'::jsonb)) end
+$$;
+revoke all on function public.hiring_mail_gate(text[]) from public, anon;
+grant execute on function public.hiring_mail_gate(text[]) to authenticated, service_role;
+
+-- END OF CANDIDATE EMAILS ON TEMPLATES ---------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- CODE EMAIL ON TEMPLATES (audit 2, release 13.5; 2026-12-10): see
+-- supabase/migrations/2026-12-10-code-email-on-templates.sql.
+-- ===========================================================================
+
+-- CODE EMAIL ON TEMPLATES ----------------------------------------------------
+
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                              created_by_id, created_at, updated_at, published_by_id, published_at)
+select p.key, 'code', 'en', 1, p.subject, p.body, 'live',
+       least((s.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
+       s.updated_by, s.updated_at, s.updated_at, s.updated_by, s.updated_at
+  from public.code_email_template s
+ cross join lateral (values ('code', s.subject, s.body), ('code.foot', '', coalesce(s.foot, ''))) p (key, subject, body)
+ where s.id = 1
+   and not exists (select 1 from public.templates x where x.key = p.key);
+
+create or replace function public.code_email_template_get()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  t public.templates;
+  f public.templates;
+begin
+  if public.ops_me() is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  t := public.template_in_force('code', 'en', v_today);
+  f := public.template_in_force('code.foot', 'en', v_today);
+  return jsonb_build_object('subject', t.subject, 'body', t.body, 'foot', coalesce(f.body, ''));
+end $$;
+revoke all on function public.code_email_template_get() from public, anon;
+grant execute on function public.code_email_template_get() to authenticated;
+
+create or replace function public.code_email_template_read()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('subject', public.agency_fill(t.subject), 'body', public.agency_fill(t.body), 'foot', public.agency_fill(coalesce(f.body, '')))
+    from public.template_in_force('code', 'en', (now() at time zone public.agency_tz())::date) t
+   cross join public.template_in_force('code.foot', 'en', (now() at time zone public.agency_tz())::date) f
+   where t.id is not null $$;
+revoke all on function public.code_email_template_read() from public, anon, authenticated;
+grant execute on function public.code_email_template_read() to service_role;
+
+create or replace function public.code_email_template_save(p_subject text, p_body text, p_foot text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  t   public.templates;
+  f   public.templates;
+  v_s text := public.template_agency_fields(btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g')));
+  v_b text := public.template_agency_fields(btrim(replace(coalesce(p_body, ''), E'\r', '')));
+  v_f text := public.template_agency_fields(btrim(replace(coalesce(p_foot, ''), E'\r', '')));
+  moved text[] := '{}';
+  v_bad jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  if length(v_f) > 1000 then return jsonb_build_object('error', 'foot-long'); end if;
+  if v_s ~* '\{\s*code\s*\}' then return jsonb_build_object('error', 'code-in-subject'); end if;
+  if v_b !~* '\{\s*code\s*\}' then return jsonb_build_object('error', 'no-code'); end if;
+  v_bad := public.template_check(v_s || E'\n' || v_b || E'\n' || v_f, 'code');
+  if v_bad is not null then return v_bad; end if;
+  perform pg_advisory_xact_lock(hashtext('templates:code'));
+  t := public.template_in_force('code', 'en', v_today);
+  f := public.template_in_force('code.foot', 'en', v_today);
+  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || coalesce(t.subject, '') || ' → ' || v_s); end if;
+  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if coalesce(f.body, '') is distinct from v_f then moved := moved || 'Fine print'::text; end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  select k.key, 'code', 'en',
+         coalesce((select max(x.version) from public.templates x where x.key = k.key and x.language = 'en'), 0) + 1,
+         k.subj, k.words, 'live', v_today, me.id, me.id, now()
+    from (values ('code', v_s, v_b, (t.subject, t.body) is distinct from (v_s, v_b)),
+                 ('code.foot', '', v_f, coalesce(f.body, '') is distinct from v_f)) k (key, subj, words, moved)
+   where k.moved;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Email templates', 'Verification code · ' || array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.code_email_template_save(text, text, text) from public, anon;
+grant execute on function public.code_email_template_save(text, text, text) to authenticated;
+
+-- END OF CODE EMAIL ON TEMPLATES ---------------------------------------------
+
 select public.functions_tidy();
