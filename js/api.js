@@ -135,8 +135,15 @@
       { status: r.status, statusText: r.statusText, headers: r.headers }));
   }
 
+  /* View as (docs/rules/access.md): the console's hold over every request. */
+  let hold = null;
+
   function steadyFetch(input, init) {
     const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if (hold) {
+      init = hold(urlOf(input), init, method);
+      if (init === null) return Promise.resolve(new Response('{"code":"read-only","message":"read-only"}', { status: 403 }));
+    }
     const quiet = QUIET.test(urlOf(input));
     let opts = init;
     let timer = null, gaveUp = false;
@@ -593,6 +600,7 @@
     openStored,
     fileOf,
     steadyFetch,
+    readOnly: (f) => { if (f !== undefined) hold = f || null; return Boolean(hold); },
     agencyFill,
     agencyFillAll,
     agencyRaw: (url) => RAW_READ.test(String(url || '')),
