@@ -874,7 +874,7 @@
         refused(wrap,
           res && res.error === 'note_required'
             ? 'Please describe the changes required.'
-            : res && res.error === 'locked' ? window.ADspaceWords.lockedLine(W, res.minutes)
+            : res && res.error === 'locked' ? window.ADspaceWords.lockedLine(W, res.minutes, res.key ? W.keyLockedText : null)
               : res && /^too[-_]long$/.test(res.error || '') ? W.tooLong
               : W.notSent);
         return;
@@ -1410,7 +1410,7 @@
       /* Wrong access codes from this connection lock the link a while
          (second audit, item 4): said as a lock, never as a link unknown. */
       if (data.error === 'locked') {
-        showState(W.lockedTitle, window.ADspaceWords.lockedLine(W, data.minutes));
+        showState(W.lockedTitle, window.ADspaceWords.lockedLine(W, data.minutes, data.key ? W.keyLockedText : null));
         return;
       }
       if (data.error === 'passcode_required') {

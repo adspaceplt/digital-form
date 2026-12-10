@@ -73,7 +73,7 @@
   var info = null, state = 'loading', typed = {}, consent = false, sending = false;
   /* The form in steps (the user, 2026-11-25): the opening page (0), then a
      step a section, the last reading the answers back before Submit. */
-  var at = 0, sentAt = null, reqRef = '';
+  var at = 0, sentAt = null, reqRef = '', lockMin = 0;
   var STEPS = [
     { glyph: 'building', name: 'company', line: 'companyLine', keys: ['legal_name', 'company_no', 'company_no_old', 'tin', 'sst_no'] },
     { glyph: 'pin', name: 'billing', line: 'billingLine', keys: ['billing_address', 'finance_email'] },
@@ -185,6 +185,8 @@
     var w = t();
     if (state === 'loading') return;
     if (state === 'bad') { cover(w.notFound, w.notFoundText); return; }
+    /* Too many keys tried from this address (KEY TRIES, 2026-12-10). */
+    if (state === 'locked') { cover(w.lockedTitle, window.ADspaceWords.lockedLine(w, lockMin, w.keyLockedText)); return; }
     if (state === 'fail') { cover(w.failTitle, w.failText); return; }
     if (state === 'expired') { cover(w.linkExpired, w.notFoundText); return; }
     if (state === 'submitted') { paintDone(w.formReceived, w.formSubmitted); return; }
@@ -298,6 +300,7 @@
       if (d.error === 'submitted') { reqRef = d.request_ref || ''; state = 'submitted'; paint(); return; }
       if (d.error === 'expired') { state = 'expired'; paint(); return; }
       if (d.error === 'not_found') { state = 'bad'; paint(); return; }
+      if (d.error === 'locked') { state = 'locked'; lockMin = d.minutes; paint(); return; }
       if (d.error && SERVER[d.error]) {
         if (SERVER[d.error] === 'contact_salutation') { say('dfMsg', t().notSent); return; }
         go(stepOfKey(SERVER[d.error]));
@@ -352,6 +355,7 @@
     if (r.error) throw r.error;
     if (d.error === 'expired') state = 'expired';
     else if (d.error === 'submitted') { state = 'submitted'; reqRef = d.request_ref || ''; }
+    else if (d.error === 'locked') { state = 'locked'; lockMin = d.minutes; }
     else if (d.error || !d.ok) state = 'bad';
     else if (!both[1]) state = 'fail';
     else { info = d; state = 'open'; seed(d.prefill); }
