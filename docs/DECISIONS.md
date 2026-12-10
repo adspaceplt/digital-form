@@ -12996,3 +12996,10 @@ The client kept its billing contact twice: `bill_contact_id` since 2026-10-13, a
 ### 2026-12-10 · The nightly Bukku read tried again each hour to 06:30
 
 QR, 10 Dec: "You should have a fallback." `bukku-read-nightly` ran every hour but acted only at the agency's hour 0, so a night that failed, or that Bukku cut short with 429 (partly read, #1878), waited a whole day. Built: `job_beats.partly` (written by `job_beat`'s new `p_partly`, the three-argument form dropped since PostgREST cannot choose between overloads; `bukku-sync` sends it), `bukku_nightly_due(6)` in the same job's command (00:30, then 01:30 to 06:30 while tonight's beat is missing, failed or partly read), and `jobs_watch` reading tonight's beat alone: its 26-hour window reached yesterday's 06:30 try, so a night that never ran after a retried one would not have been named. The last hour stays in the job's command, beside the other jobs' hours, not a setting. Tested by `tests/bukkunightsql.js`, walked hour by hour.
+
+### 2026-12-10 · A Bukku link is stored only as the portal offered it
+
+Four Medium findings of the whole-portal audit of 10 Dec (QR approved fixing them), closed in one release (`2026-12-10-bukku-links-offered.sql`, `bukku-sync`).
+- Guarantee: a record's Bukku contact (Link only, Send, a send's made contact) and a campaign's Bukku invoice are stored only as `bukku-sync` offered them to that colleague for that record (or the record's own contact, or by one who sees every client). Cause: the storing functions trusted the id the call named; the check lived in `bukku-sync` alone.
+- Guarantee: a supplier that is also a client is sent, linked and unlinked only by a colleague who may act on that client's Bukku link. Cause: `bukku_may` asked Suppliers alone for a supplier, though it shares the client's contact.
+- #1877's search is kept: a colleague who sees every client may still pick any contact; the database now holds the rule `bukku-sync` applies for everyone else.
