@@ -234,9 +234,9 @@ begin
      where x.id = m.id and x.invoice_claimed_by = me.id;
     return jsonb_build_object('ok', true);
   end if;
+  if m.bukku_invoice_id is not null and m.bukku_invoice_id <> p_bukku then return jsonb_build_object('error', 'invoiced', 'number', m.invoice_no); end if;
   -- An invoice is the campaign's only as bukku-sync offered it: that id, under that number.
   if not public.bukku_offered('campaign-invoice', m.id, p_bukku, v_num) then return jsonb_build_object('error', 'not-offered'); end if;
-  if m.bukku_invoice_id is not null and m.bukku_invoice_id <> p_bukku then return jsonb_build_object('error', 'invoiced', 'number', m.invoice_no); end if;
   update public.campaigns x set bukku_invoice_id = p_bukku, invoice_no = v_num, invoice_claimed_at = null, invoice_claimed_by = null
    where x.id = m.id;
   insert into public.activity_log (actor, action, subject, detail)
