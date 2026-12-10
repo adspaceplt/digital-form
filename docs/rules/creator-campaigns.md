@@ -799,3 +799,4 @@ Moved from DESIGN.md §4 on 2026-11-22.
   slots, the ⋯'s slot kept on every row; on a phone the end takes the room
   the state and the ⋯ leave (`contain: inline-size`), so a long campaign
   name never runs under it (`tests/supbills.js`).
+- The selection page's cards fill as many columns as hold a card whole (`.cs-grid`, a 248px floor): one beside the cart on a tablet, two at a desk, never a card narrower than its Mark as backup (`tests/backup.js`, every matrix width).
