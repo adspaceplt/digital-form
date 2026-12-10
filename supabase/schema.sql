@@ -64488,6 +64488,36 @@ $$;
 revoke all on function public.quote_fx(uuid) from public, anon, authenticated;
 
 
+/* The country the overseas hold reads. A call an edge function makes as
+   the caller (the relay header, or supabase-js from the functions' own
+   runtime) is judged by the country relayed beside the relay secret, and
+   one relayed without it is unknown, never the function's own. Every other
+   call reads request_country(). */
+create or replace function public.request_place()
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  h json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
+begin
+  if nullif(h ->> 'x-adspace-relay', '') is not null or coalesce(h ->> 'x-client-info', '') ~* '^supabase-js-deno' then
+    return upper(left(coalesce(public.request_relayed('country'), 'XX'), 2));
+  end if;
+  return public.request_country();
+end $$;
+revoke all on function public.request_place() from public, anon, authenticated;
+
+create or replace function public.team_place_ok(p_admin boolean, p_member uuid)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(p_admin, false)
+      or public.team_home_country(public.request_place())
+      or exists (select 1 from public.team_abroad a
+                  where a.team_member_id = p_member and a.status = 'approved'
+                    and a.until >= (now() at time zone public.agency_tz())::date)
+$$;
+revoke all on function public.team_place_ok(boolean, uuid) from public, anon, authenticated;
+
+
 create or replace function public.abroad_end(p_id uuid)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -108719,34 +108749,6 @@ end $$;
 revoke all on function public.campaign_invoice_file(uuid) from public, anon;
 grant execute on function public.campaign_invoice_file(uuid) to authenticated;
 
-/* The country the overseas hold reads. A call an edge function makes as
-   the caller (the relay header, or supabase-js from the functions' own
-   runtime) is judged by the country relayed beside the relay secret, and
-   one relayed without it is unknown, never the function's own. Every other
-   call reads request_country(). */
-create or replace function public.request_place()
-returns text
-language plpgsql stable set search_path = public as $$
-declare
-  h json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
-begin
-  if nullif(h ->> 'x-adspace-relay', '') is not null or coalesce(h ->> 'x-client-info', '') ~* '^supabase-js-deno' then
-    return upper(left(coalesce(public.request_relayed('country'), 'XX'), 2));
-  end if;
-  return public.request_country();
-end $$;
-revoke all on function public.request_place() from public, anon, authenticated;
-
-create or replace function public.team_place_ok(p_admin boolean, p_member uuid)
-returns boolean
-language sql stable security definer set search_path = public as $$
-  select coalesce(p_admin, false)
-      or public.team_home_country(public.request_place())
-      or exists (select 1 from public.team_abroad a
-                  where a.team_member_id = p_member and a.status = 'approved'
-                    and a.until >= (now() at time zone public.agency_tz())::date)
-$$;
-revoke all on function public.team_place_ok(boolean, uuid) from public, anon, authenticated;
 
 -- END OF SIGN-OUT 2 ----------------------------------------------------------
 select public.functions_tidy();
