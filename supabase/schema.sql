@@ -1415,7 +1415,7 @@ create trigger team_role_sync after update on public.team_roles
 -- The Admin group cannot be narrowed or removed, and a group with members
 -- cannot be deleted.
 create or replace function public.team_roles_guard()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   if old.slug = 'admin' then
     if tg_op = 'DELETE' or not new.is_admin then

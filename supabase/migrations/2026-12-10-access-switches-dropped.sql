@@ -95,7 +95,7 @@ begin
 end $$;
 
 create or replace function public.team_roles_guard()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   if old.slug = 'admin' then
     if tg_op = 'DELETE' or not new.is_admin then
