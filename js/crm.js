@@ -2927,6 +2927,7 @@
           if (r.error) return r.error.message;
           var out = r.data;
           if (out === 'wrong-code') return 'The delete code is incorrect.';
+          if (out === 'locked') return 'Too many incorrect delete codes. Please try again later.';
           if (out === 'not-found') return 'This client no longer exists.';
           if (out === 'has-signed') return 'This client has a signed quotation, so it cannot be deleted. Set the client to Past instead.';
           if (out !== 'deleted') return String(out || 'Not deleted. Please try again.');

@@ -35,6 +35,8 @@
     // keeps its figure and its unit on one line (a no-break space).
     lockedTitle: 'Link temporarily locked',
     lockedText: 'Several incorrect access codes were entered. Please try again in {wait}.',
+    // A connection held after opening links that match nothing (KEY TRIES).
+    keyLockedText: 'Too many invalid links were opened from this network. Please try again in {wait}.',
     waitMinutes: '{n}\u00a0minutes',
     waitMinute: '1\u00a0minute',
     waitHours: '{n}\u00a0hours',
@@ -191,6 +193,7 @@
     passWrong: '访问码不正确，请重新输入。',
     lockedTitle: '链接已暂时锁定',
     lockedText: '访问码多次输入错误。请于{wait}后重试。',
+    keyLockedText: '此网络打开的无效链接过多。请于{wait}后重试。',
     /* No space between a figure and its Chinese unit (2026-10-20, VER-1). */
     waitMinutes: '{n}分钟',
     waitMinute: '1分钟',
@@ -330,13 +333,14 @@
   W.tone = function (key) { return W.TONE[key] || ''; };
 
   /* How long a locked link has left, in a page's own words (`t`, one
-     language's set): minutes under the hour, else whole hours. */
-  W.lockedLine = function (t, minutes) {
+     language's set): minutes under the hour, else whole hours; `text` a
+     line of its own (`t.keyLockedText`) in place of the access code's. */
+  W.lockedLine = function (t, minutes, text) {
     var m = Math.max(1, Math.ceil(Number(minutes) || 15));
     var h = Math.ceil(m / 60);
     var wait = m < 60 ? (m === 1 ? t.waitMinute : t.waitMinutes.replace('{n}', m))
       : (h === 1 ? t.waitHour : t.waitHours.replace('{n}', h));
-    return t.lockedText.replace('{wait}', wait);
+    return (text || t.lockedText).replace('{wait}', wait);
   };
 
   /* A page's own words sit on top of these. One level deep is enough: every

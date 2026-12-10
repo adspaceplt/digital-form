@@ -116,7 +116,7 @@
     post_versions: 'id post_id round platform format title caption caption_zh media replaced_at replaced_by replaced_by_id',
     posts: 'id batch_id platform format handle caption caption_zh title media position created_at review_reset_at review_reset_note round cover_for content_version',
     push_outbox: 'id created_at audience target message url tag claimed_at sent_at sent failed',
-    push_subscriptions: 'id endpoint p256dh auth audience team_member_id campaign_id creator_id target lang created_at seen_at',
+    push_subscriptions: 'id endpoint p256dh auth audience team_member_id campaign_id creator_id target lang created_at seen_at session_id',
     reviews: 'id post_id decision note reviewer created_at round suggested_caption suggested_caption_zh source undone_at undone_by seen',
     s3_sweeps: 'id ran_at mode prefix listed listed_bytes young young_bytes kept kept_bytes would_delete would_delete_bytes deleted deleted_bytes failed note sample',
     services: 'slug category name rate unit position active note detail min_months spec sku',
@@ -4810,7 +4810,7 @@ function cardSlugFree(name, self, email) {
 
     vic_lead_followup_hours: 24, vic_proposal_followup_days: 7,
 
-    health_keep_months: 24, health_leaver_months: 6, health_cap_default: 45, health_near_pct: 90, health_task_hours: 2, health_remind_days: 2, health_alert: 1, abroad_days: 14, abroad_remind_hours: 2, session_idle_days: 30, reveal_seconds: 30,
+    health_keep_months: 24, health_leaver_months: 6, health_cap_default: 45, health_near_pct: 90, health_task_hours: 2, health_remind_days: 2, health_alert: 1, abroad_days: 14, abroad_remind_hours: 2, session_idle_days: 30, reveal_seconds: 30, key_tries_max: 5, key_tries_minutes: 15,
 
     hiring_invite_days: 14, hiring_reply_days: 3, hiring_link_days: 30, hiring_pool_months: 12, hiring_keep_months: 12, feedback_quiet_months: 6, feedback_reuse_minutes: 10,
 
@@ -4840,7 +4840,7 @@ function cardSlugFree(name, self, email) {
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
     task_remind_hours: ['Task reminders', ' hours'], task_start_days: ['Not started reminder', ' days'], task_past_days: ['Past dates on new tasks', ' days'], stage_back_days: ['Past dates on stage moves', ' days'], quote_valid_days: ['Quotation validity', ' days'], details_form_days: ['Details form open', ' days'],
     wa_repeat_hours: ['WhatsApp sent again', ' hours'], quote_wa_day: ['Quotation portal on WhatsApp', ' per day'],
-    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Time to complete voice screening', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_wrap_s: ['Call wrap-up starts at', ' seconds left'], voice_close_s: ['Call ends at', ' seconds left'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'], feedback_reuse_minutes: ['Same feedback request by email within', ' minutes'],
+    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], key_tries_max: ['Invalid links and codes, locked after', ' attempts'], key_tries_minutes: ['Invalid links and codes, locked for', ' minutes'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Time to complete voice screening', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_wrap_s: ['Call wrap-up starts at', ' seconds left'], voice_close_s: ['Call ends at', ' seconds left'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'], feedback_reuse_minutes: ['Same feedback request by email within', ' minutes'],
     work_start: ['Working hours start', ''], work_end: ['Working hours end', ''], work_lunch_min: ['Lunch', ' minutes'], work_weekend: ['Saturday and Sunday', ''],
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
@@ -5804,7 +5804,7 @@ function cardSlugFree(name, self, email) {
           (/^priority_.*_hours$/.test(k) && (v < 1 || v > 720 || v % 1)) ||
           (k === 'task_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'task_start_days' && (v < 0 || v > 30 || v % 1)) || (k === 'task_past_days' && (v < 0 || v > 365 || v % 1)) || ((k === 'quote_valid_days' || k === 'details_form_days') && (v < 1 || v > 90 || v % 1)) ||
           (k === 'wa_repeat_hours' && (v < 0 || v > 168 || v % 1)) || (k === 'quote_wa_day' && (v < 0 || v > 500 || v % 1)) ||
-          (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) ||
+          (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) || (k === 'key_tries_max' && (v < 3 || v > 50 || v % 1)) || (k === 'key_tries_minutes' && (v < 5 || v > 1440 || v % 1)) ||
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
           (k === 'watch_on' && v !== 0 && v !== 1) ||
@@ -13971,6 +13971,18 @@ function opsCodeRange(cid, period, ty, src, seq) {
     return rpcInner(name, args);
   }
 
+  function stubKeyTry(scope, found) {
+    var at = DB.key_tries || (DB.key_tries = {});
+    var a = at[scope] || (at[scope] = { fails: 0, last: 0, until: 0 });
+    var now = Date.now(), max = 5, mins = 15;
+    if (a.until > now) return Math.max(1, Math.ceil((a.until - now) / 6e4));
+    if (found) return 0;
+    a.fails = a.until || a.last < now - mins * 6e4 ? 1 : a.fails + 1;
+    a.last = now; a.until = 0;
+    if (a.fails >= max) { a.until = now + mins * 6e4; return mins; }
+    return 0;
+  }
+  function stubKeyLocked(m, extra) { return Promise.resolve({ data: Object.assign({ error: 'locked', minutes: m }, extra || {}), error: null }); }
   function stubPass(kind, token, stored, given) {
     if (!stored) return 'ok';
     var at = DB.link_attempts || (DB.link_attempts = []);
@@ -14073,6 +14085,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (name === 'delete_code_set') return Promise.resolve({ data: !!window.__deleteCode, error: null });
     if (name === 'delete_client') {
       if (!opsAllowed('clients', 'manage')) return Promise.resolve({ data: null, error: { code: '42501', message: 'not allowed' } });
+
+      if (window.__deleteCode) {
+        var dcLock = stubKeyTry('delete-code', args.p_code === window.__deleteCode);
+        if (dcLock) return Promise.resolve({ data: 'locked', error: null });
+      }
       if (window.__deleteCode && args.p_code !== window.__deleteCode) return Promise.resolve({ data: 'wrong-code', error: null });
       var dcRow = DB.clients.filter(function (x) { return x.id === args.p_client; })[0];
       if (!dcRow) return Promise.resolve({ data: 'not-found', error: null });
@@ -16896,6 +16913,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (name === 'get_review_feed') {
 
       var rc = (DB.clients || []).filter(function (c) { return c.access_token === args.p_token && c.active !== false && !c.review_hidden; })[0];
+      var rcLock = stubKeyTry('review', !!rc);
+      if (rcLock) return stubKeyLocked(rcLock, { key: true });
       if (!rc) return Promise.resolve({ data: { error: 'not_found' }, error: null });
       var rcPass = stubPass('review', rc.access_token, rc.passcode, args.p_passcode);
       if (rcPass === 'locked') return Promise.resolve({ data: { error: 'locked', minutes: stubLockMinutes('review', rc.access_token) }, error: null });
@@ -17020,6 +17039,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'get_campaign') {
       var c = DB.campaigns.filter(function (x) { return x.access_token === args.p_token; })[0];
+      var cLockK = stubKeyTry('selection', !!c);
+      if (cLockK) return stubKeyLocked(cLockK, { key: true });
       if (!c) return Promise.resolve({ data: { error: 'not-found' }, error: null });
 
       var cPast = stubPast(c);
@@ -19439,6 +19460,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         var wq = /^[a-z0-9]{8}$/.test(String(args.p_key || '')) && DB.quotations.filter(function (q) {
           return q.access_key === args.p_key && (q.source === 'website' || name === 'quote_website_read') && !q.removed_at; })[0];
+        if (/^[a-z0-9]{8}$/.test(String(args.p_key || ''))) {
+          var wLock = stubKeyTry('quote', DB.quotations.some(function (q) { return q.access_key === args.p_key && !q.removed_at; }));
+          if (wLock) return stubKeyLocked(wLock);
+        }
         if (!wq) return qtOk({ error: 'not-found' });
         if (name === 'quote_website_read') {
           var wqc = DB.clients.filter(function (c) { return c.id === wq.client_id; })[0];
@@ -21113,6 +21138,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var dk = String(args.p_key || '');
         if (!/^[a-z0-9]{8}$/.test(dk)) return dfNo('not_found');
         var df = DB.client_detail_forms.filter(function (x) { return x.access_key === dk && !x.voided_at; })[0];
+        var dLock = stubKeyTry('details-form', !!df);
+        if (dLock) return stubKeyLocked(dLock);
         if (!df) return dfNo('not_found');
         if (df.submitted_at) return Promise.resolve({ data: { error: 'submitted', request_ref: df.request_ref || null }, error: null });
         if (Date.parse(df.expires_at) <= dfNow.getTime()) return dfNo('expired');
@@ -23179,6 +23206,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var ck = String(args.p_key || ''), cbox = mailSendersFull().careers.reply_to;
         if (!/^[a-z0-9]{8}$/.test(ck)) return hNo('not_found', { contact: cbox });
         var cc = DB.hiring_candidates.filter(function (x) { return x.link_key === ck && !x.removed_at; })[0];
+        var cLock = stubKeyTry('careers', !!cc);
+        if (cLock) return stubKeyLocked(cLock, { contact: cbox });
         if (!cc) return hNo('not_found', { contact: cbox });
         if (Date.parse(cc.last_step_at) + hDays * 864e5 <= Date.now()) return hNo('expired', { contact: cbox });
         var ci = hIvOf(cc.id)[0], civ = null;
@@ -24523,6 +24552,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var fk = String(args.p_key || '');
         if (!/^[a-z0-9]{8}$/.test(fk)) return spNo('not_found');
         var ff = DB.supplier_forms.filter(function (x) { return x.access_key === fk && !x.voided_at; })[0];
+        var fLock = stubKeyTry('supplier-form', !!ff);
+        if (fLock) return stubKeyLocked(fLock);
         if (!ff) return spNo('not_found');
         if (ff.submitted_at) return spNo('submitted', { request_ref: ff.request_ref || null });
         if (Date.parse(ff.expires_at) <= spNow.getTime()) return spNo('expired');
@@ -24831,6 +24862,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (name === 'get_scripts') {
         var vsCl = args.p_token ? DB.clients.filter(function (c) { return c.script_key === args.p_token && c.active !== false; })[0] : null;
+        var vsLock = name === 'get_scripts' ? stubKeyTry('script', !!vsCl) : 0;
+        if (vsLock) return stubKeyLocked(vsLock);
         if (!vsCl) return vsNo('not_found');
         if (name === 'get_scripts') {
           var shared = DB.video_scripts.filter(function (x) { return x.client_id === vsCl.id && x.status === 'shared'; });
@@ -25848,7 +25881,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var cccPerson = String(args.p_person || '').trim() || meCc.name;
       var cccSrc = ['portal', 'whatsapp', 'email', 'call'].indexOf(args.p_source) > -1 ? args.p_source : 'whatsapp';
       var cccNow = new Date().toISOString();
-      DB.campaign_confirmations.push({ id: 'cf' + (DB.campaign_confirmations.length + 1), campaign_id: ccc.id, kind: cccSrc === 'portal' ? 'client' : 'keyed_in',
+      DB.campaign_confirmations.push({ id: 'cf' + (DB.campaign_confirmations.length + 1), campaign_id: ccc.id, kind: 'keyed_in',
         person: cccPerson, source: cccSrc, idem: cccKey, snapshot: cccOk.map(function (o) { return { id: o.id, rate: o.rate, as: o.state }; }), created_at: cccNow });
       cccOk.forEach(function (o) { o.state = 'confirmed'; o.confirmed_at = cccNow; o.confirmed_by = cccPerson; });
       ccc.state = 'production';
