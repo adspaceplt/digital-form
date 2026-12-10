@@ -13114,3 +13114,8 @@ A website request's Ask for details (English and 中文) moves into `templates` 
 ### 2026-12-10 · Pos emails on templates (audit 2 release 13.8)
 
 A payment's link and receipt emails (English) move into `templates` as `pos.link` and `pos.receipt` (subject and message) and `pos.link.button` (the link's button words as body; the receipt has no button and no key) (`2026-12-10-pos-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (the receipt's button null; the button part named Button label, as 13.6); `pos_mail` fills the version in force, its answer word for word the same. Held by `posemailtplsql`.
+
+
+### 2026-12-10 · Docsign emails on templates (audit 2 release 13.9)
+
+A document's request to sign and its signed copy (English) move into `templates` as `docsign.request` and `docsign.copy` (subject and message) and `docsign.request.button` and `docsign.copy.button` (the button's words as body) (`2026-12-10-docsign-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (the button part named Button label, as 13.6); `doc_sign_words` fills the version in force and `doc_sign_mail` checks it, their answers word for word the same. Held by `docsignemailtplsql`.
