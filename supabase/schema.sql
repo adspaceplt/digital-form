@@ -109236,13 +109236,12 @@ comment on column public.templates.voice_set_id is
   'derived: the voice set a voice key names (voice.{set id}), generated from the key';
 create index if not exists templates_voice_set_idx on public.templates (voice_set_id) where voice_set_id is not null;
 
+alter table public.templates drop constraint if exists templates_voice_set_id_fkey;
+alter table public.templates add constraint templates_voice_set_id_fkey
+  foreign key (voice_set_id) references public.voice_sets (id) on delete restrict not valid;
+
 do $vsk$
 begin
-  if not exists (select 1 from pg_constraint c where c.conname = 'templates_voice_set_id_fkey'
-                  and c.conrelid = 'public.templates'::regclass) then
-    alter table public.templates add constraint templates_voice_set_id_fkey
-      foreign key (voice_set_id) references public.voice_sets (id) on delete restrict not valid;
-  end if;
   if not exists (select 1 from public.templates t
                   where t.voice_set_id is not null
                     and not exists (select 1 from public.voice_sets v where v.id = t.voice_set_id)) then
