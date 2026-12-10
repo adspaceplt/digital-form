@@ -24,6 +24,7 @@
       doneTitle: 'Feedback received', doneText: AGENCY.trading_name + ' appreciates the time you have taken to share your feedback.',
       usedTitle: 'Already submitted', usedText: 'This feedback was submitted on {d}.',
       closedTitle: 'Request closed', closedText: 'Please contact your ' + AGENCY.trading_name + ' account manager.',
+      teamTitle: 'Signed in as a colleague', teamText: 'Only the client can submit this feedback. Please send the link to the client.',
       website: 'Visit website', fbSent: 'Feedback submitted', yourFeedback: 'Your feedback', follow: 'Follow ' + AGENCY.trading_name
     },
     zh: {
@@ -31,6 +32,7 @@
       doneTitle: '已收到您的反馈', doneText: '感谢您抽出宝贵时间提供反馈。',
       usedTitle: '已提交', usedText: '此反馈已于{d}提交。',
       closedTitle: '请求已关闭', closedText: '请联系您的 ' + AGENCY.trading_name + ' 客户经理。',
+      teamTitle: '您已以同事身份登录', teamText: '此反馈只能由客户提交。请将链接发送给客户。',
       website: '访问网站', fbSent: '反馈已提交', yourFeedback: '您的反馈', follow: '关注 ' + AGENCY.trading_name
     }
   });
@@ -93,6 +95,7 @@
     if (state === 'bad') { cover('', w.notFound, w.notFoundText); return; }
     if (state === 'fail') { cover('', w.failTitle, w.failText); return; }
     if (state === 'closed') { cover('archive', w.closedTitle, w.closedText, websiteAct()); return; }
+    if (state === 'colleague') { cover('', w.teamTitle, w.teamText); return; }
     if (state === 'answered') {
       cover('done', w.usedTitle, answeredAt ? f(w.usedText, { d: day(answeredAt) }) : '',
         (reqRef ? '<p class="rcv-ref rcv-req">' + esc(refWord() + ' ' + reqRef) + '</p>' : '') + websiteAct());
@@ -117,6 +120,8 @@
       if (r.error) throw r.error;
       if (d.error === 'answered') { state = 'answered'; answeredAt = d.answered_at; reqRef = d.request_ref || ''; paint(); return; }
       if (d.error === 'closed') { state = 'closed'; paint(); return; }
+      /* A colleague signed in answers nothing: the client's rating is theirs. */
+      if (d.error === 'colleague') { state = 'colleague'; paint(); return; }
       if (d.error === 'not_found') { state = 'bad'; paint(); return; }
       if ((d.error === 'required' || d.error === 'bad-score' || d.error === 'too-long') && d.key) {
         F.check($('fbForm'), info.questions, answers, lang);

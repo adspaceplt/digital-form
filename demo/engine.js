@@ -48,7 +48,7 @@
     supplier_forms: 'id supplier_id access_key created_at created_by expires_at voided_at submitted_at answers used_at used_by purpose',
     quotations: 'id ref client_id brand version version_id selection lines totals status source issued_at valid_until made_by made_by_id submitted_by_id contact access_key requested_at idem removed_at removed_by proceed_at proceed_due proceed_start proceed_decider proceed_reminded_at replaces no_contact_at no_contact_by released_at released_by reply_due review_reminded_at signed_at signed submitted_at submitted_by reviewer_id reviewer_name reviewed_at reviewed_by reviewed_role returned_at return_note returned_by sign_history sent_out_at seal_key seal_sha seal_pages_sha sealed_at sealed_by declined_at decline_reason withdrawn_at withdrawn_on withdrawn_reason withdrawn_by withdrawn_lines doc_code commence_on confirmed_by_id details_asked_by_id no_contact_by_id released_by_id removed_by_id returned_by_id reviewed_by_id sealed_by_id withdrawn_by_id revision revised_at merged_into',
     client_touches: 'id client_id kind happened_at by_whom contact_name summary next_action next_at created_at archived_at done_at updated_at meet_at meet_minutes meet_link meet_event_id by_whom_id',
-    clients: 'id name logo_url access_token passcode active created_at drive_folder handle_ig handle_fb handle_tiktok handle_xhs stage industry industry_id owner owner_id market sst_applies company_no sst_no billing_address website source brand_notes updated_at legal_name company_no_old tin bill_contact bill_contact_email bill_contact_phone finance_email phone social_ig social_fb social_tiktok social_xhs review_hidden deal_value deal_note bill_contact_id slug stage_since stage_log commence client_code moved_token stage_reason stage_note white_label report_logo script_key brief restricted_platform restricted_since restricted_note vic_at vic_by vic_note bill_sgd sales_by owner_id commence_on portal_kept_at portal_kept_by stage_next stage_next_on stage_next_reason stage_next_note is_test',
+    clients: 'id name logo_url access_token passcode active created_at drive_folder handle_ig handle_fb handle_tiktok handle_xhs stage industry industry_id owner owner_id market sst_applies company_no sst_no billing_address website source brand_notes updated_at legal_name company_no_old tin finance_email phone social_ig social_fb social_tiktok social_xhs review_hidden deal_value deal_note bill_contact_id slug stage_since stage_log commence client_code moved_token stage_reason stage_note white_label report_logo script_key brief restricted_platform restricted_since restricted_note vic_at vic_by vic_note bill_sgd sales_by owner_id commence_on portal_kept_at portal_kept_by stage_next stage_next_on stage_next_reason stage_next_note is_test',
     creator_profile_changes: 'id creator_id source actor before after restored_from created_at actor_id',
     creator_profiles: 'id creator_id platform url handle created_at',
     creators: 'id name followers cost_rate client_rate industries notes active created_by created_at updated_at access_code code_issued_at whatsapp creator_code inactive_reason created_by_id',
@@ -1396,7 +1396,7 @@
   var REVIEW_COLS = ['handle_ig', 'handle_fb', 'handle_tiktok', 'handle_xhs', 'logo_url', 'passcode',
     'access_token', 'review_hidden', 'drive_folder', 'updated_at'];
   var BILL_COLS = ['legal_name', 'company_no', 'company_no_old', 'tin', 'sst_no', 'bill_contact_id',
-    'bill_contact', 'bill_contact_email', 'bill_contact_phone', 'finance_email', 'billing_address'];
+    'finance_email', 'billing_address'];
   function billAsked(cols) {
     var want = String(cols || '*').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     return !want.length || want.some(function (k) { return k === '*' || BILL_COLS.indexOf(k) > -1; });
@@ -3325,7 +3325,8 @@ function cardSlugFree(name, self, email) {
       if (!me || !regMay('hr', 'work')) return { error: 'denied' };
       var nrec = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {};
       var nv = String((nrec.data || {}).nric || '').trim();
-      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
+      var nmay = opsAllowed('team.personnel', 'work');
+      return { ok: true, held: nmay && Boolean(nv), ends: nmay && nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
     }
     if (name === 'doc_template_issue') {
       if (!me) return { error: 'denied' };
@@ -3346,7 +3347,8 @@ function cardSlugFree(name, self, email) {
       var nric0 = '';
       if (mb0) {
         nric0 = String((a.p_values || {}).nric || '').replace(/\s/g, '').toUpperCase();
-        if (!nric0) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
+
+        if (!nric0 && opsAllowed('team.personnel', 'work')) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
         if (!nric0) return { error: 'no-nric' };
         if (/^\d{6}-?\d{2}-?\d{4}$/.test(nric0)) nric0 = nric0.replace(/^(\d{6})-?(\d{2})-?(\d{4})$/, '$1-$2-$3');
         else if (!/^[A-Z][A-Z0-9]{5,14}$/.test(nric0)) return { error: 'bad-nric' };
@@ -7661,6 +7663,8 @@ function cardSlugFree(name, self, email) {
     if (!m || moduleOn(m)) return null;
     return name === 'handbook_due' ? { ok: true, due: [] } : { error: 'module-off' };
   }
+
+  function qsFigures(q) { return q ? JSON.stringify([q.lines || null, q.totals || null, q.valid_until || null]) : null; }
   function opsAllowed(key, level) {
     if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
@@ -16215,6 +16219,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return t.until ? { locked: left() } : {};
     }
     if (name === 'reset_creator_code') {
+      if (!opsMe() || !opsAllowed('campaigns.creators', 'work')) return Promise.resolve({ data: { error: 'not-allowed' }, error: null });
       var cc = DB.creators.filter(function (c) { return c.id === args.p_creator; })[0];
       if (!cc) return Promise.resolve({ data: { error: 'not-found' }, error: null });
       var alpha = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', out = '';
@@ -16297,7 +16302,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (/^creator_sheet_/.test(name)) {
       var csA = args || {}, csOut;
-      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: '1UDXqCkUZQ-cyfB5j7dEvf2p7fmJZeIYZiWL6_byi-HA', tab: null };
+      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: 'SHEET_ID_EXAMPLE_0000000000000000000000', tab: null };
       DB.creator_sheet_rows = DB.creator_sheet_rows || [];
       var csS = DB.creator_sheet_settings;
       if (name === 'creator_sheet_claim' || name === 'creator_sheet_done') return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for function ' + name } });
@@ -17138,6 +17143,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return fbOk({ kind: fr.kind, client: fcl.name, requested_at: fr.created_at, manager: fr.manager_name, lang: fct.lang || 'en',
             questions: fbQs(fr.kind, fr.manager_name) });
         }
+
+        if (opsMe()) return fbNo('colleague');
         var fa = args.p_answers || {}, ld = fbLead(fr.kind), lv = fa[ld.key];
         if (lv == null || !/^[0-9]{1,2}$/.test(String(lv))) return fbNo('required', { key: ld.key });
         lv = Number(lv);
@@ -19034,6 +19041,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       if (name === 'quote_sign_code') {
         var scq = qsByKey(args.p_key);
+        if (scq) { var scs = qsShown(scq); if (scs && args.p_payload && 'figures' in args.p_payload && args.p_payload.figures !== qsFigures(scs)) return qtOk({ error: 'changed' }); }
         if (!scq) return qtOk({ error: 'not-found' });
         var sco = qsOpen(scq);
         if (sco.error) return qtOk({ error: sco.error });
@@ -19049,7 +19057,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var scIp = window.__callerIp || null;
         if (scIp && DB.quote_sign_codes.filter(function (r) { return r.caller_ip === scIp && new Date(r.created_at).getTime() > hour; }).length >= 10) return qtOk({ error: 'too-many' });
         var code = String(100000 + Math.floor(Math.random() * 900000));
-        DB.quote_sign_codes.push({ id: nid('sc'), quotation_id: sco.q.id, code: code, email: c2.contact.email, tries: 0, used_at: null, caller_ip: scIp,
+        DB.quote_sign_codes.push({ id: nid('sc'), quotation_id: sco.q.id, code: code, email: c2.contact.email, tries: 0, used_at: null, caller_ip: scIp, figures: qsFigures(sco.q),
           created_at: qtNow.toISOString(), expires_at: new Date(qtNow.getTime() + 15 * 60e3).toISOString(),
           payload: { company: c1.company, contact: c2.contact, signer: c3.signer, signature: c3.signature, device: sealDevice(pl.device) } });
 
@@ -19070,6 +19078,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var sfr = (DB.quote_sign_codes || []).filter(function (r) { return r.quotation_id === sfo.q.id && !r.used_at; })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
         if (!sfr) return qtOk({ error: 'no-code' });
+
+        if (sfr.figures !== qsFigures(sfo.q)) { sfr.used_at = qtNow.toISOString(); return qtOk({ error: 'changed' }); }
         if (new Date(sfr.expires_at) <= qtNow) return qtOk({ error: 'code-expired' });
         if (sfr.tries >= 5) return qtOk({ error: 'locked' });
         if (String(args.p_code || '').replace(/\s+/g, '') !== sfr.code) { sfr.tries++; return qtOk({ error: 'wrong', left: Math.max(0, 5 - sfr.tries) }); }
@@ -19483,7 +19493,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
             fx_sgd: !wUnsent && !wHeld && wqc && wqc.market === 'SG' && (wsh.totals || {}).currency !== 'SGD'
               ? (Number(appSet('fx_sgd', new Date(Date.parse(wsh.issued_at) + 8 * 3600e3).toISOString().slice(0, 10))) || null) : null,
             valid_until: wUnsent ? null : wsh.valid_until, lines: wUnsent ? null : wsh.lines,
-            totals: wUnsent ? null : wsh.totals, reply_due: wstage === 'review' ? wsh.reply_due : null, selection: wq.selection,
+            totals: wUnsent ? null : wsh.totals,
+
+            figures: wUnsent ? null : qsFigures(wsh), reply_due: wstage === 'review' ? wsh.reply_due : null, selection: wq.selection,
             details_at: wstage === 'review' ? wsh.details_at || null : null,
             ask: wstage === 'details' ? (function () {
               var fl = (wsh.details_ask || {}).fields || [], k = wsh.contact || {}, kn = {}, put = function (g, keys) { if (fl.indexOf(g) >= 0) keys.forEach(function (x) { if (k[x] != null) kn[x] = k[x]; }); };
@@ -20738,7 +20750,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!sendOk('whatsapp')) return false;
         if (purpose === 'report') return opsAllowed('reports', 'view');
         if (purpose === 'feedback') return opsAllowed('clients', 'view');
-        if (purpose === 'creator') return opsAllowed('campaigns', 'view');
+        if (purpose === 'creator') return opsAllowed('campaigns', 'view') && opsAllowed('campaigns.creators', 'view');
         if (purpose === 'approval') return kind === 'contact' &&
           (opsAllowed('review.sets', 'view') || opsAllowed('campaigns.campaigns', 'view'));
         if (purpose === 'quotation') return kind === 'contact' && opsAllowed('clients.quotes', 'view');
@@ -20818,7 +20830,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
                    to_number: '', client_id: w.client_id || null, client: c ? c.name : null, state: 'copied', error: null,
                    created_at: w.created_at, sent_at: w.created_at, created_by: t ? t.name : null, delivered_at: null, read_at: null, failed_at: null,
                    fail_code: null, fail_title: null, ref_kind: w.feedback_id ? 'feedback' : w.quotation_id ? 'quotation' : null,
-                   ref_id: w.feedback_id || w.quotation_id || null, by_hand: true, body: w.body };
+                   ref_id: w.feedback_id || w.quotation_id || null, by_hand: true,
+
+                   body: ['feedback', 'details', 'details_form'].indexOf(w.purpose) < 0
+                     || (w.purpose === 'feedback' && opsAllowed('clients', 'work') && w.client_id && scopeSeen(w.client_id, 'work'))
+                     || (w.purpose === 'details_form' && opsAllowed('clients.billing', 'work') && w.client_id && scopeSeen(w.client_id, 'work'))
+                     || (w.purpose === 'details' && opsAllowed('clients.quotes', 'work') && (!w.client_id || scopeSeen(w.client_id, 'work')))
+                     ? w.body : String(w.body || '').replace(/(https?:\/\/)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}\/\S*/g, '[Link not shown]') };
         })).sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); }).slice(0, 2000);
         var wmSent = DB.wa_outbox.filter(function (o) { return wmIn(o) && o.state === 'sent' && !o.failed_at; });
         var wmCount = function (c) { return wmSent.filter(function (o) { return o.category === c; }).length; };
@@ -21107,12 +21125,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var dn = function (v) { v = v == null ? '' : String(v).trim(); return v || null; };
           var dks = (DB.client_contacts || []).filter(function (k) { return k.client_id === dcl.id && !k.archived_at; });
           var dbk = dks.filter(function (k) { return dcl.bill_contact_id && k.id === dcl.bill_contact_id; })[0], dc = {};
-          if (!dbk && dn((dcl.bill_contact || '') + (dcl.bill_contact_phone || '') + (dcl.bill_contact_email || ''))) dc = { name: dcl.bill_contact, phone: dcl.bill_contact_phone, email: dcl.bill_contact_email };
-          else {
-            dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
-            if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
-              phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
-          }
+          dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
+          if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
+            phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
           var dq = ((DB.quotations || []).filter(function (q) { return q.client_id === dcl.id && q.source === 'website' && !q.removed_at && q.contact; })
             .sort(function (x, y) { return String(y.issued_at || '').localeCompare(String(x.issued_at || '')); })[0] || {}).contact || {};
           var dpre = { legal_name: dn(dcl.legal_name) || dn(dq.legal), company_no: dn(dcl.company_no) || dn(dq.brn), company_no_old: dn(dcl.company_no_old),

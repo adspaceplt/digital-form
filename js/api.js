@@ -299,7 +299,7 @@
     'review_hidden, deal_value, deal_note, commence, slug, stage_since, stage_log, client_code, bill_sgd, sales_by, ' +
     'stage_next, stage_next_on, stage_next_reason, stage_next_note, is_test';
   const BILL_COLS = ['legal_name', 'company_no', 'company_no_old', 'tin', 'sst_no', 'bill_contact_id',
-    'bill_contact', 'bill_contact_email', 'bill_contact_phone', 'finance_email', 'billing_address'];
+    'finance_email', 'billing_address'];
   /* Billing by client id: { id: row }. A row carries `missing`, the
      required fields left blank, even where the values are withheld, so the
      Active gate still names them. A refusal answers {}, never a second

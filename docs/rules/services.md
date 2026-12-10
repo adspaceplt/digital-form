@@ -522,7 +522,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   once the row is held; the record keeps `in_contacts`, the check reading
   Not in Contacts where the code went elsewhere; the record prefills its own
   link alone (a team's quotation, or the website quotation that made the
-  lead), nothing once closed or expired.
+  lead), nothing once closed or expired. A quotation is signed only at the
+  figures its link showed: the read answers their stamp (`figures`,
+  `quote_figures` of lines, totals and valid until), the page sends it with
+  the code request, the code is bound to it (`quote_sign_codes.figures`), a
+  change of figures voids every unused code (`quote_sign_codes_void`), and
+  the finish refuses `changed`, said on /quote/ as This quotation has been
+  updated. Please review it and sign again. over the figures read again
+  (SECURITY MEDIUMS D, 2026-12-10; `securitydsql`, `quotesite`).
   `quote_sign_codes` has RLS on, no policy, no grant. A team's quotation
   is sent to sign by the approved `quote_ready` WhatsApp (Send link on
   WhatsApp in its ⋯, while unsigned and valid; `quotation_resend`, its

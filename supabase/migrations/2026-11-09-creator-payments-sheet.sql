@@ -34,7 +34,7 @@ create table if not exists public.creator_sheet_settings (
 alter table public.creator_sheet_settings enable row level security;
 revoke all on table public.creator_sheet_settings from public, anon, authenticated;
 insert into public.creator_sheet_settings (id, on_send, spreadsheet_id)
-values (1, true, '1UDXqCkUZQ-cyfB5j7dEvf2p7fmJZeIYZiWL6_byi-HA')
+values (1, true, null)
 on conflict (id) do nothing;
 
 create table if not exists public.creator_sheet_rows (
