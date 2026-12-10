@@ -13167,6 +13167,9 @@ Audit 2 (T3, X3) found a document type's words in three places: `doc_types` (tit
 ### 2026-12-11 · Polymorphic keys (audit 2, release 17b)
 
 Audit 2 (F1) listed sixteen ids naming a record of one of several kinds by a kind and a bare uuid. The Bukku family went in 17a. Of the rest, only a task's link to a record (`ops_task_links`: a campaign or a content set) is a live link: it takes `campaign_id` and `batch_id`, generated from (ref_type, ref_id), each with its key on delete cascade (a link to a record gone opens nothing), validated where none names a record gone. Every other one is a record kept past what it names, or a message's subject, so it takes no key and its column says `history:`. `signing_steps.doc_id` was planned for a key; live, two quotations' signing trails stand after the quotation was deleted, so a key would either delete a trail or refuse the delete; it is history. `ops_tasks.source_id` holds no row live. `mail_queue.log_id` is settled with the one mail log (release 18). `polykeyssql`.
+### 2026-12-11 · Bukku contacts (audit 2, release 17c)
+
+Audit 2 (F3) found one Bukku contact id in six tables with nothing holding it once, and Bukku's document ids unmarked. `bukku_contacts` holds each contact id once (`external:`; 0 is a document with no contact), backfilled from the six tables (live: 339); each `contact_id` holds a key to it, validated. The audit asked for bukku-sync's upsert to keep it; a trigger on each table (`bukku_contact_seen`) files a new id before its row instead, so no edge function or writer changed. Bukku's document ids say `external:` with no key to `bukku_docs`, a sync's cache; `campaigns.bukku_invoice_id` is unique, as `bukku_take_invoice` already refused a second campaign; the quotation's and the tax code's already were; a payment may retry one invoice, so `pos_payments.invoice_doc_id` stays shared (`bukkucontactssql`).
 
 ### 2026-12-11 · Voice set keys (audit 2, release 15.3)
 
