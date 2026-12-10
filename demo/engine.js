@@ -2726,7 +2726,8 @@
     sessSeq += 1;
 
     var sid = window.__sessionMine || ('5e55' + ('0000' + sessSeq).slice(-4) + '-0000-4000-8000-' + ('000000000000' + Date.now()).slice(-12));
-    var claims = btoa(JSON.stringify({ sub: uidOf(email), session_id: sid })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+
+    var claims = btoa(JSON.stringify({ sub: uidOf(email), session_id: sid, amr: amr || [] })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
     var s = { user: { id: uidOf(email), email: email }, amr: amr || [], access_token: 'eyJhbGciOiJIUzI1NiJ9.' + claims + '.at-' + sessSeq, refresh_token: 'rt-' + sessSeq };
     SESS[s.refresh_token] = s;
     return s;
@@ -14600,17 +14601,26 @@ function opsCodeRange(cid, period, ty, src, seq) {
           .map(function (x) { return { id: x.id, device: x.device, created_at: x.created_at, last_at: x.last_at, mine: x.id === window.__sessionMine }; }))) }, error: null });
       }
       var ssMe = opsMe();
+      var ssGone = function () {
+        var had = (DB.passkeys || []).length;
+        DB.passkeys = (DB.passkeys || []).filter(function (x) { return String(x.owner || '').toLowerCase() !== ssKey; });
+        var n = had - DB.passkeys.length;
+        if (n) window.__persist();
+        return n;
+      };
 
       if (name === 'team_sessions_end_all') {
         if (!ssMe) return ssNo('denied');
         if (ssMe.id === ssRow.id || String(ssMe.email || '').toLowerCase() === ssKey) return ssNo('own-account');
         if (ssRow.system) return ssNo('system-account');
         if (ssRow.is_admin && !ssMe.is_admin) return ssNo('admin-only');
-        if (!ssList.length) return ssNo('none');
+
+        var ssPk = ssGone();
+        if (!ssList.length && !ssPk) return ssNo('none');
         ssAll[ssKey] = [];
         DB.activity_log.push({ id: nid('a'), actor: ssMe.name, action: 'team.changed', subject: 'Signed-in devices',
-          detail: ssRow.name + ' was signed out on ' + ssList.length + (ssList.length === 1 ? ' device.' : ' devices.'), created_at: new Date().toISOString() });
-        return Promise.resolve({ data: { ok: true, ended: ssList.length }, error: null });
+          detail: ssRow.name + ' was signed out on ' + ssList.length + (ssList.length === 1 ? ' device' : ' devices') + (ssPk ? ', and their passkeys were removed.' : '.'), created_at: new Date().toISOString() });
+        return Promise.resolve({ data: { ok: true, ended: ssList.length, passkeys: ssPk }, error: null });
       }
       if (ssRow.system && (!ssMe || ssMe.id !== ssRow.id)) return ssNo('system-account');
 
@@ -14619,9 +14629,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var ssHit = ssList.filter(function (x) { return x.id === args.p_session; })[0];
       if (!ssHit) return ssNo('not-found');
       ssAll[ssKey] = ssList.filter(function (x) { return x !== ssHit; });
+      var ssPk1 = ssGone();
       DB.activity_log.push({ id: nid('a'), actor: ssMe.name, action: 'team.changed', subject: 'Signed-in devices',
-        detail: ssRow.name + ' was signed out on ' + ssHit.device + ' (' + String(ssHit.id).slice(0, 6) + ').', created_at: new Date().toISOString() });
-      return Promise.resolve({ data: { ok: true }, error: null });
+        detail: ssRow.name + ' was signed out on ' + ssHit.device + ' (' + String(ssHit.id).slice(0, 6) + ')' + (ssPk1 ? ', and their passkeys were removed.' : '.'), created_at: new Date().toISOString() });
+      return Promise.resolve({ data: { ok: true, passkeys: ssPk1 }, error: null });
     }
 
     if (name === 'client_entities_removed' || name === 'client_entity_delete') {
