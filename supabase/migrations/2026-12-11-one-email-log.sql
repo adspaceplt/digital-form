@@ -115,8 +115,8 @@ as $$
                  when p_section = 'team' then r ->> 'audience' else r ->> 'kind' end,
     'sent_by_id', r -> 'sent_by',
     'extra', case p_section
-      when 'team' then jsonb_strip_nulls(jsonb_build_object('attachment', r -> 'attachment', 'finance', r -> 'finance'))
-      when 'invoice' then jsonb_strip_nulls(jsonb_build_object('bukku_contact', r -> 'bukku_contact', 'client_name', r -> 'client_name', 'invoices', r -> 'invoices'))
+      when 'team' then (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(jsonb_build_object('attachment', r -> 'attachment', 'finance', r -> 'finance')) e where e.value <> 'null'::jsonb)
+      when 'invoice' then (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(jsonb_build_object('bukku_contact', r -> 'bukku_contact', 'client_name', r -> 'client_name', 'invoices', r -> 'invoices')) e where e.value <> 'null'::jsonb)
       else '{}'::jsonb end));
 $$;
 revoke all on function public.email_log_from(text, jsonb) from public, anon, authenticated;
