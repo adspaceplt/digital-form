@@ -24,7 +24,7 @@
       doneTitle: 'Feedback received', doneText: AGENCY.trading_name + ' appreciates the time you have taken to share your feedback.',
       usedTitle: 'Already submitted', usedText: 'This feedback was submitted on {d}.',
       closedTitle: 'Request closed', closedText: 'Please contact your ' + AGENCY.trading_name + ' account manager.',
-      teamTitle: 'Signed in as a colleague', teamText: 'Only the client can submit this feedback. Send them the link.',
+      teamTitle: 'Signed in as a colleague', teamText: 'Only the client can submit this feedback. Please send the link to the client.',
       website: 'Visit website', fbSent: 'Feedback submitted', yourFeedback: 'Your feedback', follow: 'Follow ' + AGENCY.trading_name
     },
     zh: {

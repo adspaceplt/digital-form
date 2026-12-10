@@ -30,3 +30,9 @@ single quiet run cannot clear it; the day's full gate reads each again.
   8:00am to 10:00pm…" fail after the day's last slot (10:00pm) and pass
   earlier the same day. The suite reads the real clock; its cause is in the
   suite, not the page.
+- 2026-12-10 (MYT), `ops` (Security mediums C's run, and again on main at
+  7c8605a): "a post with only its post date is made…" and "a date typed
+  stands…" answer `no-tasks`; a later run of the same commit passed both.
+  Not reached by that release (it touches no My Work function); its cause,
+  a run-order or clock dependence in the suite or the post's template, is to
+  be found.
