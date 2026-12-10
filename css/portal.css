@@ -2875,9 +2875,11 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
 }
 .cs-main > .actstrip[hidden] { display: none; }
 /* As many columns as hold a card whole (its name, its links and Mark as
-   backup at the button's own size): two at a desk, one beside the cart on a
-   tablet, never a card narrower than its button (QR, 10 Dec, ~700px). */
-.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 12px; }
+   backup at the button's own size): two at a desk and on a tablet, one on a
+   phone, never a card narrower than its button (QR, 10 Dec, ~700px). Each
+   card is as tall as what it holds: a one-platform card beside a
+   four-platform one stood empty under its links (QR, 10 Dec). */
+.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 12px; align-items: start; }
 .cs-empty { grid-column: 1 / -1; margin: 0; padding: 16px 0; font-size: 14px; color: var(--ink-mute); }
 
 .cs-card {
@@ -2951,8 +2953,10 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
 .cs-totals .is-total { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .cs-submit { width: 100%; }
 
-/* The cart on a phone: a bar at the foot, above the safe area; its two
-   acts ordinary buttons at the control's height, equal halves. */
+/* The cart below a desk (a phone and a tablet alike; QR, 10 Dec: half a
+   tablet's width for a count and a total): a bar at the foot, above the
+   safe area, opening the cart as a sheet; its two acts ordinary buttons at
+   the control's height, equal halves. The creators take the full width. */
 .cs-bar { display: none; }
 .cs-cartsheet .sheet-body { padding-bottom: 0; }
 .cs-cart.is-sheet { position: static; padding: 0 0 18px; background: none; }
@@ -2962,7 +2966,10 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   .cs-fact-ic { width: 28px; height: 28px; }
   .cs-fact-ic .ic { width: 14px; height: 14px; }
   .cs-facts dt { font-size: 14px; font-weight: 400; color: var(--ink-soft); }
-  .cs-body { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+  .cs-body { margin-top: 16px; }
+}
+@media (max-width: 1023px) {
+  .cs-body { grid-template-columns: minmax(0, 1fr); }
   .cs-body > .cs-cart { display: none; }
   .cs-bar:not([hidden]) {
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-bar);
