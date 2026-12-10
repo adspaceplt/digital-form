@@ -1,4 +1,4 @@
-<!-- triggers: js/api.js js/money.js js/acts.js js/clock.js js/otp.js js/copy.js js/icons.js js/words.js js/captcha.js js/decide.js js/swipe.js js/chart.js js/tpl.js supabase/functions/_shared/prompts.ts -->
+<!-- triggers: js/api.js js/money.js js/acts.js js/clock.js js/otp.js js/copy.js js/icons.js js/qr.js js/words.js js/captcha.js js/decide.js js/swipe.js js/chart.js js/tpl.js supabase/functions/_shared/prompts.ts -->
 # Shared mechanisms
 
 Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is the one copy of its mechanism: no page keeps its own.
@@ -381,3 +381,14 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   else English; a colleague reads all three, a portal client `ad-report`
   alone), a refused read never kept and never drawn as blanks.
 - Every cell a spreadsheet opens (a CSV download, a copy for payroll) passes `ADspaceAdmin.cell` (`js/admin.js`, the console's alone; tab and line breaks as a space, a value starting a formula led by a quote) and a CSV row `ADspaceAdmin.csvRow`: one copy (Outstation's trips, Assets' deductions; SECURITY LOWS H, 2026-12-10).
+- `js/qr.js` (`ADspaceQR`, KEYS AND LIBRARIES, 2026-12-10) is the one QR
+  code maker: `draw(box, text, size, o)` paints one image, `modules(text,
+  level)` answers the grid a PDF draws as squares (the sealed Record page,
+  the equipment sheet, the Christmas board). It runs qrcode-generator 2.0.4
+  (jsDelivr, pinned by hash beside it on every page that draws a code),
+  UTF-8, the smallest grid that holds the text at M (H for a short link's
+  code and the review page's); no page calls the library itself
+  (`tests/qrlibs.js`). /scan/'s camera reader stays jsQR 1.4.0 and every
+  PDF pdf-lib 1.17.1 with @pdf-lib/fontkit 1.1.1, each pinned by hash, until
+  a maintained replacement passes the same measures (`docs/DECISIONS.md`,
+  2026-12-11).

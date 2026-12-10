@@ -9912,18 +9912,13 @@
     return Array.from(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
 
-  /* Draws into a fresh element every time. qrcodejs appends rather than
-     replaces, so reusing a node stacks images on top of each other. */
+  /* Drawn by the one QR maker (js/qr.js), which empties the box first. */
   function drawQr(box, text, size) {
-    box.innerHTML = '';
-    if (!window.QRCode) {
+    if (!window.ADspaceQR || !window.ADspaceQR.ready()) {
       box.innerHTML = '<span class="muted">QR codes could not be loaded. Refresh the page.</span>';
       return;
     }
-    new window.QRCode(box, {
-      text: text, width: size, height: size,
-      correctLevel: window.QRCode.CorrectLevel.H
-    });
+    window.ADspaceQR.draw(box, text, size, { level: 'H' });
   }
 
   /* Print wants far more than the screen does, so the file is rendered at a

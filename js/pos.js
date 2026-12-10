@@ -527,8 +527,8 @@
   // ---- One link ---------------------------------------------------------------
   function qr(box, url, size) {
     box.innerHTML = '';
-    if (!url || !window.QRCode) return;
-    new window.QRCode(box, { text: url, width: size, height: size, colorDark: '#1a1a1a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+    if (!url || !window.ADspaceQR) return;
+    window.ADspaceQR.draw(box, url, size, { dark: '#1a1a1a', light: '#ffffff' });
   }
   function linkSheet(p, opener) {
     st.open = p;

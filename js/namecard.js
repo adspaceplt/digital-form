@@ -142,9 +142,8 @@
       back.setAttribute('aria-hidden', String(!state.back));
       q('turnword').textContent = state.back ? 'Front' : 'Contact details';
       q('qr').setAttribute('aria-pressed', String(state.qr && !state.back));
-      if (state.qr && !state.back && !q('qrbox').hasChildNodes() && window.QRCode) {
-        new window.QRCode(q('qrbox'), { text: link(key), width: 384, height: 384,
-          colorDark: '#1a1a1a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+      if (state.qr && !state.back && !q('qrbox').hasChildNodes() && window.ADspaceQR) {
+        window.ADspaceQR.draw(q('qrbox'), link(key), 384, { dark: '#1a1a1a', light: '#ffffff' });
       }
     }
     /* The lockup in golden proportion to the card it is on: the wordmark
