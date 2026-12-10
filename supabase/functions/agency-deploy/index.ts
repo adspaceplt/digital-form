@@ -25,6 +25,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors } from '../_shared/cors.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 const WORKFLOW = 'pages.yml';
 
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
 
   const auth = req.headers.get('authorization') || '';
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } }, auth: { persistSession: false } });
   const ok = await db.rpc('agency_deploy_ok');
   if (ok.error || ok.data !== true) return json({ error: 'denied' }, 403);
 

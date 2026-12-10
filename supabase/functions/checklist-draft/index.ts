@@ -38,6 +38,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, zoneDay } from '../_shared/agency.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
    from on or before the day (app_settings_read lists them by key and day).
@@ -150,7 +151,7 @@ Deno.serve(async (req) => {
   };
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   const may = await db.rpc('allowed', { p_section: 'clients.checklists', p_level: 'work' });
   if (may.error || may.data !== true) return json({ error: 'denied' }, 200, origin);
   /* Its prompts from the template store, before a press is counted. */

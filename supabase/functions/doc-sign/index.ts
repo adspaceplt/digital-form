@@ -36,6 +36,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { callerEmail, codeEmail, fileSent, resend, sender } from '../_shared/mail.ts';
 import { renderMail } from '../_shared/mailrender.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -80,7 +81,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'denied' }, 401, origin);
     const id = String(body.document ?? '');
     if (!UUID.test(id)) return json({ error: 'bad-request' }, 400, origin);
-    const asMe = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+    const asMe = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const kind = body.action === 'send' ? 'request' : 'copy';
     /* The email as it will go, before the press (PREVIEW BEFORE SEND,
        2026-12-06): `doc_sign_preview`'s checks and words, the same

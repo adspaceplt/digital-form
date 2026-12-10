@@ -54,7 +54,9 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
   functions: `_shared/prompts.ts`, the one read of their prompts; `script-draft`, `caption-draft`, `report-draft`: `_shared/platforms.ts`, the one read of the platforms; every function a
   browser calls: `_shared/cors.ts`, the one list of origins and the one
   answer's headers, `tests/mailfn.js`; every function acting for one
-  module: `_shared/module.ts`, the switch, `tests/modulefn.js`), and both
+  module: `_shared/module.ts`, the switch, `tests/modulefn.js`; every
+  function making a client with the caller's Authorization:
+  `_shared/caller.ts`, the caller's country, `tests/callerfn.js`), and both
   read back. The function
   setting `PORTAL_ORIGIN` (`https://` and the profile's `portal_domain`) is
   set before the first deploy of a `cors.ts` that reads it (release 9,
