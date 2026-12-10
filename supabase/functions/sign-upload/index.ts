@@ -12,8 +12,8 @@
  * rejects the browser's CORS preflight, which carries no Authorization header,
  * and this function verifies the caller itself below.
  */
-import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { AwsClient } from 'npm:aws4fetch@1.0.20';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { callerPlace } from '../_shared/caller.ts';
 

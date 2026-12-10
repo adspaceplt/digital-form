@@ -50,7 +50,7 @@
  * the database's wake secret (`wake_secret_ok`). A refusal the person can
  * act on answers 200 with { error }.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { isPdf, pdfFrom, namesRef } from '../_shared/pdfref.ts';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';

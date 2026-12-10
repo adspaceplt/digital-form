@@ -27,7 +27,7 @@
  * unknown message and a change that is not a status all answer 200; only a
  * request that is not Meta's is refused.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 function text(body: string, status: number) {

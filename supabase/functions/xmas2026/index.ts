@@ -29,7 +29,7 @@
  * The code is one component (`codeImage`): a QR code opening the drawings
  * can take its place without touching the template.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { esc, resend, sender, fileSent, callerEmail } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl, mailSite } from '../_shared/agency.ts';

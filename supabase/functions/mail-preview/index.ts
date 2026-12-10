@@ -24,7 +24,7 @@
  * checked here (`template_fields_all` as the caller), as the other
  * functions a browser calls are, so the preflight is answered.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { codeEmail } from '../_shared/mail.ts';
 import { renderMail, CREATOR_ACTIONS } from '../_shared/mailrender.ts';

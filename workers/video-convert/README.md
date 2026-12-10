@@ -63,7 +63,7 @@ IAM → Roles → Create role.
 Lambda → Create function.
 
 1. **Author from scratch**, name `adspace-video-convert`, runtime
-   **Node.js 20.x**, architecture arm64. Create.
+   **Node.js 22.x**, architecture arm64. Create.
 2. Code tab: delete the sample file. Create two files, `index.mjs` and
    `logic.mjs`, and paste this folder's files of the same names into them.
    Deploy.
@@ -201,3 +201,11 @@ same name → **Deploy**. Nothing else changes.
 Update of 25 Nov 2026: each job carries an idempotency token made from the
 file's key and its ETag (`ClientRequestToken`), so S3 delivering the same
 upload event twice asks for one job, not two. No new permission is needed.
+
+Update of 10 Dec 2026: the runtime is Node.js 22.x (Node.js 20 reached its
+end of life). The code is unchanged and runs on it with the AWS SDK the
+runtime carries. To move a function made on 20.x: Lambda →
+`adspace-video-convert` → Code tab → Runtime settings → **Edit** → Runtime
+**Node.js 22.x** (architecture stays arm64, handler `index.handler`) →
+**Save**. Then upload one short video through the portal and see its
+`.web.mp4` copy appear beside it within a few minutes.

@@ -47,7 +47,7 @@
  * Secrets: RESEND_API_KEY, plus the platform's SUPABASE_URL and
  * SUPABASE_SERVICE_ROLE_KEY. Verify JWT is off: pg_net calls with no session.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { resend, sender } from '../_shared/mail.ts';
 import { renderMail, CREATOR_ACTIONS as ACTIONS } from '../_shared/mailrender.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';

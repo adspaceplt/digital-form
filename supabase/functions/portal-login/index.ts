@@ -48,7 +48,7 @@
  * without `send` (an open tab from before) makes the login alone, as it
  * always did.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { allowedOrigins, cors, json, portalOrigins } from '../_shared/cors.ts';
 
 /* An email compared as itself, never as a pattern: `_` and `%` in an

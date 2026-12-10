@@ -31,7 +31,7 @@
  * Verify JWT: OFF. The signing page's caller has no account; `send` and
  *          `copy` check the caller themselves.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { callerEmail, codeEmail, fileSent, resend, sender } from '../_shared/mail.ts';

@@ -61,3 +61,9 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
   setting `PORTAL_ORIGIN` (`https://` and the profile's `portal_domain`) is
   set before the first deploy of a `cors.ts` that reads it (release 9,
   2026-11-28): without it every browser call is refused.
+- Every function deploy also sends `supabase/functions/deno.json` and
+  `deno.lock` (named `deno.json` and `deno.lock`, beside the function's
+  folder): the deploy then refuses a package whose integrity differs from
+  the lock's (Dependencies 2, 2026-12-10). A new package or version is
+  locked first (`deno install --frozen=false --entrypoint */index.ts` with
+  Deno 2.1, lock version 4) and the lock committed with it (`tests/fnpins.js`).

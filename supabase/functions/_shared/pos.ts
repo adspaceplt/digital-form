@@ -16,7 +16,7 @@
  * once the signature verifies and HitPay's own record of the request,
  * fetched back here, reads completed. Nothing here trusts a page.
  */
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { resend, sender, fileSent } from './mail.ts';
 import { renderMail } from './mailrender.ts';
 import { agency } from './agency.ts';
