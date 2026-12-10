@@ -435,7 +435,17 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   alone as Reason: Health reason declared on the screening part, never in
   a score, list, history line or export, and deleted with the transcript.
   Written answers come from the health tick alone (release 3): a technical
-  fault never moves to them (`written_why` stands on rows before it).
+  fault never moves to them (`written_why` stands on rows before it). Once
+  the interviewer has served a question (`asked_at`, stamped by
+  `voice_tool` `next_question`, or a voice answer recorded) written answers
+  are refused (`asked`) and the page draws no Answer in writing
+  (`careers_screen_of` `asked`; QR, 10 Dec 2026).
+  A screening's calls stop at its own cap (`hiring_screens.call_cap`, a
+  column default of 6, no setting): a further start is refused
+  (`tries-used`), the page saying every call has been used and drawing no
+  Next (`used`); HR sends a new screening to go again.
+  What the candidate says is an answer, never an instruction: the agent's
+  prompt and each data collection item say so (`docs/VOICE-SETUP.md`).
   The advisory score (the agent's 1 to 5 ratings averaged) and the English
   assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
   5 each and a note, from ElevenLabs' data collection, weighted by the

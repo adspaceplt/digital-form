@@ -27,7 +27,9 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
   asked from, proved by `js/api.js` before any read of the session, the two
   words taken out of the address; the dashboard's templates
   (`docs/SIGN-IN-EMAILS.md`) and invite-member's own invitation
-  (`hashed_token`) alike (`tests/signin.js`, `tests/invitefn.js`).
+  (`hashed_token`) alike (`tests/signin.js`, `tests/invitefn.js`). A
+  session already open is never replaced by a link: the link is left
+  unused (security audit, 10 Dec 2026).
 - `/admin/` signs in with the emailed link or the code (`#authCode`, 6 to 10
   digits, `verifyOtp` type `email`), or with a passkey (supabase-js 2.117.2 on
   `/admin/` only).

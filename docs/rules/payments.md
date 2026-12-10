@@ -5,7 +5,8 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
 
 - Who: Finance access is Clients: Billing at Work, an admin always
   (`pos_may`); every `pos_*` function re-checks it and the client's scope
-  (`client_seen`), never the page alone. `pos_payments` has RLS on, no
+  (`pos_seen`: `client_seen`, and a link naming no client only where
+  every client is seen, `client_scope_free`), never the page alone. `pos_payments` has RLS on, no
   policy, no grant. The page is behind the sign-in gate (`js/gate.js`,
   `docs/rules/security.md`): signed out, the console's sign-in and back;
   below Finance access, the gate's cover titled POS. The page's own
