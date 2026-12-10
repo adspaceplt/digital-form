@@ -13104,3 +13104,8 @@ Nineteen Low findings of the whole-portal audit of 10 Dec (group H) closed in on
 ### 2026-12-10 · Feedback emails on templates (audit 2 release 13.6)
 
 The feedback request emails (Service rating and Performance review, each in English and 中文) move into `templates` as `feedback.<kind>` (subject and message) and `feedback.<kind>.button` (the button's words as body), in `en` and `zh` (`2026-12-10-feedback-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (English alone is saved, as before); `feedback_mail_words`, `feedback_mail_begin` and `feedback_wa_copy` fill and check the version in force; `mail_log` names an older request's subject from it. Held by `feedbackemailtplsql`.
+
+
+### 2026-12-10 · Quote emails on templates (audit 2 release 13.7)
+
+A website request's Ask for details (English and 中文) moves into `templates` as `quote.details` (subject and message) and `quote.details.button` (the button's words as body), in `en` and `zh` (`2026-12-10-quote-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (the button part named Button label, as 13.6); `quote_details_words` fills the version in force. Held by `quoteemailtplsql`.
