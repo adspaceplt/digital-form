@@ -36,7 +36,7 @@
     lockedTitle: 'Link temporarily locked',
     lockedText: 'Several incorrect access codes were entered. Please try again in {wait}.',
     // A connection held after opening links that match nothing (KEY TRIES).
-    keyLockedText: 'Several links that could not be found were opened from this connection. Please try again in {wait}.',
+    keyLockedText: 'Too many invalid links were opened from this network. Please try again in {wait}.',
     waitMinutes: '{n}\u00a0minutes',
     waitMinute: '1\u00a0minute',
     waitHours: '{n}\u00a0hours',
@@ -193,7 +193,7 @@
     passWrong: '访问码不正确，请重新输入。',
     lockedTitle: '链接已暂时锁定',
     lockedText: '访问码多次输入错误。请于{wait}后重试。',
-    keyLockedText: '此网络连接多次打开了无法找到的链接。请于{wait}后重试。',
+    keyLockedText: '此网络打开的无效链接过多。请于{wait}后重试。',
     /* No space between a figure and its Chinese unit (2026-10-20, VER-1). */
     waitMinutes: '{n}分钟',
     waitMinute: '1分钟',

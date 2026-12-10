@@ -104464,7 +104464,7 @@ select public.functions_tidy();
 --     with the old code outlives it.
 --
 -- ORDER: pages first (each says `locked` in words it already has), then
--- this file, then the edge functions `portal-login` and `voice-start` (each
+-- this file, then the edge functions `portal-login`, `voice-start` and `hiring-mail` (each
 -- passes its caller's address). An old open tab meets `locked` as its
 -- general refusal until it reloads. Nothing is half written. Safe to run
 -- twice.
@@ -104480,14 +104480,14 @@ select public.functions_tidy();
 
 create table if not exists public.key_tries (
   scope        text not null,
-  subject      text not null default '',
+  item         text not null default '',
   ip           text not null default '',
   fails        integer not null default 0,
   last_at      timestamptz not null default now(),
   locked_until timestamptz,
   strikes      integer not null default 0,
   struck_until timestamptz,
-  primary key (scope, subject, ip)
+  primary key (scope, item, ip)
 );
 alter table public.key_tries enable row level security;
 revoke all on public.key_tries from public, anon, authenticated;
@@ -104522,15 +104522,15 @@ begin
    where k.ctid in (select x.ctid from public.key_tries x
                      where x.last_at < now() - interval '1 day'
                        and coalesce(x.struck_until, x.last_at) < now() - interval '1 day' limit 50);
-  insert into public.key_tries (scope, subject, ip) values (p_scope, v_sub, v_ip)
-  on conflict (scope, subject, ip) do nothing;
+  insert into public.key_tries (scope, item, ip) values (p_scope, v_sub, v_ip)
+  on conflict (scope, item, ip) do nothing;
   select * into a from public.key_tries k
-   where k.scope = p_scope and k.subject = v_sub and k.ip = v_ip for update;
+   where k.scope = p_scope and k.item = v_sub and k.ip = v_ip for update;
   if p_subject is not null then
-    insert into public.key_tries (scope, subject, ip) values (p_scope, v_sub, '')
-    on conflict (scope, subject, ip) do nothing;
+    insert into public.key_tries (scope, item, ip) values (p_scope, v_sub, '')
+    on conflict (scope, item, ip) do nothing;
     select * into b from public.key_tries k
-     where k.scope = p_scope and k.subject = v_sub and k.ip = '' for update;
+     where k.scope = p_scope and k.item = v_sub and k.ip = '' for update;
   end if;
   if a.locked_until > now() then
     return greatest(1, ceil(extract(epoch from a.locked_until - now()) / 60))::integer;
@@ -104542,7 +104542,7 @@ begin
     -- A right code starts a record's counts again; a key found never does.
     if p_subject is not null and (a.fails > 0 or b.fails > 0) then
       update public.key_tries k set fails = 0, last_at = now()
-       where k.scope = p_scope and k.subject = v_sub and k.ip in (v_ip, '');
+       where k.scope = p_scope and k.item = v_sub and k.ip in (v_ip, '');
     end if;
     return 0;
   end if;
@@ -104563,7 +104563,7 @@ begin
     update public.key_tries k
        set fails = a.fails, last_at = now(), locked_until = a.locked_until,
            strikes = a.strikes, struck_until = a.struck_until
-     where k.scope = a.scope and k.subject = a.subject and k.ip = a.ip;
+     where k.scope = a.scope and k.item = a.item and k.ip = a.ip;
   end loop;
   return v_left;
 end $$;
@@ -106998,7 +106998,7 @@ begin
         when 'hiring_reply_days' then 'Interview reply time'
         when 'session_idle_days' then 'Signed-in devices'
         when 'reveal_seconds' then 'Hidden personal details'
-        when 'key_tries_max' then 'Incorrect links and codes, locked after' when 'key_tries_minutes' then 'Incorrect links and codes, locked for'
+        when 'key_tries_max' then 'Invalid links and codes, locked after' when 'key_tries_minutes' then 'Invalid links and codes, locked for'
         when 'hiring_decision_days' then 'Decision time'
         when 'creator_pay_days_myr' then 'Creator payment in ' || public.agency('currency') when 'creator_pay_days_other' then 'Creator payment in other currencies'
         when 'wa_repeat_hours' then 'WhatsApp sent again'
@@ -107060,7 +107060,7 @@ begin
         when v_k = 'plan_db_mb' then ' MB'
         when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
         when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
-        when v_k = 'key_tries_max' then ' incorrect attempts'
+        when v_k = 'key_tries_max' then ' invalid links or codes'
         when v_k = 'key_tries_minutes' then ' minutes'
         when v_k in ('voice_wrap_s', 'voice_close_s') then ' seconds left'
         when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'

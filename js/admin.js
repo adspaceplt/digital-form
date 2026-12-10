@@ -7445,7 +7445,7 @@
     outstation_remind_hours: [null, '', 'hours without activity'],
     session_idle_days: [null, '', 'days unused', '0 turns this off.'],
     reveal_seconds: [null, '', 'seconds'],
-    key_tries_max: [null, '', 'incorrect attempts'], key_tries_minutes: [null, '', 'minutes'],
+    key_tries_max: [null, '', 'invalid links or codes'], key_tries_minutes: [null, '', 'minutes'],
     leave_notice_days: [null, '', 'days ahead'],
     hiring_invite_days: [null, '', 'days apart'], hiring_reply_days: [null, '', 'days'],
     hiring_decision_days: [null, '', 'working days'], hiring_link_days: [null, '', 'days'], voice_complete_days: [null, '', 'days'],
@@ -7612,8 +7612,8 @@
       ['abroad_remind_hours', 'Reminder every', 'every', 'Overseas approval', 'Reminder every', per('hour')],
       /* A connection that opens links or types codes matching nothing (KEY
          TRIES, 2026-12-10). */
-      ['key_tries_max', 'Locked after', 'ktries', 'Incorrect links and codes', 'Locked after', function (v) { return setPlural(v, 'incorrect attempt', 'incorrect attempts'); }],
-      ['key_tries_minutes', 'Locked for', 'kmins', 'Incorrect links and codes', 'Locked for', per('minute')]] },
+      ['key_tries_max', 'Locked after', 'ktries', 'Invalid links and codes', 'Locked after', function (v) { return setPlural(v, 'invalid link or code', 'invalid links or codes'); }],
+      ['key_tries_minutes', 'Locked for', 'kmins', 'Invalid links and codes', 'Locked for', per('minute')]] },
     /* Hidden personal details (2026-11-25): how long a value shown on an
        employee record stays shown (js/personnel.js). */
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },

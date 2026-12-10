@@ -522,7 +522,7 @@
           meta: num('session_idle_days') == null ? '' : parts([num('session_idle_days') === 0 ? 'Signed in until signed out'
             : 'Signed out after ' + plural(num('session_idle_days'), 'day', 'days') + ' unused']
             .concat(num('abroad_days') == null ? [] : ['Overseas approval up to ' + plural(num('abroad_days'), 'day', 'days')])
-            .concat(num('key_tries_max') == null ? [] : ['Incorrect links and codes locked after ' + plural(num('key_tries_max'), 'attempt', 'attempts')])) },
+            .concat(num('key_tries_max') == null ? [] : ['Locked after ' + plural(num('key_tries_max'), 'invalid link or code', 'invalid links or codes')])) },
         /* Hidden personal details (2026-11-25): a value shown on an
            employee record is hidden again after this long. */
         biz && { id: 'reveal', name: 'Hidden personal details', kind: 'edit',
