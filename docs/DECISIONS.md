@@ -13124,3 +13124,10 @@ A document's request to sign and its signed copy (English) move into `templates`
 ### 2026-12-10 · Team emails on templates (audit 2 release 13.10)
 
 A colleague's Daily and Urgent reminders (English) move into `templates` as `team.digest` and `team.urgent` (subject and message) and `team.digest.button` and `team.urgent.button` (the button's words as body) (`2026-12-10-team-emails-on-templates.sql`). The editor's list and save keep their keys, refusals (the Daily reminder's `{list}` included) and entry (the button part named Button label, as 13.6); `team_mail_claim` fills the version in force, its answer word for word the same. The hotfix that lets the Daily reminder save `{count}` (#1894) stands. Held by `teamemailtplsql`.
+
+
+### 2026-12-10 · Key tries 2 (follow-up to the security audit of 10 Dec)
+
+Guarantee: every way in with a link key counts the keys matching nothing through `key_try`, as the other links do: a quotation's and a signing link's sealed copy (sign-download passes the caller's address), the signing page and its code's link (`doc_sign_read`, `doc_sign_open`), a link from before the short keys (`link_moved`, a short key never looked up), a client's device on a selection link (`push_subscribe`), a namecard (`namecard_get`, only a miss counts, so a card opened by a room on one network is never held) and a Document ID by a link's key (`doc_code_of_key`, under its link's scope) (`2026-12-10-key-tries-2.sql`; `tests/keytries2sql.js`, `tests/keylockpage.js`). The signing page and a namecard say a lock in the shared words (`lockedTitle`, `keyLockedText`).
+Cause: these reads were made before KEY TRIES or beside it, and four were stable, which cannot write a count.
+
