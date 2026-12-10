@@ -1910,10 +1910,13 @@
   if (fromLink && kept.length === 8 && fromLink !== kept) {
     load(kept).then(function (ok) {
       if (!ok) { load(fromLink); return; }
-      var C = window.ADspaceConfirm, name = (feed && feed.creator && feed.creator.name) || '';
-      if (!C) return;
-      C.ask({ title: t().switchTitle, body: t().switchText.replace('{name}', name), go: t().switchGo, cancel: t().cancel },
-        function () { load(fromLink); });
+      /* The question is fetched only when it is asked (`#lazyScripts`). */
+      var name = (feed && feed.creator && feed.creator.name) || '', Ch = window.ADspaceChrome;
+      if (!Ch || !Ch.need) return;
+      Ch.need('confirm').then(function () {
+        window.ADspaceConfirm.ask({ title: t().switchTitle, body: t().switchText.replace('{name}', name), go: t().switchGo, cancel: t().cancel },
+          function () { load(fromLink); });
+      }).catch(function () {});
     });
   } else if (start.length === 8) load(start);
   else { askCode(); if (fromLink) linkWrong(fromLink); }
