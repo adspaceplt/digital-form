@@ -26,13 +26,14 @@
  * address or a number in them is masked. No contact, amount or address.
  *
  * Secrets: ANTHROPIC_API_KEY, WATCH_MODEL (else AGENT_MODEL), plus the
- * platform's SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY.
+ * platform's SUPABASE_URL, the publishable key (`_shared/keys.ts`) and the secret key (`_shared/keys.ts`).
  * Deploy with Verify JWT off, as every console function.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const text = (v: unknown, n: number) => String(v ?? '').replace(/\r/g, '').trim().slice(0, n);
@@ -152,7 +153,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
   const body = await req.json().catch(() => ({}));
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
 
   if (body && body.action === 'drain') {
     const ok = await svc.rpc('wake_secret_ok', { p_given: req.headers.get('x-adspace-wake') || '' });
@@ -170,7 +171,7 @@ Deno.serve(async (req) => {
   }
 
   if (body && body.action === 'refresh') {
-    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
       { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
     const r = await db.rpc('morning_watch_refresh');
     if (r.error) return json({ error: 'needs-update' }, 200, origin);

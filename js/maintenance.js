@@ -51,9 +51,9 @@
        data did not arrive, a library that failed) reaches no database. */
     if (API || window.ADSPACE_DEMO) return Promise.resolve({ error: { message: 'no client' } });
     var cfg = window.ADSPACE_CONFIG || {};
-    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.fetch) return Promise.resolve({ error: { message: 'no client' } });
+    if (!cfg.supabaseUrl || !cfg.supabaseKey || !window.fetch) return Promise.resolve({ error: { message: 'no client' } });
     return fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + name, { method: 'POST',
-      headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json' },
+      headers: { apikey: cfg.supabaseKey, Authorization: 'Bearer ' + cfg.supabaseKey, 'Content-Type': 'application/json' },
       body: JSON.stringify(args || {}) })
       .then(function (r) { return r.json().then(function (d) { return r.ok ? { data: d } : { error: d || { message: String(r.status) } }; }); });
   }

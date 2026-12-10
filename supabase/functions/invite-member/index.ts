@@ -11,7 +11,7 @@
  *
  * Deploy:  supabase functions deploy invite-member
  *
- * Secrets: SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are
+ * Secrets: SUPABASE_URL, the publishable key (`_shared/keys.ts`) and the secret key (`_shared/keys.ts`) are
  * provided by the platform; RESEND_API_KEY sends the invitation to an
  * address that already has a login, from the team's sender (Settings,
  * Messages: Reply-to mailboxes). Every invitation is filed for Messages.
@@ -25,6 +25,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { esc, layout, resend, FONT, sender, fileSent, button as mailButton } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 /* An email compared as itself, never as a pattern: `_` and `%` in an
    address are letters here, not wildcards (audit P2, 2026-10-10). */
@@ -95,7 +96,7 @@ Deno.serve(async (req) => {
   const auth = req.headers.get('Authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
   const asCaller = createClient(
-    Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+    Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } }
   );
   const { data: { user }, error: authErr } = await asCaller.auth.getUser();
@@ -104,7 +105,7 @@ Deno.serve(async (req) => {
   // 2. Are they an active admin? Asked of the database with the service role,
   //    so a row the caller cannot see or forge still decides.
   const admin = createClient(
-    Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    Deno.env.get('SUPABASE_URL')!, secretKey()
   );
   // The caller is the row this login is linked to (ACCESS BY ACCOUNT ID,
   // 2026-11-28), never a row an address names.

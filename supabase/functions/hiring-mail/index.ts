@@ -112,6 +112,7 @@ import { resend, codeEmail, sender, fileSent, callerEmail, callerId, queue } fro
 import { renderMail, candidateLook } from '../_shared/mailrender.ts';
 import { agencyProfile, addressLocal, portalUrl, agencyFields, placeName } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 /* The agency profile (`_shared/agency.ts`), read at each request before any
@@ -240,14 +241,14 @@ async function sendCode(req: Request, b: Record<string, any>, origin: string | n
      request_ip() takes it: a key that matches nothing is counted against
      the person who sent it, never this function's own address, which every
      candidate shares (KEY TRIES, 2026-12-10). */
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   const ip = ipOf(req);
   const relay: Record<string, string> = {};
   if (/^[0-9A-Fa-f.:]{3,45}$/.test(ip)) {
     const { data: rs } = await admin.from('app_secrets').select('value').eq('key', 'ip_relay_secret').maybeSingle();
     if (rs && rs.value) { relay['x-adspace-ip'] = ip; relay['x-adspace-relay'] = String(rs.value); }
   }
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: relay } });
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), { global: { headers: relay } });
   const r = await db.rpc('hiring_doc_code', { p_key: key, p_doc: doc, p_device: String(b.device || '').slice(0, 200), p_ip: ipOf(req) || null });
   const m = r.data as Record<string, any>;
   /* Answered alike whatever befalls (the audit of 2026-11-24): a wrong key
@@ -300,7 +301,7 @@ export function offOf(g: Record<string, any>, tpl: Record<string, any>, kind: st
    2026-11-24): a gate that failed once marked every claimed email failed for
    good, so on a gate error nothing is claimed and the next wake asks again. */
 async function drain(req: Request, origin: string | null): Promise<Response> {
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   const given = req.headers.get('x-adspace-wake') || '';
   const woken = given.length >= 32 ? await db.rpc('wake_secret_ok', { p_given: given }) : null;
   if (!woken || woken.error || woken.data !== true) return json({ error: 'denied' }, 401, origin);
@@ -378,7 +379,7 @@ Deno.serve(async (req) => {
   if (!/^[0-9a-f-]{36}$/.test(id) || !['invite', 'confirm', 'rescheduled', 'held', 'moved', 'cancelled', 'outcome', 'doc', 'confirmed', 'screen'].includes(kind)) return json({ error: 'bad-request' }, 400, origin);
   if (!secret('RESEND_API_KEY')) return json({ error: 'mail-not-set-up' }, 200, origin);
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
   const prep = outcome ? await db.rpc('hiring_outcome_mail_prepare', { p_id: id })
     : isDoc ? await db.rpc('hiring_doc_mail_prepare', { p_doc: id })
@@ -401,7 +402,7 @@ Deno.serve(async (req) => {
   const again = /^[0-9a-f-]{36}$/.test(String(b.againOf || '')) ? String(b.againOf) : '';
   const byHand = Boolean(again) || b.byHand === true || isScreen;
   const tk = templateOf(m);
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), { auth: { persistSession: false } });
   await withRef(svc, m, id);
   /* The candidate's link key is read here as the service role, never
      answered to the colleague's prepare; a preview carries none. */

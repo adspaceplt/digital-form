@@ -54,14 +54,14 @@ email arrives fine but the link drops you on a localhost error page.
 ```js
 window.ADSPACE_CONFIG = {
   supabaseUrl: 'https://xxxxxxxx.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOi...',
+  supabaseKey: 'sb_publishable_...',
   ...
 };
 ```
 
 Commit and push. GitHub Pages redeploys in about a minute.
 
-The anon key is meant to be public. Every table denies anonymous access, and clients only
+The publishable key is meant to be public. Every table denies anonymous access, and clients only
 reach their own content through the token-checked functions in the schema. Never put the
 `service_role` key in this repo.
 

@@ -16,6 +16,7 @@ import { AwsClient } from 'npm:aws4fetch@1.0.20';
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 /* An email compared as itself, never as a pattern: `_` and `%` in an
    address are letters here, not wildcards (audit P2, 2026-10-10). */
@@ -131,7 +132,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
 
   const admin = createClient(
-    Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    Deno.env.get('SUPABASE_URL')!, secretKey()
   );
 
   /* Two callers, one bucket. The console signs in; a creator holds a code and
@@ -155,7 +156,7 @@ Deno.serve(async (req) => {
     if (!/^[A-Z0-9]{8}$/.test(creatorCode)) return json({ error: 'bad_code' }, 400, origin);
     if (!/^[0-9a-f-]{36}$/.test(optionId)) return json({ error: 'bad_option' }, 400, origin);
     asCaller = createClient(
-      Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      Deno.env.get('SUPABASE_URL')!, secretKey(),
       { global: { headers: await callerHeaders(req, admin) } }
     );
     const { data: ok } = await asCaller.rpc('creator_may_upload', {
@@ -170,7 +171,7 @@ Deno.serve(async (req) => {
 
     const supa = createClient(
       Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!,
+      publicKey(),
       { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } }
     );
     const { data: { user }, error: authErr } = await supa.auth.getUser();

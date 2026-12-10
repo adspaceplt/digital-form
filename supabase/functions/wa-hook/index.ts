@@ -20,7 +20,7 @@
  * Secrets: WHATSAPP_VERIFY_TOKEN (any long random string, typed into the
  *          Meta app beside the callback URL), META_APP_SECRET (the app's
  *          secret, already set for Import from Meta), plus the platform's
- *          SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. docs/WHATSAPP-SETUP.md.
+ *          SUPABASE_URL and the secret key (`_shared/keys.ts`). docs/WHATSAPP-SETUP.md.
  *
  * Verify JWT is off: Meta calls with no session. Meta tries a delivery
  * again for a day while it is not answered 200, so a recorded change, an
@@ -28,6 +28,7 @@
  * request that is not Meta's is refused.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
+import { secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 function text(body: string, status: number) {
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
   }
   if (!statuses.length) return text('ok', 200);
 
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   /* A status the database could not take (busy, a dropped connection) is
      answered 500 after the rest are recorded, so Meta sends the event again;
      wa_status_record never steps a status back, so a second delivery of the

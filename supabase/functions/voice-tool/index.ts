@@ -25,7 +25,7 @@
  * call politely, never the database's words.
  *
  * Deploy:  supabase functions deploy voice-tool
- * Secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (the platform's);
+ * Secrets: SUPABASE_URL and the secret key (`_shared/keys.ts`) (the platform's);
  *          ELEVENLABS_TOOL_SECRET (the value of the tools' `x-voice-secret`
  *          header; unset, every call is refused).
  * Verify JWT: OFF. ElevenLabs calls with no session.
@@ -33,6 +33,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, fillAgencyAll } from '../_shared/agency.ts';
+import { secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 function answer(body: unknown, status = 200) {
@@ -63,7 +64,7 @@ Deno.serve(async (req) => {
     args.note = String(body.note || '').slice(0, 4000);
     if (body.rating !== undefined && body.rating !== null && body.rating !== '') args.rating = Number(body.rating);
   }
-  const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const db = createClient(secret('SUPABASE_URL'), secretKey(), { auth: { persistSession: false } });
   const r = await db.rpc('voice_tool', { p_token: String(body.screen_token || ''), p_action: action, p_args: args });
   if (r.error) { console.error('voice-tool: voice_tool failed', r.error.code || ''); return answer({ error: 'failed' }, 500); }
   /* The set's words keep the agency's fields; the agent reads them filled. */

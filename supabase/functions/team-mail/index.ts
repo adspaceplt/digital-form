@@ -21,12 +21,13 @@
  * button opening it.
  *
  * Secrets: RESEND_API_KEY, plus the platform's SUPABASE_URL and
- * SUPABASE_SERVICE_ROLE_KEY. Deploy with Verify JWT off.
+ * the secret key (`_shared/keys.ts`). Deploy with Verify JWT off.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { resend, sender, fileSent } from '../_shared/mail.ts';
 import { renderMail, TEAM_GROUPS as GROUPS, teamHref as href } from '../_shared/mailrender.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
+import { secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const ok = (b: Record<string, unknown>, status = 200) =>
@@ -61,7 +62,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return ok({ error: 'method' }, 405);
   const body = await req.json().catch(() => ({}));
   if (!body || body.action !== 'drain') return ok({ error: 'bad-request' }, 400);
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   const wake = await svc.rpc('wake_secret_ok', { p_given: req.headers.get('x-adspace-wake') || '' });
   if (wake.error || wake.data !== true) return ok({ error: 'denied' }, 401);
   if (!secret('RESEND_API_KEY')) return ok({ error: 'not-set-up' }, 200);
