@@ -122,6 +122,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   press, a hover or the keyboard's focus (`data-gate`, `#gateWhy`,
   `ADspaceAdmin.gateState`), a sheet's own Send alike. A sign-in code, an
   invitation and a verification code are never held by any switch.
+  A send's own switch is one `send_switches` row (`email.candidate.{kind}`,
+  `email.creator.{purpose}`, `sheet.creator_pay`, `whatsapp.{purpose}`;
+  read by `send_on(key, default)`, written by `send_switch_put`, the
+  functions' alone), never a column on its template; a new send seeds its
+  row in the push that builds it (ONE SWITCH PER SEND, 2026-12-11;
+  `tests/sendswitchsql.js`).
 - New email (`#emlNew` on the Email bar, Messages at Work;
   `2026-11-04-new-email.sql` and its SQL Editor part; the user, 2026-11-04):
   `#nemSheet` asks For (Client, Supplier, Other as a segment): a client's
