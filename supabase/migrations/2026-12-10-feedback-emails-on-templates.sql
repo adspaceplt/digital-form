@@ -94,7 +94,7 @@ begin
   if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
   if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
   if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
-  if tb.body is distinct from v_btn then moved := moved || ('Button: ' || coalesce(tb.body, '') || ' → ' || v_btn); end if;
+  if tb.body is distinct from v_btn then moved := moved || ('Button label: ' || coalesce(tb.body, '') || ' → ' || v_btn); end if;
   if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
   insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
                                 created_by_id, published_by_id, published_at)
