@@ -349,9 +349,13 @@
           SCAN_THUMB.forEach(function (s) { svg(s[0], tx, tTop, 1, s[1] ? pn[s[1]] : null, pn[s[2]], s[3]); });
         } else {
           var chopW = p.chop ? 38 + 10 : 0, sw = inner - 20 - chopW, sig = p.signature;
-          if (sig && sig.type === 'drawn' && /^[MLQCZmlqcz0-9 .,-]+$/.test(String(sig.path || ''))) {
+          if (sig && sig.type === 'drawn' && window.ADspaceSeal.sigPath(sig.path)) {
             var sc = Math.min(sw / 300, (T.marksH - 8) / 100);
-            svg(sig.path, xi + 10, yy - (T.marksH - 100 * sc) / 2, sc, null, pn.strong, 1.4 / sc);
+            if (draw) {
+              var so = { x: xi + 10, y: yy - (T.marksH - 100 * sc) / 2, scale: sc, borderColor: pn.strong, borderWidth: 1.4 / sc };
+              if (cap !== undefined) so.borderLineCap = cap;
+              window.ADspaceSeal.drawSig(PDF, pn.page, sig.path, so, { x: xi + 10, y: yy - T.marksH, w: sw, h: T.marksH });
+            }
           } else if (sig && sig.type === 'typed' && sig.text) {
             var tz = 16;
             while (tz > 9 && wd(sig.text, tz, fm) > sw) tz--;

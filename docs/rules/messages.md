@@ -71,7 +71,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | doc-sign: a document's request to sign (Send for signature) and its signed copy (Email signed copy), each by hand; the signing code (`docs/rules/documents.md`) | Client | `system_emails` `doc_sign_request`, `doc_sign_copy`, `ref_id` the document: the Email log reads it as its document is read (its family's register, its client in scope), one filed without it at HR's register too; the code as quote-request's, unfiled | Email |
   | team-mail: a colleague's daily reminder and urgent reminder (pg_cron `team-mail`, `team_mails`) | Colleague | `system_emails` `team_digest`, `team_urgent` | Email |
   | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
-  | Supabase: a sign-in code (console, client portal, My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
+  | Supabase: a sign-in code (the console and the client portal asked through portal-login; My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
   | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule, an overdue invoice reminder by hand) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
   | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |
 
@@ -198,7 +198,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (the seven creator emails), Candidate email templates (the thirteen candidate
   emails, each with its own switch, `hiring_email_templates`, 2026-11-21)
   and Sign-in and codes (Verification code, the one
-  email every code the portal sends goes out in, `code_email_template`,
+  email every code the portal sends goes out in, `templates` rows `code`
+  and `code.foot` (the fine print, may be empty; release 13.5, 2026-12-10),
   its fields {name}, {code}, {minutes}, {purpose}, {code} never in the
   subject, read by `quote-request` and `hiring-mail` through
   `_shared/mail.ts` `codeEmail`, 2026-11-17, SEAL-SPEC decision 9; and

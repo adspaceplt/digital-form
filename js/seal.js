@@ -251,7 +251,32 @@
     return protWait.then(function () { return window.ADspaceSealProtect(bytes, sha256); });
   }
 
+  /* A signature drawn on the pad, as the pad writes it (strokes of absolute
+     points, M then L, in its 300 by 100 box), each point held inside the
+     box; anything else answers ''. */
+  function sigPath(path) {
+    var s = String(path || '');
+    if (s.length < 8 || s.length > 30000 || !/^M[\d.]+ [\d.]+( [ML][\d.]+ [\d.]+)*$/.test(s)) return '';
+    var clamp = function (v, max) { var n = Number(v); return isFinite(n) ? String(Math.max(0, Math.min(max, n))) : '0'; };
+    return s.replace(/([ML])([\d.]+) ([\d.]+)/g, function (_, c, x, y) { return c + clamp(x, 300) + ' ' + clamp(y, 100); });
+  }
+  /* The one pen of a drawn signature on a PDF page (every letter, quotation,
+     HR document and sealed copy): the path held to the pad, drawn at x, top
+     and scale, clipped to its cell (cell: x, y, w, h; y the cell's foot). */
+  function drawSig(PDF, page, path, at, cell) {
+    var d = sigPath(path);
+    if (!d || !page) return false;
+    var clipOn = PDF && PDF.pushGraphicsState && PDF.rectangle && PDF.clip && PDF.endPath && PDF.popGraphicsState && cell;
+    try {
+      if (clipOn) page.pushOperators(PDF.pushGraphicsState(), PDF.rectangle(cell.x, cell.y, cell.w, cell.h), PDF.clip(), PDF.endPath());
+      page.drawSvgPath(d, at);
+    } catch (e) { /* the cell stays as signed below */ }
+    if (clipOn) { try { page.pushOperators(PDF.popGraphicsState()); } catch (e) { /* nothing open */ } }
+    return true;
+  }
+
   window.ADspaceSeal = {
+    sigPath: sigPath, drawSig: drawSig,
     device: device, sha256: sha256, when: when, panel: panel, stateOf: stateOf, open: open, checksOf: checksOf, checksWord: checksWord,
     finish: finish, LOCK: LOCK, country: country, printable: printable, STEP: STEP, VIA: VIA, pad: pad
   };

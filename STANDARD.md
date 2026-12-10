@@ -39,7 +39,7 @@ section holds only what is true of the project as a whole.
   and 390 hold both sides of it; 2026-10-18, to keep the daily gate short).
 
 ### Open security findings
-- The whole-portal audit of 2026-12-10 (2bed043): 2 Medium and 25 Low
+- The whole-portal audit of 2026-12-10 (2bed043): 2 Medium and 3 Low
   open, fixed in releases by area; their details live in QR's private
   report alone. Its 2 High are closed.
 - What every audit found and closed (2026-09-27, 2026-10-10,
@@ -48,8 +48,10 @@ section holds only what is true of the project as a whole.
   (2026-10-16: 6, 15, most of 20, and any change to the root pages):
   `docs/rules/security-findings.md`.
 - Left with the owner: GoTrue answers an unknown address differently from a
-  known one (captcha per probe), and the email code's length and expiry are
-  dashboard settings. Held: the S3 lifecycle rule's storage-class half.
+  known one when called directly (captcha per probe; the portal's own pages
+  ask the code through `portal-login`, which answers every address alike,
+  2026-12-10), and the email code's length and expiry are dashboard
+  settings. Held: the S3 lifecycle rule's storage-class half.
 
 ### Accepted known issues
 - The letterhead is drawn on page 1 and on pages the services table spills

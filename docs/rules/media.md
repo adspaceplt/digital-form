@@ -17,14 +17,24 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   live portal access, the client portal asking before it draws; 2026-10-08)
   asks `media-pass` for CloudFront's three
   signed cookies before it draws a file, set on
-  `mediaCookieDomain` (adspace.me) for twelve hours and asked again under two
-  left (load, return to the tab). A pass is held to the folders its caller
+  `mediaCookieDomain` (adspace.me) for thirty minutes and asked again under
+  ten left (load, return to the tab, every two minutes while shown;
+  security lows I, 2026-12-10: a removed colleague or contact, or a link
+  whose access changed, is refused at the next ask, so the pass ends within
+  the half hour). A pass is held to the folders its caller
   may see (audit F3, 2026-10-10): `passes`, one policy a folder, each set on
   that folder's own cookie path so the browser sends it there alone: the
   review link its client's `content/{clientId}/`, the selection link that and
   each booking's `content/creator/{optionId}/`, a creator their bookings'
   drafts alone, a client's contact each client they hold access at, a
-  colleague the whole of `content/` (path `/content/`), only while
+  colleague the folders `media_pass_folders` answers as the caller
+  (security lows I, 2026-12-10: the whole of `content/`, path `/content/`,
+  to an admin or a colleague at every client holding a content section;
+  else `content/agency/` and, with a content section, each client their
+  scope reaches and those clients' bookings with drafts, forty at most, a
+  folder the page sends in `want` (a file that would not open) first where
+  the scope reaches it; a refused answer signs nothing; the pass marked
+  `adspace-media-whole` only when whole), only while
   `is_team()` answers for them as the caller (active is not enough: held
   overseas, or access passed before the expiry run; audit 2026-10-29). A client page's pass
   takes away a root pass left by an earlier page, and is fresh only for the
@@ -33,8 +43,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   away: CloudFront refuses a file sent two passes, which a client's link
   opened beside the console left (2026-10-12); a file refused on a folder
   another page left a pass on loads again once it is taken away
-  (`ADspaceMedia.renew`). A colleague's pass is never taken away by a client
-  page: a client page opened while a colleague's pass is live (the team
+  (`ADspaceMedia.renew`). A colleague's whole pass is never taken away by a client
+  page: a client page opened while a colleague's whole pass is live (the team
   previewing a link in the console's browser) sets no pass of its own and
   draws on the colleague's, and the console takes away every folder a client
   page left each time it asks, fresh or not (2026-10-15, the second outage:
@@ -53,3 +63,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   `adspace-*-notes:`, `adspace-*-inputs:` and `adspace_drafts_` keys, the
   client portal's, and the creator's Forget this device (`{ client: true }`,
   leaving a colleague's live pass alone).
+- `media-pass` reads a booking's folders newest first by `added_at`: a
+  booking has no `created_at`, and an order by a column the table lacks is
+  refused by PostgREST, which answered no booking at all (found 2026-12-10;
+  the stand-in in `tests/mediapassfn.js` refuses it the same way).

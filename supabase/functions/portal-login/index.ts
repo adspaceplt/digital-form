@@ -32,9 +32,24 @@
  * Every answer also takes the same least time (FLOOR_MS): a known client's
  * address does a second call to the login service, and an answer that came
  * back later would say the same thing as one that differed (2026-10-25).
+ *
+ * The sign-in code is asked here too (security lows I, 2026-12-10): the
+ * client portal and the console send `{ email, send: 'client' | 'admin',
+ * captchaToken }`, and this function asks the login service to email the
+ * code only for an address it would make a login for (a live contact with
+ * portal access, an active colleague), never for any other. The login
+ * service, asked from the browser, answered an address with no login
+ * differently; asked here, every address reads `{ ok: true }` in the same
+ * least time (SEND_FLOOR_MS). The code email is the login service's own,
+ * filed as before (`auth_users_mail_note`). Turnstile is asked once for
+ * every address: by the login service, with the page's token, where a code
+ * is sent; by this function (`TURNSTILE_SECRET`) where none is, so a token
+ * refused reads `{ error: 'captcha' }` alike for every address. A request
+ * without `send` (an open tab from before) makes the login alone, as it
+ * always did.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { cors, json } from '../_shared/cors.ts';
+import { allowedOrigins, cors, json, portalOrigins } from '../_shared/cors.ts';
 
 /* An email compared as itself, never as a pattern: `_` and `%` in an
    address are letters here, not wildcards (audit P2, 2026-10-10). */
@@ -45,19 +60,53 @@ const exactEmail = (s: string) => String(s).replace(/[\\%_]/g, (c) => '\\' + c);
    alike; a run slower still answers at the next whole step, so its time
    says it was slow, never which kind of address it was (audit 2026-11-11). */
 const FLOOR_MS = 1500;
+/* A code asked for: the login service's send included, for every address. */
+const SEND_FLOOR_MS = 3000;
+
+/* Turnstile, asked by this function where the login service is not. */
+async function human(token: string, ip: string): Promise<boolean> {
+  const secret = (Deno.env.get('TURNSTILE_SECRET') ?? '').trim();
+  if (!secret) { console.error('portal-login: TURNSTILE_SECRET is not set'); return false; }
+  if (!token) return false;
+  const form = new FormData();
+  form.append('secret', secret);
+  form.append('response', token);
+  if (ip) form.append('remoteip', ip);
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form, signal: AbortSignal.timeout(5000) });
+    const a = await r.json();
+    return Boolean(a && a.success);
+  } catch (e) {
+    console.error('portal-login: siteverify failed', String((e as Error)?.name || e));
+    return false;
+  }
+}
+
+function callerIp(req: Request): string {
+  const xff = (req.headers.get('x-forwarded-for') || '').split(',');
+  const ip = (req.headers.get('cf-connecting-ip') || '').trim() || xff[xff.length - 1].trim();
+  return /^[0-9A-Fa-f.:]{3,45}$/.test(ip) ? ip : '';
+}
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, origin);
   const started = Date.now();
+  let body: Body = {};
+  try { body = await req.json(); } catch { /* handled in work */ }
+  const send = body && (body.send === 'client' || body.send === 'admin') ? body.send : null;
   /* A fault is logged, never answered: a 500 would differ from ok. */
-  try { await work(req); } catch (e) { console.error('portal-login: failed', String(e)); }
+  let said: string | void = undefined;
+  try { said = await work(req, body, send, origin); } catch (e) { console.error('portal-login: failed', String(e)); }
+  const floor = send ? SEND_FLOOR_MS : FLOOR_MS;
   const took = Date.now() - started;
-  const wait = Math.ceil(Math.max(took, 1) / FLOOR_MS) * FLOOR_MS - took;
+  const wait = Math.ceil(Math.max(took, 1) / floor) * floor - took;
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  return json({ ok: true }, 200, origin);
+  return json(said === 'captcha' ? { error: 'captcha' } : { ok: true }, 200, origin);
 });
+
+type Body = { email?: string; send?: string; captchaToken?: string };
 
 /* The caller's own address rides beside the relay secret, the only way
    request_ip() takes it, so the count is the caller's and never this
@@ -78,12 +127,16 @@ async function held(req: Request, admin: any, found: boolean): Promise<boolean> 
   return Number(data) > 0;
 }
 
-/* What a request does; its outcome is never the caller's to see. */
-async function work(req: Request): Promise<void> {
-  let body: { email?: string } = {};
-  try { body = await req.json(); } catch { /* handled below */ }
+/* What a request does; its outcome is never the caller's to see, but for a
+   Turnstile token refused, which reads alike for every address. */
+async function work(req: Request, body: Body, send: string | null, origin: string | null): Promise<string | void> {
   const email = String(body.email ?? '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
+  const token = String(body.captchaToken ?? '');
+  /* No code is sent: Turnstile is asked here, for every address alike. */
+  const noSend = async (): Promise<string | void> => {
+    if (send && !(await human(token, callerIp(req)))) return 'captcha';
+  };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return noSend();
 
   const admin = createClient(
     Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -114,9 +167,9 @@ async function work(req: Request): Promise<void> {
     /* An address that holds no access is counted against the caller's
        address, and a caller over the count makes no login (KEY TRIES,
        2026-12-10); the answer and its time stay the same either way. */
-    if (await held(req, admin, !!member) || !member) return;
+    if (await held(req, admin, !!member) || !member) return noSend();
   } else if (await held(req, admin, true)) {
-    return;
+    return noSend();
   }
 
   /* Confirmed on creation, because the team confirmed them: the address came
@@ -128,5 +181,23 @@ async function work(req: Request): Promise<void> {
   });
   if (error && !/already|exists|registered/i.test(error.message)) {
     console.error('portal-login: createUser failed', error.message);
+  }
+  if (!send) return;
+
+  /* The code, emailed by the login service to this address alone, with the
+     page's Turnstile token, back to the page that asked (an origin the
+     portal answers, else the portal's own). Its answer is logged, never
+     passed on, but for a token it refused. */
+  const at = origin && allowedOrigins().includes(origin) ? origin : (portalOrigins()[0] || '');
+  const pub = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const { error: otpError } = await pub.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, emailRedirectTo: at + (send === 'admin' ? '/admin/' : '/client/'), captchaToken: token || undefined }
+  });
+  if (otpError) {
+    if (/captcha/i.test(otpError.message)) return 'captcha';
+    console.error('portal-login: code not sent', otpError.message);
   }
 }

@@ -498,51 +498,26 @@
      "if it is registered, a link has been sent", so the page cannot be used
      to learn who the clients are. Only a fault that is worth trying again (a
      rate limit, the network) says so. */
-  function noUser(err) {
-    var m = String((err && err.message) || err || '');
-    return /signup|sign up|not allowed|not found|no user|invalid/i.test(m);
-  }
-
-  function otp(email) {
-    /* Sign-ups are closed on the project and this page never makes an account
-       of its own, so the link is only ever sent to a login that exists. The
-       one before it is what puts it there. */
-    var opts = { shouldCreateUser: false, emailRedirectTo: location.origin + '/client/' };
-    var go = window.ADspaceCaptcha ? window.ADspaceCaptcha.options($('signGo'), opts) : Promise.resolve(opts);
-    go.then(function (o) { return db.auth.signInWithOtp({ email: email, options: o }); })
-      .then(function (r) {
-        $('signGo').disabled = false;
-        if (r.error && !noUser(r.error)) { msg('stateMsg', t().signFail, 'err'); return; }
-        showState('sent', email);
-      }, function () { $('signGo').disabled = false; msg('stateMsg', t().signFail, 'err'); });
-  }
-
   function sendLink() {
     var email = ($('signEmail').value || '').trim().toLowerCase();
     if (!email) { msg('stateMsg', t().emailNeeded, 'err'); $('signEmail').focus(); return; }
     if (!ADspaceWords.emailOk(email)) { msg('stateMsg', t().emailBad, 'err'); $('signEmail').focus(); return; }
     $('signGo').disabled = true;
-    /* Granting access is all the team should have to do, so the login is made
-       here, on the way in, rather than depending on a call the console made
-       days ago and may have lost. portal-login refuses every address that is
-       not a live contact with portal access, which is what keeps a page
-       anyone can open from minting accounts; it emails nothing, so the client
-       gets the ordinary sign-in link and no invitation they did not expect.
-
-       A flat refusal is the one answer we act on. Anything else, including
-       the function not being deployed at all, falls through to Supabase:
-       better to let the sign-in speak for itself than to lock everybody out
-       over a call that was only ever a convenience. */
-    API.invokeFn('portal-login', { email: email }).then(function (res) {
-      /* An older portal-login still answers `ok: false` for an address it
-         refuses; that address is sent nothing and reads like every other. */
-      if (res && res.data && res.data.ok === false) {
-        $('signGo').disabled = false;
-        showState('sent', email);
-        return;
-      }
-      otp(email);
-    }, function () { otp(email); });
+    /* Granting access is all the team should have to do: `portal-login`
+       makes the login on the way in, for a live contact with portal access
+       alone, and has the code emailed to such an address alone, answering
+       every address alike (security lows I, 2026-12-10), so a page anyone
+       can open neither mints accounts nor says who the clients are. Only a
+       fault worth trying again (a Turnstile token refused, the function not
+       reached) says so. */
+    var go = window.ADspaceCaptcha ? window.ADspaceCaptcha.options($('signGo'), {}) : Promise.resolve({});
+    go.then(function (o) {
+      return API.invokeFn('portal-login', { email: email, send: 'client', captchaToken: o.captchaToken || '' });
+    }).then(function (r) {
+      $('signGo').disabled = false;
+      if (!r || r.error || !r.data || r.data.ok !== true) { msg('stateMsg', t().signFail, 'err'); return; }
+      showState('sent', email);
+    }).catch(function () { $('signGo').disabled = false; msg('stateMsg', t().signFail, 'err'); });
   }
   $('signGo').addEventListener('click', sendLink);
   $('signForm').addEventListener('submit', sendLink);

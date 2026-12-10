@@ -383,3 +383,4 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     member reads theirs through `perf_rewards_mine()` behind the fresh code.
   - `perf_today()` is the one clock the rules ask; `tests/perf.js` replaces
     it, and the stand-in reads `window.__perfToday`.
+- One field of a review (`perf_save_field`) is refused to the colleague it is about (`own-review`), as the whole save is (SECURITY LOWS H, 2026-12-10).
