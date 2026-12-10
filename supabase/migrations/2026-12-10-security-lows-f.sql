@@ -501,12 +501,15 @@ end $$;
 
 create or replace function public.get_scripts(p_token text)
 returns jsonb
-language plpgsql security definer stable set search_path = public as $$
+language plpgsql security definer volatile set search_path = public as $$
 declare
+  v_lock integer;
   v_cl public.clients;
 begin
   select * into v_cl from public.clients c
    where c.script_key = p_token and p_token is not null and public.portal_client_open(c.id);
+  v_lock := public.key_try('script', v_cl.id is not null);
+  if v_lock > 0 then return jsonb_build_object('error', 'locked', 'minutes', v_lock); end if;
   if v_cl.id is null then return jsonb_build_object('error', 'not_found'); end if;
   return jsonb_build_object(
     'client', jsonb_build_object('name', v_cl.name, 'logo_url', v_cl.logo_url),
@@ -562,6 +565,7 @@ create or replace function public.quote_opened(p_key text, p_device text)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 declare
+  v_lock integer;
   w public.quotations;
   q public.quotations;
   v_ip  text := nullif(public.request_ip(), '');
@@ -572,6 +576,8 @@ begin
   if coalesce(p_key, '') !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not-found'); end if;
   if public.is_team() then return jsonb_build_object('ok', true, 'kept', false); end if;
   select * into w from public.quotations x where x.access_key = p_key and x.removed_at is null;
+  v_lock := public.key_try('quote', w.id is not null);
+  if v_lock > 0 then return jsonb_build_object('error', 'locked', 'minutes', v_lock); end if;
   if w.id is null then return jsonb_build_object('error', 'not-found'); end if;
   select * into q from public.quotations x where x.id = public.quote_shown(w.id);
   if q.id is null or (q.source = 'website' and q.released_at is null) then

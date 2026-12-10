@@ -235,7 +235,18 @@ async function sendCode(req: Request, b: Record<string, any>, origin: string | n
   const key = String(b.key || ''), doc = String(b.docId || '');
   if (!/^[a-z0-9]{8}$/.test(key) || !/^[0-9a-f-]{36}$/.test(doc)) return json({ error: 'bad-request' }, 400, origin);
   if (!secret('RESEND_API_KEY')) return json({ error: 'mail-not-set-up' }, 200, origin);
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  /* The candidate's own address rides beside the relay secret, the only way
+     request_ip() takes it: a key that matches nothing is counted against
+     the person who sent it, never this function's own address, which every
+     candidate shares (KEY TRIES, 2026-12-10). */
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const ip = ipOf(req);
+  const relay: Record<string, string> = {};
+  if (/^[0-9A-Fa-f.:]{3,45}$/.test(ip)) {
+    const { data: rs } = await admin.from('app_secrets').select('value').eq('key', 'ip_relay_secret').maybeSingle();
+    if (rs && rs.value) { relay['x-adspace-ip'] = ip; relay['x-adspace-relay'] = String(rs.value); }
+  }
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: relay } });
   const r = await db.rpc('hiring_doc_code', { p_key: key, p_doc: doc, p_device: String(b.device || '').slice(0, 200), p_ip: ipOf(req) || null });
   const m = r.data as Record<string, any>;
   /* Answered alike whatever befalls (the audit of 2026-11-24): a wrong key

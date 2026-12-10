@@ -39,7 +39,7 @@ section holds only what is true of the project as a whole.
   and 390 hold both sides of it; 2026-10-18, to keep the daily gate short).
 
 ### Open security findings
-- The whole-portal audit of 2026-12-10 (2bed043): 7 Medium and 88 Low
+- The whole-portal audit of 2026-12-10 (2bed043): 7 Medium and 25 Low
   open, fixed in releases by area; their details live in QR's private
   report alone. Its 2 High are closed.
 - What every audit found and closed (2026-09-27, 2026-10-10,
@@ -125,9 +125,10 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
 - Access by department and level (QR, 2026-12-06; #1768): releases 1 (the
   grid's data) and 2 (Team › Access: the grid, a colleague's place,
   exceptions, Reports to) built, and 4 `campaigns.rate` (the client's price
-  on a booking, Billing and invoices; access release C); queued, each its own release: 3 View as
-  {name} (read only), 5 the drops (`can_*`, `clients.reports`,
-  `perf_people.department`), and retiring the empty Intern and Team groups.
+  on a booking, Billing and invoices; access release C), and 3 View as {name}
+  (read only, 2026-12-10) and 5 the `can_*` columns dropped (2026-12-10;
+  `clients.reports` and `perf_people.department` went earlier); the empty
+  Intern and Team groups were retired by the roles release (9 Dec). Done.
 - Overdue reminders on WhatsApp: built (2026-12-08, `docs/rules/messages.md`);
   waiting on QR to submit `invoice_payment_overdue` in WhatsApp Manager
   (`docs/WHATSAPP-SETUP.md`) and choose it in Settings once Meta approves.

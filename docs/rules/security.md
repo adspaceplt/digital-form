@@ -45,7 +45,7 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
     own session put back (`setSession`), else the console signs out.
 - The demo (`js/demo.js`, `demo/`): `docs/rules/demo.md`.
 - Overseas access (`team_abroad`, `team_place_ok`): `docs/rules/overseas.md`.
-- Sign out (the console's account menu, No access, the client portal) ends this device's session alone (`signOut({ scope: 'local' })`); a colleague signed out everywhere is Team › Signed-in devices (`team_sessions_end_all`).
+- Sign out (the console's account menu, No access, the client portal) ends this device's session alone (`signOut({ scope: 'local' })`); a colleague signed out everywhere is Team › Signed-in devices (`team_sessions_end_all`). The console's sign-out (`forgetLocal`) also takes the tab's `adspace-agent:` and `adspace-draft:` keys; a sheet draft is put back only for the account that typed it (`js/sheet.js` `who`).
 - One person per console: a session that turns into somebody else's (another
   tab, any sign-in over this one) restarts the console from the top
   (`gate()`, after 1.5s unless the session has come back).
@@ -79,6 +79,7 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
   (`tests/lastsignin.js`, `tests/lastsigninsql.js`).
 - Sign-in never says whether an address has an account ("If {email} is
   registered, …").
+- Every signed-out read or act that takes a link key or a code, and the console's delete code, asks `key_try(scope, found, subject)` once its lookup has run and before it answers (KEY TRIES, 2026-12-10): one limiter on `key_tries`, never a count of its own; a lock answers `locked` with its minutes (a review or selection link's with `key`), said on the page with `W.lockedLine(t, minutes, t.keyLockedText)`; its figures are `key_tries_max` and `key_tries_minutes` (Settings, Sign-in and devices; `tests/keytriessql.js`). `portal-login`, `voice-start` and `hiring-mail` pass their caller's address.
 - An edge function reads a caller's address as `cf-connecting-ip`, else the
   last X-Forwarded-For entry, never the first (`media-pass`, `sign-download`,
   `quote-request`; 2026-10-25), and asks every function that counts a

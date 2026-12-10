@@ -513,6 +513,8 @@
       if (r.error) throw r.error;
       if (d.contact) CONTACT = d.contact;
       if (d.error === 'expired') { cover('Link expired', W.contactAdspace); return; }
+      /* Too many keys tried from this address (KEY TRIES, 2026-12-10). */
+      if (d.error === 'locked') { cover(W.lockedTitle, window.ADspaceWords.lockedLine(W, d.minutes, W.keyLockedText)); return; }
       if (d.error || !d.ok) { cover(W.notFound, W.contactAdspace); return; }
       if (!both[1]) throw new Error('consent-lines');
       if (d.screen && d.screen.state !== 'done') {
