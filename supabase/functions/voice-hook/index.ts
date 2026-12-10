@@ -30,7 +30,7 @@
  * twice once stored. HR alone plays it (sign-download, `voice_recording_key`).
  *
  * Deploy:  supabase functions deploy voice-hook
- * Secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (the platform's);
+ * Secrets: SUPABASE_URL and the secret key (`_shared/keys.ts`) (the platform's);
  *          ELEVENLABS_WEBHOOK_SECRET (unset: every delivery is refused);
  *          ELEVENLABS_API_KEY (the audio read and the delete; unset, both
  *          wait and the result is filed alone);
@@ -40,6 +40,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { AwsClient } from 'npm:aws4fetch@1.0.20';
+import { secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 function text(body: string, status: number) {
@@ -145,7 +146,7 @@ Deno.serve(async (req) => {
         ? data.analysis.data_collection_results : {}
     }
   };
-  const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const db = createClient(secret('SUPABASE_URL'), secretKey(), { auth: { persistSession: false } });
   const r = await db.rpc('voice_hook', { p_token: typeof tok === 'string' ? tok : null, p_conv: conv.slice(0, 120), p_kind: kind, p_data: keep });
   /* A failure to file is answered 500, so ElevenLabs delivers it again. */
   if (r.error) { console.error('voice-hook: voice_hook failed', r.error.code || ''); return text('failed', 500); }

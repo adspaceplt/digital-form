@@ -1,7 +1,7 @@
 /* Supabase access layer. Falls back to demo data when no project is configured. */
 (function () {
   const cfg = window.ADSPACE_CONFIG || {};
-  const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
+  const configured = Boolean(cfg.supabaseUrl && cfg.supabaseKey);
 
   /* A read whose connection drops before the answer arrives ("Load failed"
      in Safari, "Failed to fetch" elsewhere) is tried once more before it is
@@ -182,7 +182,7 @@
 
   let client = null;
   if (configured && window.supabase) {
-    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { global: { fetch: steadyFetch } });
+    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { global: { fetch: steadyFetch } });
     signInFromLink(client);
   }
 

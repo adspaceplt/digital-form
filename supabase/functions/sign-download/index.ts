@@ -82,6 +82,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json as send } from '../_shared/cors.ts';
 import { agencyProfile } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 /* Every answer is no-store: it carries a signed pass or link. */
 const json = (body: unknown, status: number, origin: string | null) =>
@@ -119,7 +120,7 @@ function unpem(text: string): Uint8Array {
 // A CloudFront signed URL with a canned policy: this one file, five minutes.
 // null while CloudFront is not yet set up to serve private/.
 async function cdnLink(path: string): Promise<string | null> {
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   const { data } = await admin.from('app_secrets').select('key, value')
     .in('key', ['cf_private_ready', 'cf_private_files_private', 'cf_private_files_key_id', 'cf_media_private', 'cf_media_key_id']);
   const s: Record<string, string> = {};
@@ -174,7 +175,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
 
   const url = Deno.env.get('SUPABASE_URL')!;
-  const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
+  const anon = publicKey();
   let stored = '';
   let owner = '';
 
@@ -312,8 +313,8 @@ Deno.serve(async (req) => {
     if (body.docSignKey) {
       const sk = String(body.docSignKey);
       if (!/^[a-z0-9]{12}$/.test(sk)) return json({ error: 'bad_key' }, 400, origin);
-      const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-      const asCaller = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: await callerHeaders(req, admin) } });
+      const admin = createClient(url, secretKey());
+      const asCaller = createClient(url, secretKey(), { global: { headers: await callerHeaders(req, admin) } });
       ({ data, error } = await asCaller.rpc('doc_sign_seal_key', { p_key: sk }));
       id = data && data.client ? String(data.client).replace(/^documents\//, '') : '';
     } else {
@@ -349,8 +350,8 @@ Deno.serve(async (req) => {
   if (body.quoteKey) {
     const qk = String(body.quoteKey);
     if (!/^[a-z0-9]{8}$/.test(qk)) return json({ error: 'bad_key' }, 400, origin);
-    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const asCaller = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: await callerHeaders(req, admin) } });
+    const admin = createClient(url, secretKey());
+    const asCaller = createClient(url, secretKey(), { global: { headers: await callerHeaders(req, admin) } });
     const { data, error } = await asCaller.rpc('quote_seal_key', { p_key: qk });
     return kept(data, error, true);
   }
@@ -497,7 +498,7 @@ Deno.serve(async (req) => {
     // The client's page: the same answer the page itself was given.
     const token = String(body.token);
     if (!/^[A-Za-z0-9_-]{6,64}$/.test(token)) return json({ error: 'bad_token' }, 400, origin);
-    const relay = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const relay = createClient(url, secretKey());
     const pub = createClient(url, anon, { global: { headers: await callerHeaders(req, relay) } });
     const { data, error } = await pub.rpc('get_campaign', {
       p_token: token, p_passcode: body.passcode ? String(body.passcode) : null
@@ -514,7 +515,7 @@ Deno.serve(async (req) => {
     const { data: { user }, error: authErr } = await supa.auth.getUser();
     if (authErr || !user?.id) return json({ error: 'not_signed_in' }, 401, origin);
 
-    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const admin = createClient(url, secretKey());
     // The colleague is the row this login is linked to (ACCESS BY ACCOUNT
     // ID, 2026-11-28), never a row an address names.
     const { data: member } = await admin.from('team_members')

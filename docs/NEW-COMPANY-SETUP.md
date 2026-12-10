@@ -174,8 +174,8 @@ domain with the media pass required: `docs/S3-STORAGE.md` and
 
 In the site repository:
 
-- `ADSPACE_CONFIG.supabaseUrl` and `supabaseAnonKey`: the new project's URL
-  and public (anon) key. The anon key is public by design.
+- `ADSPACE_CONFIG.supabaseUrl` and `supabaseKey`: the new project's URL
+  and publishable key (`sb_publishable_…`), public by design.
 - `window.ADspaceAgency`: the same values as the config file (the profile).
   The Pages build overwrites them from the database at every deploy; the
   file's copy is what a page reads before the first build.

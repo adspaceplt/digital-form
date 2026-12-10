@@ -445,7 +445,8 @@ only a one-line pointer to it.
 ### Sign-in, security, secrets
 Every sign-in and security rule: `docs/rules/security.md`.
 - Secrets never enter the repo or the chat:
-  - The Supabase anon key and the Google browser key are public by design.
+  - The Supabase publishable key and the Google browser key are public by design;
+    every edge function reads its keys through `_shared/keys.ts` alone.
   - The Turnstile secret, the Google refresh token, the Meta system user's
     token and the performance master code live only in Supabase.
   - The delete code lives in the database.

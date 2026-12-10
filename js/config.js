@@ -1,13 +1,13 @@
 /*
  * ADspace Content Review Portal — configuration
  *
- * Paste your Supabase project URL and anon (public) key below.
- * Dashboard > Project Settings > API.
+ * Paste your Supabase project URL and publishable key (sb_publishable_…)
+ * below. Dashboard > Project Settings > API Keys.
  *
  * Leave them blank to run the portal in DEMO MODE, which loads sample content
  * from /demo/sample.json so you can review the design without any backend.
  *
- * The anon key is safe to publish. Every table is protected by row level
+ * The publishable key is safe to publish. Every table is protected by row level
  * security and clients can only reach data through the token-checked functions.
  */
 /* The agency profile: docs/rules/mechanisms.md. */
@@ -84,7 +84,7 @@ window.ADSPACE_ORG = window.ADspaceAgency.alias({
 
 window.ADSPACE_CONFIG = {
   supabaseUrl: 'https://hwwuigvdfubuymchsvyx.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh3d3VpZ3ZkZnVidXltY2hzdnl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5Mzg4NzIsImV4cCI6MjEwNDUxNDg3Mn0.c4g_r0W3zeA0rmQ-qYFVE2Iw3l4uAg5ub0EfKBgSsUs',
+  supabaseKey: 'sb_publishable_aIKflsSUDYnkhedEEuI98w_ljJHjGez',
   storageBucket: 'content',
 
   // Loading said on the page (js/api.js, js/state.js): the loading line after
@@ -177,7 +177,7 @@ window.ADSPACE_CONFIG = {
   shareLetters: false,
 
   /* Cloudflare Turnstile SITE key for the sign-in captcha (js/captcha.js).
-     Public by design, like the anon key; the SECRET key lives only in the
+     Public by design, like the publishable key; the SECRET key lives only in the
      Supabase dashboard (Authentication, Attack Protection). Leave blank until
      both are set together: see docs/SIGN-IN-SECURITY.md. */
   /* The digits of the code a sign-in email carries (Supabase's Email OTP
@@ -204,7 +204,7 @@ window.ADSPACE_CONFIG = {
   /* No secret belongs in this file. It is served to the browser on a public
      site, so anything here can be read by anyone who opens the page. The
      deletion code lives in the database instead; supabase/schema.sql says how
-     to set it. The Supabase anon key and the Google key above are not secrets:
+     to set it. The Supabase publishable key and the Google key above are not secrets:
      both are meant to be public and are held back by their own restrictions. */
 };
 /* The media pass's cookie is set on the agency's own domain, so the CDN under it receives it. */

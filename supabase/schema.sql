@@ -37056,30 +37056,6 @@ end $$;
 -- ===========================================================================
 
 
-create or replace function public.meeting_message_save(p_body text)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me  public.team_members := public.ops_me();
-  t   public.meeting_message_template;
-  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
-  v_bad jsonb;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if length(v_b) < 2 or length(v_b) > 3000 then return jsonb_build_object('error', 'bad-body'); end if;
-  if v_b !~* '\{\s*date\s*\}' then return jsonb_build_object('error', 'no-date'); end if;
-  v_bad := public.template_check(v_b, 'meeting');
-  if v_bad is not null then return v_bad; end if;
-  select * into t from public.meeting_message_template x where x.id = 1 for update;
-  if t.body is not distinct from v_b then return jsonb_build_object('ok', true); end if;
-  update public.meeting_message_template x set body = v_b, updated_at = now(), updated_by = me.id where x.id = 1;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Meeting message', 'Message');
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.meeting_message_save(text) from public, anon;
-grant execute on function public.meeting_message_save(text) to authenticated;
-
 -- END OF TEMPLATE FIELDS CHECKED --------------------------------------------
 
 
@@ -71250,20 +71226,6 @@ end $$;
 revoke all on function public.bukku_send_release(text, uuid) from public, anon;
 grant execute on function public.bukku_send_release(text, uuid) to authenticated;
 
-create or replace function public.meeting_message_get()
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  t public.meeting_message_template;
-begin
-  if not public.module_on('ops') then return jsonb_build_object('error', 'module-off'); end if;
-  if (public.ops_me()).id is null then return jsonb_build_object('error', 'denied'); end if;
-  select * into t from public.meeting_message_template x where x.id = 1;
-  return jsonb_build_object('ok', true, 'body', t.body, 'updated_at', t.updated_at,
-    'updated_by', (select m.name from public.team_members m where m.id = t.updated_by));
-end $$;
-revoke all on function public.meeting_message_get() from public, anon;
-grant execute on function public.meeting_message_get() to authenticated;
 
 create or replace function public.override_service_state(p_service uuid, p_state text, p_reason text)
 returns jsonb
@@ -109282,6 +109244,313 @@ begin
 end $vsk$;
 
 -- END OF VOICE SET KEYS ------------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- TEMPLATE KINDS (audit 2, release 15.4; QR, 2026-12-09)
+-- ===========================================================================
+-- WHY: a template's kind was any lower-case word (`templates.kind`, a
+-- pattern alone), so a kind no sender reads could be stored and a typo
+-- would stand as a kind of its own (audit 2, T10).
+--
+-- WHAT IT CHANGES
+--   * `templates_kind_known`: the kinds the code knows, held by a check
+--     (DESIGN.md §7, layer 1: a short fixed set the code relies on is a
+--     check, never a table; the coordinator, 11 Dec): every kind
+--     `template_fields` names, and the store's own kinds that take no
+--     fields (creator, doctype, rate-card, voice, health). 29 kinds; live,
+--     11 Dec: 25 in use, each in the list.
+--   * Added `not valid` and validated where every row holds a known kind.
+--     A later band adding a kind restates the check, with every kind here
+--     kept, only while it lacks its own (docs/rules/database.md).
+--   * The pattern check stays. No function changes.
+--
+-- ORDER: this file alone. Safe to run twice.
+-- ROLLBACK: alter table public.templates drop constraint if exists templates_kind_known;
+-- ===========================================================================
+
+-- TEMPLATE KINDS -------------------------------------------------------------
+
+do $tk$
+declare
+  v_kinds text[] := array['ad-report', 'ai-prompt', 'asset-terms', 'candidate', 'client', 'code', 'consent', 'creator',
+    'creator-booking', 'creator-details', 'docsign', 'doctype', 'document', 'feedback', 'free', 'guide', 'health',
+    'hr-document', 'invoice', 'letter', 'meeting', 'performance', 'pos', 'quotation-terms', 'quote', 'rate-card',
+    'supplier', 'team', 'voice'];
+  v_def text;
+begin
+  select pg_get_constraintdef(c.oid) into v_def from pg_constraint c
+   where c.conname = 'templates_kind_known' and c.conrelid = 'public.templates'::regclass;
+  if v_def is null or exists (select 1 from unnest(v_kinds) k where position('''' || k || '''' in v_def) = 0) then
+    alter table public.templates drop constraint if exists templates_kind_known;
+    execute 'alter table public.templates add constraint templates_kind_known check (kind in ('
+            || (select string_agg(quote_literal(k), ', ' order by k) from unnest(v_kinds) k) || ')) not valid';
+  end if;
+  if not exists (select 1 from public.templates t where not (t.kind = any (v_kinds))) then
+    alter table public.templates validate constraint templates_kind_known;
+  end if;
+end $tk$;
+
+-- END OF TEMPLATE KINDS ------------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- MEETING MESSAGE ON TEMPLATES (audit 2, release 15.5; QR, 2026-12-09)
+-- ===========================================================================
+-- WHY: the content meeting's WhatsApp message stood in its own one-row
+-- table (`meeting_message_template`) beside the one versioned store every
+-- other wording uses, each save writing over the last.
+--
+-- WHAT IT CHANGES
+--   * The message is copied once into `templates`, kind `meeting` (its
+--     fields already `template_fields('meeting')`), key `meeting.message`,
+--     English, version 1, live from the day it was last saved, by whom.
+--   * `meeting_message_get()` answers the version in force (body, when and
+--     by whom it was saved) as the table did; `meeting_message_save` keeps
+--     every refusal (`denied`, `bad-body`, `no-date`, `unknown-field`) and
+--     its entry, an unchanged save filing nothing, and writes the next
+--     version, live from today. Each earlier version is kept.
+--   * `meeting_message_template` stays, unread; it is dropped in its own
+--     file after the snapshot.
+--
+-- ORDER: this file; the pages are unchanged (each payload is the same).
+--   Safe to run twice (the copy runs only while the table stands, once).
+-- ROLLBACK: restate `meeting_message_get` and `meeting_message_save` from
+--   schema.sql's history (git show HEAD~1:supabase/schema.sql). A version
+--   saved after this file is in `templates` alone: copy it back first,
+--     update public.meeting_message_template m set body = t.body,
+--            updated_at = t.published_at, updated_by = t.published_by_id
+--       from public.template_in_force('meeting.message', 'en',
+--              (now() at time zone public.agency_tz())::date) t where m.id = 1;
+--   The copied rows are live and kept by `templates_guard`.
+-- ===========================================================================
+
+-- MEETING MESSAGE ON TEMPLATES -----------------------------------------------
+
+do $mmt$
+begin
+  if to_regclass('public.meeting_message_template') is not null then
+    execute $q$
+      insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                    created_by_id, created_at, updated_at, published_by_id, published_at)
+      select 'meeting.message', 'meeting', 'en', 1, '', m.body, 'live',
+             least((m.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
+             m.updated_by, m.updated_at, m.updated_at, m.updated_by, m.updated_at
+        from public.meeting_message_template m
+       where m.id = 1
+         and not exists (select 1 from public.templates x where x.key = 'meeting.message' and x.language = 'en')
+    $q$;
+  end if;
+end $mmt$;
+
+create or replace function public.meeting_message_get()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  t public.templates;
+begin
+  if not public.module_on('ops') then return jsonb_build_object('error', 'module-off'); end if;
+  if (public.ops_me()).id is null then return jsonb_build_object('error', 'denied'); end if;
+  t := public.template_in_force('meeting.message', 'en', (now() at time zone public.agency_tz())::date);
+  return jsonb_build_object('ok', true, 'body', t.body, 'updated_at', t.published_at,
+    'updated_by', (select m.name from public.team_members m where m.id = t.published_by_id));
+end $$;
+revoke all on function public.meeting_message_get() from public, anon;
+grant execute on function public.meeting_message_get() to authenticated;
+
+create or replace function public.meeting_message_save(p_body text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  t   public.templates;
+  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
+  v_bad jsonb;
+  v_today date := (now() at time zone public.agency_tz())::date;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if length(v_b) < 2 or length(v_b) > 3000 then return jsonb_build_object('error', 'bad-body'); end if;
+  if v_b !~* '\{\s*date\s*\}' then return jsonb_build_object('error', 'no-date'); end if;
+  v_bad := public.template_check(v_b, 'meeting');
+  if v_bad is not null then return v_bad; end if;
+  perform pg_advisory_xact_lock(hashtext('templates:meeting.message'));
+  t := public.template_in_force('meeting.message', 'en', v_today);
+  if t.body is not distinct from v_b then return jsonb_build_object('ok', true); end if;
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  values ('meeting.message', 'meeting', 'en',
+          coalesce((select max(x.version) from public.templates x where x.key = 'meeting.message' and x.language = 'en'), 0) + 1,
+          '', v_b, 'live', v_today, me.id, me.id, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Meeting message', 'Message');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.meeting_message_save(text) from public, anon;
+grant execute on function public.meeting_message_save(text) to authenticated;
+
+-- END OF MEETING MESSAGE ON TEMPLATES ----------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- BUKKU LINK KEYS (audit 2, release 17a; QR, 2026-12-09)
+-- ===========================================================================
+-- WHY: a record's Bukku link names the record by a kind and a bare uuid
+-- (`bukku_links`, `bukku_links_gone`, `bukku_send_claims`: kind, record_id),
+-- so nothing held the record a link names, and a record deleted left its
+-- link pointing at nothing (audit 2, F1: polymorphic ids, the Bukku family).
+--
+-- WHAT IT CHANGES
+--   * Each of the three tables takes one column a kind, generated from
+--     (kind, record_id) and stored: `client_id`, `supplier_id`,
+--     `creator_id`, `entity_id` (billing_entities), `member_id`
+--     (team_members), each null but for its own kind, commented `derived:`.
+--   * Each holds its foreign key, on delete cascade (a link, a link undone
+--     and a send claimed cannot stand without the record they name), added
+--     `not valid` and validated where no row names a record gone (live, 11
+--     Dec: 48 links, 1 claim, no link undone; none names a record gone).
+--   * `kind` and `record_id` stay the key every function reads: no writer or
+--     reader changes, and the columns are written by the database alone.
+--
+-- ORDER: this file alone; no page reads the columns. Safe to run twice.
+-- ROLLBACK: for each of the three tables,
+--   alter table public.<table> drop column if exists client_id,
+--     drop column if exists supplier_id, drop column if exists creator_id,
+--     drop column if exists entity_id, drop column if exists member_id;
+--   (each key goes with its column). A link a delete cascaded away is not
+--   brought back.
+-- ===========================================================================
+
+-- BUKKU LINK KEYS ------------------------------------------------------------
+
+-- bukku_links
+alter table public.bukku_links add column if not exists client_id uuid
+  generated always as (case when kind = 'client' then record_id end) stored;
+comment on column public.bukku_links.client_id is 'derived: the client a client link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_client_id_fkey;
+alter table public.bukku_links add constraint bukku_links_client_id_fkey
+  foreign key (client_id) references public.clients (id) on delete cascade not valid;
+create index if not exists bukku_links_client_id_idx on public.bukku_links (client_id) where client_id is not null;
+alter table public.bukku_links add column if not exists supplier_id uuid
+  generated always as (case when kind = 'supplier' then record_id end) stored;
+comment on column public.bukku_links.supplier_id is 'derived: the supplier a supplier link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_supplier_id_fkey;
+alter table public.bukku_links add constraint bukku_links_supplier_id_fkey
+  foreign key (supplier_id) references public.suppliers (id) on delete cascade not valid;
+create index if not exists bukku_links_supplier_id_idx on public.bukku_links (supplier_id) where supplier_id is not null;
+alter table public.bukku_links add column if not exists creator_id uuid
+  generated always as (case when kind = 'creator' then record_id end) stored;
+comment on column public.bukku_links.creator_id is 'derived: the creator a creator link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_creator_id_fkey;
+alter table public.bukku_links add constraint bukku_links_creator_id_fkey
+  foreign key (creator_id) references public.creators (id) on delete cascade not valid;
+create index if not exists bukku_links_creator_id_idx on public.bukku_links (creator_id) where creator_id is not null;
+alter table public.bukku_links add column if not exists entity_id uuid
+  generated always as (case when kind = 'entity' then record_id end) stored;
+comment on column public.bukku_links.entity_id is 'derived: the entity a entity link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_entity_id_fkey;
+alter table public.bukku_links add constraint bukku_links_entity_id_fkey
+  foreign key (entity_id) references public.billing_entities (id) on delete cascade not valid;
+create index if not exists bukku_links_entity_id_idx on public.bukku_links (entity_id) where entity_id is not null;
+alter table public.bukku_links add column if not exists member_id uuid
+  generated always as (case when kind = 'member' then record_id end) stored;
+comment on column public.bukku_links.member_id is 'derived: the member a member link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_member_id_fkey;
+alter table public.bukku_links add constraint bukku_links_member_id_fkey
+  foreign key (member_id) references public.team_members (id) on delete cascade not valid;
+create index if not exists bukku_links_member_id_idx on public.bukku_links (member_id) where member_id is not null;
+
+-- bukku_links_gone
+alter table public.bukku_links_gone add column if not exists client_id uuid
+  generated always as (case when kind = 'client' then record_id end) stored;
+comment on column public.bukku_links_gone.client_id is 'derived: the client a client link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_client_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_client_id_fkey
+  foreign key (client_id) references public.clients (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_client_id_idx on public.bukku_links_gone (client_id) where client_id is not null;
+alter table public.bukku_links_gone add column if not exists supplier_id uuid
+  generated always as (case when kind = 'supplier' then record_id end) stored;
+comment on column public.bukku_links_gone.supplier_id is 'derived: the supplier a supplier link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_supplier_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_supplier_id_fkey
+  foreign key (supplier_id) references public.suppliers (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_supplier_id_idx on public.bukku_links_gone (supplier_id) where supplier_id is not null;
+alter table public.bukku_links_gone add column if not exists creator_id uuid
+  generated always as (case when kind = 'creator' then record_id end) stored;
+comment on column public.bukku_links_gone.creator_id is 'derived: the creator a creator link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_creator_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_creator_id_fkey
+  foreign key (creator_id) references public.creators (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_creator_id_idx on public.bukku_links_gone (creator_id) where creator_id is not null;
+alter table public.bukku_links_gone add column if not exists entity_id uuid
+  generated always as (case when kind = 'entity' then record_id end) stored;
+comment on column public.bukku_links_gone.entity_id is 'derived: the entity a entity link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_entity_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_entity_id_fkey
+  foreign key (entity_id) references public.billing_entities (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_entity_id_idx on public.bukku_links_gone (entity_id) where entity_id is not null;
+alter table public.bukku_links_gone add column if not exists member_id uuid
+  generated always as (case when kind = 'member' then record_id end) stored;
+comment on column public.bukku_links_gone.member_id is 'derived: the member a member link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_member_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_member_id_fkey
+  foreign key (member_id) references public.team_members (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_member_id_idx on public.bukku_links_gone (member_id) where member_id is not null;
+
+-- bukku_send_claims
+alter table public.bukku_send_claims add column if not exists client_id uuid
+  generated always as (case when kind = 'client' then record_id end) stored;
+comment on column public.bukku_send_claims.client_id is 'derived: the client a client link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_client_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_client_id_fkey
+  foreign key (client_id) references public.clients (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_client_id_idx on public.bukku_send_claims (client_id) where client_id is not null;
+alter table public.bukku_send_claims add column if not exists supplier_id uuid
+  generated always as (case when kind = 'supplier' then record_id end) stored;
+comment on column public.bukku_send_claims.supplier_id is 'derived: the supplier a supplier link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_supplier_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_supplier_id_fkey
+  foreign key (supplier_id) references public.suppliers (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_supplier_id_idx on public.bukku_send_claims (supplier_id) where supplier_id is not null;
+alter table public.bukku_send_claims add column if not exists creator_id uuid
+  generated always as (case when kind = 'creator' then record_id end) stored;
+comment on column public.bukku_send_claims.creator_id is 'derived: the creator a creator link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_creator_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_creator_id_fkey
+  foreign key (creator_id) references public.creators (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_creator_id_idx on public.bukku_send_claims (creator_id) where creator_id is not null;
+alter table public.bukku_send_claims add column if not exists entity_id uuid
+  generated always as (case when kind = 'entity' then record_id end) stored;
+comment on column public.bukku_send_claims.entity_id is 'derived: the entity a entity link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_entity_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_entity_id_fkey
+  foreign key (entity_id) references public.billing_entities (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_entity_id_idx on public.bukku_send_claims (entity_id) where entity_id is not null;
+alter table public.bukku_send_claims add column if not exists member_id uuid
+  generated always as (case when kind = 'member' then record_id end) stored;
+comment on column public.bukku_send_claims.member_id is 'derived: the member a member link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_member_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_member_id_fkey
+  foreign key (member_id) references public.team_members (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_member_id_idx on public.bukku_send_claims (member_id) where member_id is not null;
+
+/* Each key validated where no row names a record gone. */
+do $blk$
+declare k record; v_clean boolean;
+begin
+  for k in select c.conrelid::regclass::text as t, c.conname, a.attname as col, c.confrelid::regclass::text as target
+             from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+            where c.contype = 'f' and not c.convalidated
+              and c.conrelid in ('public.bukku_links'::regclass, 'public.bukku_links_gone'::regclass, 'public.bukku_send_claims'::regclass) loop
+    execute format('select not exists (select 1 from %s x where x.%I is not null and not exists (select 1 from %s y where y.id = x.%I))',
+                   k.t, k.col, k.target, k.col) into strict v_clean;
+    if v_clean then execute format('alter table %s validate constraint %I', k.t, k.conname); end if;
+  end loop;
+end $blk$;
+
+-- END OF BUKKU LINK KEYS -----------------------------------------------------
 
 select public.functions_tidy();
 

@@ -7,7 +7,7 @@
   var C = window.ADSPACE_CONFIG || {}, A = window.ADspaceAgency || {}, K = window.XMAS_CONFIG || {};
   var X = {};
   X.url = C.supabaseUrl || '';
-  X.key = C.supabaseAnonKey || '';
+  X.key = C.supabaseKey || '';
   X.schema = K.schema || 'xmas2026';
   X.bucket = K.bucket || 'xmas2026';
   X.musicBucket = K.musicBucket || 'xmas2026-music';

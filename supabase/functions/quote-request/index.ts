@@ -29,7 +29,7 @@
  *
  * Deploy:  supabase functions deploy quote-request (with ../_shared/cors.ts
  *          and ../_shared/mail.ts)
- * Secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (the platform's);
+ * Secrets: SUPABASE_URL and the secret key (`_shared/keys.ts`) (the platform's);
  *          TURNSTILE_SECRET (required, above); RESEND_API_KEY and
  *          the clients' sender (EVERY EMAIL IN MESSAGES: Settings, Messages: Reply-to mailboxes)
  *          for the signing code.
@@ -39,6 +39,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { codeEmail, resend, sender } from '../_shared/mail.ts';
+import { secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -85,7 +86,7 @@ Deno.serve(async (req) => {
   const ip = (req.headers.get('CF-Connecting-IP') || '').trim() || xff[xff.length - 1].trim() || null;
   if (!(await human(String(body.token || ''), ip))) return json({ error: 'captcha' }, 200, origin);
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   /* The caller's own address rides beside the relay secret, the only way
      request_ip() takes it: ten codes an hour from one address are counted
      against the person asking, never against this function's own address,
@@ -111,7 +112,7 @@ Deno.serve(async (req) => {
     }
   }
   const signer = Object.keys(relay).length
-    ? createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { global: { headers: relay } })
+    ? createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), { global: { headers: relay } })
     : admin;
   if (signing) {
     if (!secret('RESEND_API_KEY')) {
