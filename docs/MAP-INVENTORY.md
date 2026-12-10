@@ -197,7 +197,7 @@ Method: last `create table` body merged with every `alter table … add column /
 
 | Table | id (type) | Links to (col→table, on delete) | Linked from | Console (top scripts) | Client page |
 |---|---|---|---|---|---|
-| meeting_message_template | id (int) | updated_by→team_members (null) | — | ops | — |
+| meeting_message_template | id (int) | updated_by→team_members (null) | — | ops | — (copied to `templates` `meeting.message`, 2026-12-11; dropped after) |
 | ops_due_requests | id (uuid) | task_id→ops_tasks (cas); asked_by→team_members (-); decider_id→team_members (-); decided_by→team_members (-) | — | ops, agent, team | — |
 | ops_engagement_checks | id (uuid) | engagement_id→ops_engagements (cas); owner_id→team_members (-); updated_by→team_members (-) | — | ops, checklists, overview | — |
 | ops_engagement_events | id (uuid) | engagement_id→ops_engagements (cas); actor_id→team_members (-) | — | — | — |
