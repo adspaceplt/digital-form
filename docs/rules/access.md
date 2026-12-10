@@ -209,6 +209,7 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   `campaigns_finance_guard`; a page's write on `clients` without Clients at
   Work changes only the review columns (`client_review_columns`,
   `review-columns`).
+- A campaign's invoice file is Campaigns finance's at View: `campaigns.invoice_url` is withheld from a browser (every other column granted; a campaign is read by its columns, `CAMP_READ`, never `*`), `invoice_file` (generated) says one is held, and the file is answered by `campaign_invoice_file(p_campaign)` in the caller's client scope, which sign-download asks for the console; the page draws View invoice at finance View alone (SIGN-OUT 2, `tests/signout2sql.js`, `tests/signdownloadfn.js`).
 - Retired switches refuse (their `can_*` columns on `team_members` and `team_roles` dropped, `2026-12-10-access-switches-dropped.sql`):
   - `can_billing` → `clients.billing`;
   - `can_doc_void` → Clients Manage;

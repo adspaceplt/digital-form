@@ -234,6 +234,15 @@
     'visit_date, visit_time, visit_location, visit_pic, visit_pic_phone, tracking_no, draft_url, revision_round, ' +
     'planned_publish, confirmed_at, confirmed_by, notes, draft_caption, submitted_at, changes_by, submission_due, ' +
     'creator_rating, qc_second_wanted, completed_at, released_round, earlier_job, posted_on, pay_by, changes_by_id, confirmed_by_id';
+  /* A campaign is read by its columns: the invoice file's address is
+     withheld from the table (`campaigns.invoice_url` not granted; SIGN-OUT
+     2, 2026-12-10), `invoice_file` saying one is held, opened through
+     sign-download at Campaigns finance. */
+  var CAMP_READ = 'id, client_id, title, title_zh, invoice_no, slots, deadline, owner, push_format, deliverable, ' +
+    'brief, brief_zh, state, access_token, passcode, created_by, created_at, updated_at, invoice_uploaded_at, ' +
+    'purpose, purpose_zh, backups_open, state_log, selection_closed_at, moved_token, campaign_code, bukku_invoice_id, ' +
+    'invoice_claimed_at, invoice_claimed_by, owner_id, created_by_id, engagement_id, invoice_file, ' +
+    'clients(name, market, bill_sgd, sst_applies, logo_url)';
   /* Each booking's price by its id (one campaign's, or every campaign's);
      null where the reader may not see it, `failed` where the read failed. */
   function readRates(campaignId) {
@@ -2394,7 +2403,7 @@
     var box = $('campCards');
     if (!state.campaigns) UI.skeleton(box, 3);
     window.ADspaceAPI.readPages(function () {
-      return db.from('campaigns').select('*, clients(name, market, bill_sgd, sst_applies, logo_url)').order('created_at', { ascending: false }).order('id');
+      return db.from('campaigns').select(CAMP_READ).order('created_at', { ascending: false }).order('id');
     }).then(function (r) {
         if (r.error) {
           state.campaigns = null;
@@ -2775,7 +2784,7 @@
   /* Refused as moved: the campaign is read again and drawn from what
      stands, said where the act was. */
   function staleCamp(c, box) {
-    db.from('campaigns').select('*, clients(name, market, bill_sgd, sst_applies, logo_url)').eq('id', c.id).maybeSingle().then(function (r) {
+    db.from('campaigns').select(CAMP_READ).eq('id', c.id).maybeSingle().then(function (r) {
       if (r.error || !r.data) { msg(box, 'This campaign no longer exists.', 'err'); return; }
       openCampaign(r.data);
       msg('campWorkMsg', window.ADspaceWords.line.stale, 'err');
@@ -2800,7 +2809,7 @@
       if (String(all[k] == null ? '' : all[k]) !== String(c[k] == null ? '' : c[k])) patch[k] = all[k];
     });
     if (!Object.keys(patch).length) { shutCampForm(); return; }
-    writeCamp(c, patch, '*, clients(name, market, bill_sgd, sst_applies, logo_url)').then(function (r) {
+    writeCamp(c, patch, CAMP_READ).then(function (r) {
       if (r.error && /slots-booked/.test((r.error.hint || '') + (r.error.message || ''))) {
         msg('campMsg', 'Not saved. The number of creators cannot be fewer than those already booked.', 'err'); return;
       }
@@ -2828,7 +2837,7 @@
       // work with is the one we sent, so it has to be complete on its own.
       state: 'draft',
       created_by: who() || null
-    }).select('*, clients(name, market, bill_sgd, sst_applies, logo_url)').single().then(function (r) {
+    }).select(CAMP_READ).single().then(function (r) {
       if (r.error) { msg('campMsg', r.error.message, 'err'); return; }
       log('campaign.created', { name: title, campaign: r.data.id }, slots + ' creators');
       shutCampForm();
@@ -2850,7 +2859,7 @@
      leaving a press that did nothing. */
   function openCampaignById(id, onFail) {
     if (!id) return;
-    db.from('campaigns').select('*, clients(name, market, bill_sgd, sst_applies, logo_url)')
+    db.from('campaigns').select(CAMP_READ)
       .eq('id', id).single().then(function (r) {
         if (r.error || !r.data) {
           if (onFail) onFail(r.error && r.error.message);
@@ -6837,7 +6846,7 @@
     if (!on) { setOpen('invoiceToggle', 'invoiceBody', false); return; }
     // The closed panel says what it holds.
     $('invoiceSummary').textContent = c.bukku_invoice_id ? (c.invoice_no || 'In Bukku')
-      : c.invoice_url ? (c.invoice_no ? c.invoice_no + ' · PDF attached' : 'PDF attached')
+      : c.invoice_file ? (c.invoice_no ? c.invoice_no + ' · PDF attached' : 'PDF attached')
       : c.invoice_no || 'Not issued';
     /* The invoice is Finance's at Work; at View it is read alone. */
     var mayFinance = mayPart('campaigns.finance', 'work');
@@ -6869,17 +6878,17 @@
           '</div>' : '');
         if (r.web) invWeb = r.web;
       }
-    } else if (c.invoice_no || c.invoice_url) {
-      /* Typed or uploaded before the invoice came from Bukku: read only. A
-         private invoice (a key under `private/`) has no address of its own:
-         View invoice asks sign-download for a five-minute link. */
+    } else if (c.invoice_no || c.invoice_file) {
+      /* Typed or uploaded before the invoice came from Bukku: read only.
+         The file's address is Campaigns finance's (SIGN-OUT 2): View
+         invoice asks sign-download, which answers a five-minute link to a
+         private file, or an older public address as it is. */
       var leave = 'View invoice' +
         window.ADspaceIcons.glyph('out');
       cur.innerHTML = '<div class="invline">' + (c.invoice_no ? invToken(c.invoice_no) : '') +
         (c.invoice_uploaded_at ? '<span class="muted">Uploaded ' + niceDate(String(c.invoice_uploaded_at).slice(0, 10)) + '</span>' : '') + '</div>' +
-        (c.invoice_url ? '<div class="row acts invacts">' + (privateFile(c.invoice_url)
-          ? '<button class="btn btn-sm btn-icon" id="invView" type="button">' + leave + '</button>'
-          : '<a class="btn btn-sm btn-icon" href="' + esc(absUrl(c.invoice_url)) + '" target="_blank" rel="noopener">' + leave + '</a>') + '</div>' : '');
+        (c.invoice_file && mayPart('campaigns.finance', 'view') ? '<div class="row acts invacts">' +
+          '<button class="btn btn-sm btn-icon" id="invView" type="button">' + leave + '</button></div>' : '');
     } else if (mayFinance) {
       cur.innerHTML = '<div class="row acts invacts">' +
         '<button class="btn btn-primary" type="button" data-a="invcreate" data-gate="bukku">Create invoice in Bukku</button>' +
@@ -6982,7 +6991,6 @@
     });
   }
 
-  function privateFile(u) { return /^private\//.test(String(u || '')); }
   /* The tab opens on the press, before the link returns, so a browser that
      blocks pop-ups after an await still lets it through. */
   function openPrivateInvoice(c) {
@@ -7194,7 +7202,7 @@
          result) opens the list, even with a campaign open before. */
       if (!id && (params.get('tab') === 'roster' || params.get('tab') === 'payments') && state.campaign) { state.campaign = null; $('campWork').hidden = true; }
       if (id && !(state.campaign && state.campaign.id === id)) {
-        db.from('campaigns').select('*, clients(name, market, bill_sgd, sst_applies, logo_url)').eq('id', id).single().then(function (r) {
+        db.from('campaigns').select(CAMP_READ).eq('id', id).single().then(function (r) {
           if (r.error || !r.data) { state.campaign = null; showTab('campaigns'); return; }
           state.tab = 'campaigns';
           Array.prototype.forEach.call(document.querySelectorAll('#campSectionTabs .tab'), function (b) {

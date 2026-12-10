@@ -736,7 +736,7 @@
     id_formats_list: '', id_format_set: 'p_kind p_prefix p_width p_next p_pattern', campaign_job_ref: 'p_option',
     creator_pay_form: 'p_code', creator_pay_submit: 'p_code p_values', creator_pay_address: 'p_code p_address', creator_pay_list: 'p_creator', creator_pay_states: '',
     creator_pay_decide: 'p_id p_ok p_note', creator_pay_add: 'p_creator p_values', creator_email_templates_get: '', creator_email_templates_save: 'p_rows', creator_email_again: 'p_id',
-    creator_bills_list: 'p_creator', creator_totals: 'p_creator', campaign_option_rates: 'p_campaign', campaign_option_rate_set: 'p_option p_rate', creator_payments_queue: 'p_paid_from', campaign_creator_bills: 'p_campaign', creator_earlier_job_set: 'p_option p_ref',
+    creator_bills_list: 'p_creator', creator_totals: 'p_creator', campaign_option_rates: 'p_campaign', campaign_invoice_file: 'p_campaign', campaign_option_rate_set: 'p_option p_rate', creator_payments_queue: 'p_paid_from', campaign_creator_bills: 'p_campaign', creator_earlier_job_set: 'p_option p_ref',
     creator_fee_set: 'p_option p_amount', creator_standard_fee_set: 'p_creator p_amount', creator_bill_prep: 'p_option', creator_bill_done: 'p_option p_number', creator_bill_made: 'p_option p_number', bukku_send_sent: 'p_kind p_id p_code p_contact',
     bukku_bill_account_set: 'p_account p_name', bukku_bill_set: 'p_sku p_class p_account p_account_code p_name',
     bukku_invoice_set: 'p_budget_code', bukku_campaign_model_set: 'p_number', campaign_invoice_prep: 'p_campaign p_mode',
@@ -1840,6 +1840,8 @@
     if (table === 'clients') clientsStageDue();
 
     if (table === 'quotations') (DB.quotations || []).forEach(function (q) { if (q.confirmed_at === undefined) q.confirmed_at = q.issued_at || new Date().toISOString(); });
+
+    if (table === 'campaigns') (DB.campaigns || []).forEach(function (c) { c.invoice_file = c.invoice_url != null && c.invoice_url !== ''; });
     var rows = (DB[table] || []).slice();
 
     if (table === 'documents') {
@@ -1873,6 +1875,10 @@
 
       if (table === 'campaign_options' && /(^|[\s,])(\*|rate)\s*(,|$)/.test(sel)) {
         api.__err = { code: '42501', message: 'permission denied for table campaign_options' };
+      }
+
+      if (table === 'campaigns' && /(^|[\s,])(\*|invoice_url)\s*(,|$)/.test(sel)) {
+        api.__err = { code: '42501', message: 'permission denied for table campaigns' };
       }
       if (table === 'quotations' && /^\s*\*\s*$/.test(sel)) {
         api.__err = { code: '42501', message: 'permission denied for table quotations' };
@@ -16525,6 +16531,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: JSON.parse(JSON.stringify(opsMe() ? creatorPaymentsQueue((args || {}).p_paid_from) : { error: 'denied' })), error: null });
     }
 
+    if (name === 'campaign_invoice_file') {
+      if (!opsMe() || !opsAllowed('campaigns.campaigns', 'view') || !opsAllowed('campaigns.finance', 'view'))
+        return Promise.resolve({ data: { error: 'denied' }, error: null });
+      var cif = (DB.campaigns || []).filter(function (x) { return x.id === args.p_campaign; })[0];
+      if (!cif || (SCOPE_KIND.campaigns && !scopeOk('campaigns', cif, 'view'))) return Promise.resolve({ data: { error: 'not-found' }, error: null });
+      return Promise.resolve({ data: cif.invoice_url ? { ok: true, url: cif.invoice_url, client_id: cif.client_id } : { error: 'none' }, error: null });
+    }
     if (name === 'campaign_option_rates') {
       if (!opsMe() || !opsAllowed('campaigns.campaigns', 'view') || !opsAllowed('campaigns.rate', 'view'))
         return Promise.resolve({ data: { error: 'denied' }, error: null });
@@ -26606,10 +26619,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 if (d.error) return { refused: true };
                 return { stored: (d.campaign && d.campaign.invoice_url) || '' };
               })
-            : Promise.resolve((function () {
-                var cc = DB.campaigns.filter(function (x) { return x.id === sd.campaignId; })[0];
-                return cc ? { stored: cc.invoice_url || '' } : { refused: true };
-              })());
+            : rpc('campaign_invoice_file', { p_campaign: sd.campaignId }).then(function (r) {
+                var d = r.data || {};
+                if (r.error || (d.error && d.error !== 'none')) return { refused: true };
+                return { stored: d.url || '' };
+              });
           return found.then(function (f) {
             if (f.refused) return { data: { error: 'not_allowed' }, error: null };
             if (!f.stored) return { data: { error: 'none' }, error: null };

@@ -72,6 +72,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | team-mail: a colleague's daily reminder and urgent reminder (pg_cron `team-mail`, `team_mails`) | Colleague | `system_emails` `team_digest`, `team_urgent` | Email |
   | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
   | Supabase: a sign-in code (the console and the client portal asked through portal-login; My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
+  | Supabase: a security notice, sent only when its sign-in service changes a login directly (`docs/SIGN-IN-EMAILS.md`): password changed, address changed (to the address it left) | Colleague, client | `system_emails` `auth_code` | Email |
+  | Supabase: a security notice of a sign-in method or two-step verification added or removed: not filed, as the database cannot tell it from the portal's own writes; the portal makes none of these changes | Colleague, client | none | Email |
   | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule, an overdue invoice reminder by hand) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
   | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |
 

@@ -46,4 +46,4 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   country beside the relay secret (`_shared/caller.ts` `callerPlace`,
   `x-adspace-country`), which `request_country()` reads first; nothing
   relayed without the secret is read (2026-12-10, `tests/accessholdsql.js`,
-  `tests/callerfn.js`). The stand-in reads `window.__country` (Malaysia unset).
+  `tests/callerfn.js`). The hold reads `request_place()`: a call an edge function makes as the caller (the relay header, or supabase-js from the functions' runtime, `x-client-info` `supabase-js-deno`) relaying no country beside the secret counts as abroad (`XX`), never the function's own country; a call with no request at all (a scheduled job) is not held; Realtime's channel check carries no country and is not held (the performance channel carries no figure); `request_country()`, which a signed page records, is unchanged (SIGN-OUT 2, `tests/signout2sql.js`). The stand-in reads `window.__country` (Malaysia unset).
