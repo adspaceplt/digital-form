@@ -116,7 +116,7 @@
     post_versions: 'id post_id round platform format title caption caption_zh media replaced_at replaced_by replaced_by_id',
     posts: 'id batch_id platform format handle caption caption_zh title media position created_at review_reset_at review_reset_note round cover_for content_version',
     push_outbox: 'id created_at audience target message url tag claimed_at sent_at sent failed',
-    push_subscriptions: 'id endpoint p256dh auth audience team_member_id campaign_id creator_id target lang created_at seen_at',
+    push_subscriptions: 'id endpoint p256dh auth audience team_member_id campaign_id creator_id target lang created_at seen_at session_id',
     reviews: 'id post_id decision note reviewer created_at round suggested_caption suggested_caption_zh source undone_at undone_by seen',
     s3_sweeps: 'id ran_at mode prefix listed listed_bytes young young_bytes kept kept_bytes would_delete would_delete_bytes deleted deleted_bytes failed note sample',
     services: 'slug category name rate unit position active note detail min_months spec sku',
@@ -25881,7 +25881,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var cccPerson = String(args.p_person || '').trim() || meCc.name;
       var cccSrc = ['portal', 'whatsapp', 'email', 'call'].indexOf(args.p_source) > -1 ? args.p_source : 'whatsapp';
       var cccNow = new Date().toISOString();
-      DB.campaign_confirmations.push({ id: 'cf' + (DB.campaign_confirmations.length + 1), campaign_id: ccc.id, kind: cccSrc === 'portal' ? 'client' : 'keyed_in',
+      DB.campaign_confirmations.push({ id: 'cf' + (DB.campaign_confirmations.length + 1), campaign_id: ccc.id, kind: 'keyed_in',
         person: cccPerson, source: cccSrc, idem: cccKey, snapshot: cccOk.map(function (o) { return { id: o.id, rate: o.rate, as: o.state }; }), created_at: cccNow });
       cccOk.forEach(function (o) { o.state = 'confirmed'; o.confirmed_at = cccNow; o.confirmed_by = cccPerson; });
       ccc.state = 'production';
