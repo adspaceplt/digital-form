@@ -6478,8 +6478,6 @@
         /* A picture kept before pictures were drawn down (over 2 MB) is
            read again and drawn down, never reused (2026-11-03). */
         var heavy = hit && !f.isVideo && !(hit.bytes && hit.bytes <= 2 * 1024 * 1024);
-        /* Only a web address is reused: a stored value is never drawn raw
-           (security audit, 10 Dec 2026). */
         if (hit && window.ADspaceWords.absUrl(hit.url) && !heavy) {
           if (onProgress) onProgress(1);
           return { url: hit.url, reused: true, poster: hit.poster_url || null };
