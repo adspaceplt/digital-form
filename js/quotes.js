@@ -221,7 +221,7 @@
   function firstIncl(t) { return sum2(t.month.incl, t.once && t.once.incl); }
   function headline(q) {
     var m = monthly(q);
-    var incl = MON.sstOf(q.lines, (q.totals || {}).sst_pct).on ? ' incl. ' + TAXN : '';
+    var incl = MON.sstOf(q.lines, (q.totals || {}).sst_pct).on ? window.ADspaceWords.line.inclTax : '';
     if (m != null) return ownMonths(q.lines, q.totals) ? [curOf(q) + ' ' + rm(firstIncl(q.totals)), 'First month' + incl]
       : [curOf(q) + ' ' + rm(m), 'Monthly' + incl];
     var o = q.totals && q.totals.once;
@@ -3237,7 +3237,7 @@
     var own = t.month && ownMonths(d && d.lines, t);
     if (t.month) out.push(CUR + ' ' + acct(own ? firstIncl(t) : t.month.incl) + (own ? ' first month' : ' monthly'));
     if (t.once && !own) out.push(CUR + ' ' + acct(t.once.incl) + ' one-time');
-    return out.length ? out.join(' · ') + (MON.sstOf(d.lines, t.sst_pct).on ? ' incl. SST' : '') : '';
+    return out.length ? out.join(' · ') + (MON.sstOf(d.lines, t.sst_pct).on ? window.ADspaceWords.line.inclTax : '') : '';
   }
   /* The lines and the totals as the quotation will keep them. */
   /* A line written in the sheet itself (a custom line in More details, a
@@ -3259,7 +3259,7 @@
     if (!(codes.length + (own ? 1 : 0)) || ownLine(l)) return null;
     /* Each option its full word and its short one: the closed select
        reads the code (SV8), the open list the rate (2026-11-27). */
-    var mine = MON.sstApplies(t.sst_pct) ? 'SST ' + t.sst_pct + '%' : MON.SST_NONE;
+    var mine = MON.sstApplies(t.sst_pct) ? TAXN + ' ' + t.sst_pct + '%' : MON.SST_NONE;
     return { cur: cur, opts: [['', own ? own.code + ' · ' + t.sst_pct + '%' : mine, own ? own.code : mine]]
       .concat(codes.map(function (c) { return [c.code, MON.taxCodeWord(c), c.code]; })) };
   }
@@ -3277,7 +3277,7 @@
   }
   function totRows(d) {
     var t = d.totals || {}, rows = d.lines || [];
-    var taxed = MON.sstOf(rows, t.sst_pct), sstOn = taxed.on, incl = sstOn ? ' incl. ' + TAXN : '';
+    var taxed = MON.sstOf(rows, t.sst_pct), sstOn = taxed.on, incl = sstOn ? window.ADspaceWords.line.inclTax : '';
     var WORD = { monthSub: 'Monthly subtotal', onceSub: 'One-time subtotal', firstExcl: 'First month excl. ' + TAXN, monthExcl: 'Monthly excl. ' + TAXN,
       sst: taxed.word, first: 'First month' + incl, monthly: 'Monthly' + incl, oneOff: sstOn ? 'One-time incl. ' + TAXN : 'One-time total',
       term: MON.termLine(t.term, t.term_pct) };

@@ -30,8 +30,3 @@ single quiet run cannot clear it; the day's full gate reads each again.
   8:00am to 10:00pm…" fail after the day's last slot (10:00pm) and pass
   earlier the same day. The suite reads the real clock; its cause is in the
   suite, not the page.
-- 2026-12-10 (MYT), found by the colleague Profile release, failing the
-  same on origin/main (b201b9c): `voicecand` "End call asks first … Keep
-  talking" reads Continue (#1866's words; the suite or the page to agree);
-  `perfui` "and reads No data under each, never 0 (HELD TIME)"; `roles`
-  `locator.check` times out.

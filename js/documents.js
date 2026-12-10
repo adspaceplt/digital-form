@@ -1274,7 +1274,7 @@
          sits beside the month's and one SST line covers both; the first
          month due is the figure in bold, then what each later month is. */
       var sst = Number(price.tax) > 0;
-      var incl = sst ? ' incl. ' + AGENCY.tax_label : '';
+      var incl = sst ? window.ADspaceWords.line.inclTax : '';
       var firstDue = cents(Number(price.eachTotal) + Number(price.onceTotal || 0));
       /* A quoted letter: the rows' subtotal, then the term's row, as the
          quotation's totals read (`12-Month Commitment (5%)`). */

@@ -453,6 +453,7 @@
        quotation link and Build quote alike. */
     periodTotal: function (n, incl) { return 'Total for ' + n + ' months' + (incl ? ' incl. ' + AGENCY.tax_label : ''); },
     periodAll: function (incl) { return incl ? 'Total incl. ' + AGENCY.tax_label : 'Total'; },
+    inclTax: ' incl. ' + AGENCY.tax_label,
     periodNote: function (n) { return n + ' months of the monthly fee, plus one-time fees. Advertising budget not included.'; },
     bukkuPart: function (r, l) {
       var n = function (k) { return k + (k === 1 ? ' entry is' : ' entries are'); };
