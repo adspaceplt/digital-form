@@ -45,12 +45,14 @@ returns text
 language plpgsql stable set search_path = public as $$
 declare
   h json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
+  v text;
 begin
   /* The relayed country is asked only beside the relay header, so a
      browser's call reads Cloudflare's header and nothing more. */
-  return upper(left(coalesce(
-           case when nullif(h ->> 'x-adspace-relay', '') is not null then public.request_relayed('country') end,
-           nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2));
+  if nullif(h ->> 'x-adspace-relay', '') is not null then
+    v := public.request_relayed('country');
+  end if;
+  return upper(left(coalesce(v, nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2));
 end $$;
 revoke all on function public.request_country() from public, anon, authenticated;
 
