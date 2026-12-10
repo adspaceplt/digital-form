@@ -81,6 +81,7 @@ async function s3get(aws: AwsClient, url: string): Promise<Response | 'timeout'>
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json as send } from '../_shared/cors.ts';
 import { agencyProfile } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* Every answer is no-store: it carries a signed pass or link. */
 const json = (body: unknown, status: number, origin: string | null) =>
@@ -213,7 +214,7 @@ Deno.serve(async (req) => {
     if (!UUID.test(report) || !asked.length || asked.length > 400 || asked.some((k) => !THUMB_KEY.test(k))) {
       return json({ error: 'bad_request' }, 400, origin);
     }
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('sm_report_thumbs', { p_report: report, p_keys: asked });
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
     if (data.error) return json({ error: 'not_allowed' }, 403, origin);
@@ -246,7 +247,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const screen = String(body.voice);
     if (!UUID.test(screen)) return json({ error: 'bad_request' }, 400, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('voice_recording_key', { p_screen: screen });
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
     if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
@@ -276,7 +277,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const version = String(body.reportVersion);
     if (!UUID.test(version)) return json({ error: 'bad_version' }, 400, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('sm_report_file_key', { p_version: version });
     return kept(data, error);
   }
@@ -291,7 +292,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const id = String(body.quotation);
     if (!UUID.test(id)) return json({ error: 'bad_quotation' }, 400, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('quotation_seal_key', { p_id: id });
     return kept(data, error, true);
   }
@@ -317,7 +318,7 @@ Deno.serve(async (req) => {
       id = String(body.document!.id ?? '');
       kind = String(body.document!.kind ?? '');
       if (!UUID.test(id) || !['seal', 'scan'].includes(kind)) return json({ error: 'bad_document' }, 400, origin);
-      const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+      const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
       ({ data, error } = await supa.rpc('doc_file_key', { p_doc: id, p_kind: kind }));
     }
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
@@ -357,7 +358,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const trip = String(body.outstation.trip);
     if (!UUID.test(trip)) return json({ error: 'bad_request' }, 400, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('outstation_photo_keys', { p_trip: trip });
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
     if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
@@ -395,7 +396,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const photo = String(body.outstation.photo ?? '');
     if (!UUID.test(photo)) return json({ error: 'bad_request' }, 400, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('outstation_photo_key', { p_photo: photo });
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
     if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
@@ -428,7 +429,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
     const file = String(body.asset.file ?? '');
     if (!UUID.test(file)) return json({ error: 'bad_request' }, 400, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('asset_file_key', { p_file: file });
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
     if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
@@ -462,7 +463,7 @@ Deno.serve(async (req) => {
     const want = body.personnel.member ? String(body.personnel.member) : null;
     const kind = String(body.personnel.kind ?? '');
     if ((want !== null && !UUID.test(want)) || !['nric_front', 'nric_back', 'photo'].includes(kind)) return json({ error: 'bad_request' }, 400, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data, error } = await supa.rpc('personnel_file_key', { p_member: want, p_kind: kind });
     if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
     if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
@@ -503,7 +504,7 @@ Deno.serve(async (req) => {
     // The console: a signed-in, active colleague, reading the row as themselves.
     const auth = req.headers.get('Authorization') ?? '';
     if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
-    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const { data: { user }, error: authErr } = await supa.auth.getUser();
     if (authErr || !user?.id) return json({ error: 'not_signed_in' }, 401, origin);
 

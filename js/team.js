@@ -3450,7 +3450,7 @@
         window.ADspaceConfirm.ask({
           title: 'Sign out all devices?', go: 'Sign out all',
           body: m.name + ' will be signed out on ' + (list.length === 1 ? '1 device' : 'all ' + list.length + ' devices') +
-            ' within an hour and must sign in again on each.'
+            ' within an hour and must sign in again by email on each. Their passkeys are removed.'
         }, function () {
           every.disabled = true;
           db.rpc('team_sessions_end_all', { p_id: m.id }).then(function (r2) {
@@ -3469,7 +3469,7 @@
         b.addEventListener('click', function () {
           window.ADspaceConfirm.ask({
             title: 'Sign out this device?', go: 'Sign out',
-            body: m.name + ' will be signed out on ' + x.device + ' within an hour. Their other devices stay signed in.'
+            body: m.name + ' will be signed out on ' + x.device + ' within an hour, and their passkeys removed. Their other devices stay signed in.'
           }, function () {
             b.disabled = true;
             db.rpc('team_session_end', { p_id: m.id, p_session: x.id }).then(function (r2) {

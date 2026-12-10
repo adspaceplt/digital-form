@@ -111,6 +111,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { resend, codeEmail, sender, fileSent, callerEmail, callerId, queue } from '../_shared/mail.ts';
 import { renderMail, candidateLook } from '../_shared/mailrender.ts';
 import { agencyProfile, addressLocal, portalUrl, agencyFields, placeName } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 /* The agency profile (`_shared/agency.ts`), read at each request before any
@@ -367,7 +368,7 @@ Deno.serve(async (req) => {
   if (!secret('RESEND_API_KEY')) return json({ error: 'mail-not-set-up' }, 200, origin);
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: auth } } });
+    { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
   const prep = outcome ? await db.rpc('hiring_outcome_mail_prepare', { p_id: id })
     : isDoc ? await db.rpc('hiring_doc_mail_prepare', { p_doc: id })
     : isConfirmed ? await db.rpc('hiring_confirmed_mail_prepare', { p_doc: id })

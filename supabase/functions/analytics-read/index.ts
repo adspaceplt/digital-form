@@ -30,6 +30,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* The answer once ready, the connection held open by a space every few
    seconds meanwhile (JSON allows leading whitespace). */
@@ -146,7 +147,7 @@ Deno.serve(async (req) => {
   const notes = scrub(text(body && body.notes, 2000));
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   /* Its prompts from the template store, before a press is counted. */
   let P: Record<string, string>;
   try { P = await prompts(db, [SYSTEM]); }

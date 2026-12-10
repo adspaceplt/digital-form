@@ -21923,6 +21923,8 @@ declare
   who      text := lower(coalesce(auth.jwt() ->> 'email', ''));
   was      boolean;
   will     boolean;
+  v_new    jsonb;
+  v_old    jsonb;
 begin
   if who = '' or pg_trigger_depth() > 1 then
     if tg_op = 'DELETE' then return old; end if;
@@ -21962,6 +21964,16 @@ begin
   end if;
   if tg_op = 'UPDATE' and new.role is distinct from old.role and old.auth_user_id = auth.uid() then
     raise exception 'admin-only' using errcode = '42501', hint = 'Only an admin changes your own group.';
+  end if;
+  /* A colleague's exceptions are an admin's (team_member_exception_set): a
+     placement into a role keeps or drops them, never adds or raises one,
+     and never on the caller's own record. Read through to_jsonb, so a
+     database without the column stands. */
+  v_new := coalesce(to_jsonb(new) -> 'access_plus', '{}'::jsonb);
+  v_old := case when tg_op = 'UPDATE' then coalesce(to_jsonb(old) -> 'access_plus', '{}'::jsonb) else '{}'::jsonb end;
+  if v_new is distinct from v_old
+     and (tg_op = 'INSERT' or old.auth_user_id = auth.uid() or not (v_new <@ v_old)) then
+    raise exception 'admin-only' using errcode = '42501', hint = 'Only an admin changes a colleague''s exceptions.';
   end if;
   if will and not coalesce(was, false) then
     raise exception 'admin-only' using errcode = '42501', hint = 'Only an admin makes a colleague admin.';
@@ -28820,13 +28832,6 @@ insert into public.app_settings (key, from_date, value)
 select 'abroad_days', date '2023-08-14', 14
  where not exists (select 1 from public.app_settings s where s.key = 'abroad_days');
 
-create or replace function public.request_country()
-returns text
-language sql stable set search_path = public as $$
-  select upper(left(coalesce(nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2))
-  from (select coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json as h) r
-$$;
-revoke all on function public.request_country() from public, anon, authenticated;
 
 create or replace function public.team_home_country(p_country text)
 returns boolean
@@ -62690,61 +62695,6 @@ revoke all on function public.portal_clients() from public, anon;
 grant execute on function public.portal_clients() to authenticated;
 
 
-create or replace function public.team_session_end(p_id uuid, p_session uuid)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  m      public.team_members;
-  v_dev  text;
-begin
-  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
-  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if coalesce(m.system, false) and m.id <> me.id then return jsonb_build_object('error', 'system-account'); end if;
-  -- An admin's devices are an admin's to sign out (MINOR ABUSE PATHS HELD).
-  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
-  if p_session::text = coalesce(auth.jwt() ->> 'session_id', '') then return jsonb_build_object('error', 'own-session'); end if;
-  select public.session_device(s.user_agent) into v_dev
-    from auth.sessions s
-   where s.id = p_session and s.user_id = m.auth_user_id;
-  if v_dev is null then return jsonb_build_object('error', 'not-found'); end if;
-  delete from auth.sessions s where s.id = p_session;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Signed-in devices',
-          m.name || ' was signed out on ' || v_dev || ' (' || left(p_session::text, 6) || ').');
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.team_session_end(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.team_session_end(uuid, uuid) to authenticated;
-
-create or replace function public.team_sessions_end_all(p_id uuid)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me   public.team_members := public.ops_me();
-  m    public.team_members;
-  v_n  integer := 0;
-begin
-  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
-  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if m.id = me.id or m.auth_user_id = me.auth_user_id then return jsonb_build_object('error', 'own-account'); end if;
-  if coalesce(m.system, false) then return jsonb_build_object('error', 'system-account'); end if;
-  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
-  delete from auth.sessions s
-   where s.user_id = m.auth_user_id;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then return jsonb_build_object('error', 'none'); end if;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Signed-in devices',
-          m.name || ' was signed out on ' || v_n || case when v_n = 1 then ' device.' else ' devices.' end);
-  return jsonb_build_object('ok', true, 'ended', v_n);
-end $$;
-revoke all on function public.team_sessions_end_all(uuid) from public, anon, authenticated;
-grant execute on function public.team_sessions_end_all(uuid) to authenticated;
-
-
 create or replace function public.portal_request_once(
   p_client uuid, p_kind text, p_service uuid, p_note text, p_idem text)
 returns jsonb
@@ -67153,6 +67103,7 @@ begin
       case when p_type = 'commented' then md5(body) else to_char(now(), 'YYYYMMDDHH24MI') end);
 end $$;
 revoke execute on function public.ops_log(uuid, text, jsonb, jsonb, jsonb) from service_role;
+revoke all on function public.ops_log(uuid, text, jsonb, jsonb, jsonb) from public, anon, authenticated;
 
 
 create or replace function public.client_checklist(p_client uuid, p_kind text)
@@ -106518,4 +106469,115 @@ create trigger creators_push_end after update on public.creators
   for each row execute function public.creators_push_end();
 
 -- END OF LINK RESET ENDS DEVICES ----------------------------------------------
+select public.functions_tidy();
+
+
+-- ACCESS AND SIGN-IN HOLDS (2026-12-10) ------------------------------------------
+create or replace function public.request_country()
+returns text
+language sql stable set search_path = public as $$
+  select upper(left(coalesce(
+           case when nullif(h ->> 'x-adspace-relay', '') is not null then public.request_relayed('country') end,
+           nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2))
+  from (select coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json as h) r
+$$;
+revoke all on function public.request_country() from public, anon, authenticated;
+
+revoke all on function public.team_admin_guard() from public, anon, authenticated;
+
+/* A hand-over still running that goes, by any path, takes what it gave
+   with it: its receiver composes again. */
+create or replace function public.access_handovers_gone()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update public.team_members x set access_plus = x.access_plus where x.id = old.to_id;
+  return null;
+end $$;
+revoke all on function public.access_handovers_gone() from public, anon, authenticated;
+drop trigger if exists access_handovers_gone on public.access_handovers;
+create trigger access_handovers_gone after delete on public.access_handovers
+  for each row when (old.ended_at is null) execute function public.access_handovers_gone();
+
+create or replace function public.team_session_end(p_id uuid, p_session uuid)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  m      public.team_members;
+  v_dev  text;
+  v_pk   integer := 0;
+begin
+  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if coalesce(m.system, false) and m.id <> me.id then return jsonb_build_object('error', 'system-account'); end if;
+  -- An admin's devices are an admin's to sign out (MINOR ABUSE PATHS HELD).
+  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
+  if p_session::text = coalesce(auth.jwt() ->> 'session_id', '') then return jsonb_build_object('error', 'own-session'); end if;
+  select public.session_device(s.user_agent) into v_dev
+    from auth.sessions s
+   where s.id = p_session and s.user_id = m.auth_user_id;
+  if v_dev is null then return jsonb_build_object('error', 'not-found'); end if;
+  delete from auth.sessions s where s.id = p_session;
+  v_pk := public.team_second_factors_end(m.auth_user_id);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Signed-in devices',
+          m.name || ' was signed out on ' || v_dev || ' (' || left(p_session::text, 6) || ')'
+          || case when v_pk > 0 then ', and their passkeys removed.' else '.' end);
+  return jsonb_build_object('ok', true, 'passkeys', v_pk);
+end $$;
+revoke all on function public.team_session_end(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.team_session_end(uuid, uuid) to authenticated;
+
+create or replace function public.team_sessions_end_all(p_id uuid)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me   public.team_members := public.ops_me();
+  m    public.team_members;
+  v_n  integer := 0;
+  v_pk integer := 0;
+begin
+  if me.id is null or not public.ops_granted('team.sessions', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.team_members t where t.id = p_id and t.erased_at is null;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if m.id = me.id or m.auth_user_id = me.auth_user_id then return jsonb_build_object('error', 'own-account'); end if;
+  if coalesce(m.system, false) then return jsonb_build_object('error', 'system-account'); end if;
+  if m.is_admin and not me.is_admin then return jsonb_build_object('error', 'admin-only'); end if;
+  delete from auth.sessions s
+   where s.user_id = m.auth_user_id;
+  get diagnostics v_n = row_count;
+  v_pk := public.team_second_factors_end(m.auth_user_id);
+  if v_n = 0 and v_pk = 0 then return jsonb_build_object('error', 'none'); end if;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Signed-in devices',
+          m.name || ' was signed out on ' || v_n || case when v_n = 1 then ' device' else ' devices' end
+          || case when v_pk > 0 then ', and their passkeys removed.' else '.' end);
+  return jsonb_build_object('ok', true, 'ended', v_n, 'passkeys', v_pk);
+end $$;
+revoke all on function public.team_sessions_end_all(uuid) from public, anon, authenticated;
+grant execute on function public.team_sessions_end_all(uuid) to authenticated;
+
+/* A login's passkeys and any other second factor Supabase Auth holds, ended
+   with its sessions; asked by name, so a database without Auth's tables
+   stands. Answers how many passkeys went. */
+create or replace function public.team_second_factors_end(p_user uuid)
+returns integer language plpgsql volatile security definer set search_path = public as $$
+declare v_n integer := 0;
+begin
+  if p_user is null then return 0; end if;
+  if to_regclass('auth.webauthn_credentials') is not null then
+    execute 'delete from auth.webauthn_credentials w where w.user_id = $1' using p_user;
+    get diagnostics v_n = row_count;
+  end if;
+  if to_regclass('auth.mfa_factors') is not null then
+    execute 'delete from auth.mfa_factors f where f.user_id = $1' using p_user;
+  end if;
+  return v_n;
+end $$;
+revoke all on function public.team_second_factors_end(uuid) from public, anon, authenticated;
+
+revoke all on function public.ops_log(uuid, text, jsonb, jsonb, jsonb) from public, anon, authenticated;
+
+-- END OF ACCESS AND SIGN-IN HOLDS ---------------------------------------------
 select public.functions_tidy();

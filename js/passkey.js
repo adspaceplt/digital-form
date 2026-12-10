@@ -330,11 +330,29 @@
   }
   function shut() { window.ADspaceSheet.close(); }
 
+  /* A passkey is added only on a sign-in that proved an emailed code in
+     the last fifteen minutes: otherwise the code is sent and asked here
+     first (`ADspaceOtp.reprove`), so a device signed in long ago adds none. */
+  function proved() {
+    return Promise.resolve(API.emailedFresh ? API.emailedFresh() : false).then(function (yes) {
+      if (yes) return null;
+      return db.auth.getSession().then(function (r) {
+        var email = r && r.data && r.data.session && r.data.session.user && r.data.session.user.email;
+        return window.ADspaceOtp.reprove(email, 'Enter it to add a passkey.');
+      });
+    });
+  }
   function add() {
     var b = $('pkAdd');
     b.disabled = true;
     say('pkMsg', '');
-    db.auth.registerPasskey().then(function (r) {
+    proved().then(function (err) {
+      if (err) { b.disabled = false; if (err !== 'cancelled') say('pkMsg', err); return null; }
+      return register(b);
+    }).catch(function () { b.disabled = false; say('pkMsg', 'Not added. Please try again.'); });
+  }
+  function register(b) {
+    return db.auth.registerPasskey().then(function (r) {
       b.disabled = false;
       if (r && r.error) { if (!cancelled(r.error)) say('pkMsg', said(r.error, 'add')); return; }
       load(function () { say('pkMsg', 'Added. Next time, sign in with a passkey.', 'ok'); });

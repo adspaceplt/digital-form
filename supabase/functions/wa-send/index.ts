@@ -55,6 +55,7 @@ import { isPdf, pdfFrom, namesRef } from '../_shared/pdfref.ts';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* The portal's own address, the agency profile's (an approval reminder's
    link button opens a page under it). */
@@ -400,7 +401,7 @@ Deno.serve(async (req) => {
 
   const auth = req.headers.get('Authorization') ?? '';
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: auth } } });
+    { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
 
   if (action === 'templates' || action === 'compose') {
     const lack = missing.concat(WABA() ? [] : ['WHATSAPP_WABA_ID']);

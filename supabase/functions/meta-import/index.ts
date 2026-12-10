@@ -81,6 +81,7 @@ import { adsText, ageText, reachWithAges, facebookText, instagramText, periodWin
 import { agencyProfile, zoneOffset } from '../_shared/agency.ts';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -318,7 +319,7 @@ Deno.serve(async (req) => {
   setZone(zoneOffset() / 1000);
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
 
   if (action === 'assets') {
     /* The picker serves Meta accounts, Clients: Brand since 2026-10-22. */

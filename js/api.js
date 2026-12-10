@@ -366,16 +366,27 @@
   function sessionShort(id) { return id ? String(id).slice(0, 6) : ''; }
   /* The whole session id, for a page that keeps something for one sign-in
      (the passkey reminder's Not now, 2026-12-02). */
-  async function sessionId() {
-    if (!client) return '';
+  async function sessionId() { return String((await claims()).session_id || ''); }
+  /* The signed-in token's claims as this browser holds them ({} signed
+     out): what a page reads to choose what to ask, never a proof (the
+     database reads its own copy). */
+  async function claims() {
+    if (!client) return {};
     try {
       const { data } = await client.auth.getSession();
       const t = data && data.session && data.session.access_token;
       const part = String(t || '').split('.')[1];
-      if (!part) return '';
+      if (!part) return {};
       const json = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
-      return String(JSON.parse(json).session_id || '');
-    } catch (e) { return ''; }
+      return JSON.parse(json) || {};
+    } catch (e) { return {}; }
+  }
+  /* Whether this sign-in proved an emailed code or link within the last
+     fifteen minutes: a passkey is added only after one. */
+  async function emailedFresh() {
+    const amr = (await claims()).amr;
+    const since = Math.floor(Date.now() / 1000) - 900;
+    return Array.isArray(amr) && amr.some((a) => a && (a.method === 'otp' || a.method === 'magiclink') && +a.timestamp >= since);
   }
   async function sessionCode() { return sessionShort(await sessionId()); }
 
@@ -607,6 +618,7 @@
     sessionShort,
     sessionCode,
     sessionId,
+    emailedFresh,
     configured,
     client,
     CLIENT_COLS,
