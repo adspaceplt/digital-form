@@ -13016,3 +13016,13 @@ Five Medium findings of the audit closed in one release (`2026-12-10-security-me
 - An HR letter takes a colleague's NRIC from Personnel only for Personnel at Work, filed as a reveal. Cause: the issue read the hidden field with HR letters' access alone.
 - An offer's or a contract's signed copy is read and removed by HR alone, sent back or not. Cause: the file check matched only a document's current paths, and the scan shared the CV's name pattern.
 - No install's spreadsheet id is seeded in the public schema; the live row keeps its value, set through Settings. Cause: an early seed typed this install's value.
+
+### 2026-12-10 · Security lows F: Clients, Services, Reports, Analytics, Messages and Bukku (whole-portal audit of 10 Dec; QR's go)
+
+26 Low findings of the audit closed in one release (`2026-12-10-security-lows-f.sql`, then the four edge functions, then `2026-12-10-security-lows-f-close.sql`; `tests/lowsfsql.js`):
+- What an edge function files is the service's alone, acting for the colleague by id (`act_as`): the AI saves as the colleague whose press it is, a quotation's invoice on the caller's own claim, a WhatsApp send closed by the id that began it. Cause: the saves were callable directly, and the outcome rested on the caller's word and a display name.
+- Every Clients, Billing, white label and My Work write holds to the caller's client scope and level, and an entity out of reach is never named. Cause: each checked the section, or the client at View, not the client at the level the write needs.
+- Video Scripts' link shuts with the client portal; a feedback link ends with its contact; a website request joins a record only through a contact holding its email and number; a quotation's openings are counted by address behind the hourly limit. Cause: each trusted what a link or a page said about who it was.
+- A campaign's state log, a client's stage history and a "by whom" id are the database's stamps; a report's kept copy is its publisher's; Brand's prefill, a feedback email's recipient and a saved AI analysis reach their own readers alone. Cause: a stamp or a read kept what the page supplied or answered past its part.
+- An email's fields fill as words, a preview held to an email's size; a report's pictures are read once a version. Cause: field names were read as patterns, and each key asked rescanned every version.
+- Left: the Christmas board's guest intake (removed whole in January); a Bukku contact matching a record's registration no. and held by no record stays offered to Billing Work (the 2026-11-24 review's rule; QR's decision).
