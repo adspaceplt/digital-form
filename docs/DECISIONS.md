@@ -13088,3 +13088,7 @@ QR, 10 Dec 2026 (phone): Messages › Email templates › Team › Daily reminde
 ### 2026-12-10 · Candidate emails on templates (audit 2 release 13.4)
 
 The sixteen candidate emails move into `templates` as `candidate.<kind>` (`2026-12-10-candidate-emails-on-templates.sql`), version 1 live from each one's last saved day. Each send switch stays in `hiring_email_templates` until r16. The list, the save and `hiring_mail_gate` read the version in force; the gate runs as the service role for hiring-mail, so it reads through `template_in_force`, never `template_render`, which refuses a caller with no colleague. Held by `candidateemailtplsql`.
+
+### 2026-12-10 · Feedback emails on templates (audit 2 release 13.6)
+
+The feedback request emails (Service rating and Performance review, each in English and 中文) move into `templates` as `feedback.<kind>` (subject and message) and `feedback.<kind>.button` (the button's words as body), in `en` and `zh` (`2026-12-10-feedback-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (English alone is saved, as before); `feedback_mail_words`, `feedback_mail_begin` and `feedback_wa_copy` fill and check the version in force; `mail_log` names an older request's subject from it. Held by `feedbackemailtplsql`.

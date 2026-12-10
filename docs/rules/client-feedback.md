@@ -55,7 +55,7 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   the press (`ADspaceCopy.later`); a copy that failed asks Copy again,
   replacing the request it made. A copied request closes as an emailed one
   does. The WhatsApp feedback template is not offered from the record.
-- Its words are Clients' Email templates, Feedback (`feedback_email_templates`,
+- Its words are Clients' Email templates, Feedback (`templates` rows `feedback.<kind>` and `feedback.<kind>.button` in `en` and `zh`, a save adding the next version live from today; release 13.6, 2026-12-10;
   2026-11-24): each form in English and 中文, a subject, a message and a
   button (Copy for WhatsApp takes the message and the button's words), its fields {contact name}, {client name} and {link}
   (`template_fields('feedback')`), seeded with the words the function wrote;
