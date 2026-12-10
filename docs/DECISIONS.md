@@ -13124,3 +13124,8 @@ A document's request to sign and its signed copy (English) move into `templates`
 ### 2026-12-10 · Team emails on templates (audit 2 release 13.10)
 
 A colleague's Daily and Urgent reminders (English) move into `templates` as `team.digest` and `team.urgent` (subject and message) and `team.digest.button` and `team.urgent.button` (the button's words as body) (`2026-12-10-team-emails-on-templates.sql`). The editor's list and save keep their keys, refusals (the Daily reminder's `{list}` included) and entry (the button part named Button label, as 13.6); `team_mail_claim` fills the version in force, its answer word for word the same. The hotfix that lets the Daily reminder save `{count}` (#1894) stands. Held by `teamemailtplsql`.
+
+
+### 2026-12-10 · Sign-out 2 (the security audit's live settings pass)
+
+Guarantees: a passkey is saved only for a login with a standing session that proved an emailed code in the last fifteen minutes (`passkey_add_guard`), the database holding the window the page already asked; a campaign's invoice file is read by Campaigns finance alone (`invoice_url` withheld, `invoice_file`, `campaign_invoice_file`, sign-download asking it); an edge function's call relaying no country is held as abroad (`request_place`, asked by `team_place_ok`), `request_country()` unchanged so what a signed page records is unchanged. Cause: the passkey check lived on the page alone; the invoice column was granted with the table; an empty country counted as home. Already held: the performance channel carries no figure, and ending a colleague's sessions already ends their passkeys (Access and sign-in holds). Two files: the column read is withdrawn only after the pages read `invoice_file`. Held by `signout2sql`, `signdownloadfn`.

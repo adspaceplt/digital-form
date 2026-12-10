@@ -517,10 +517,11 @@ Deno.serve(async (req) => {
 
     const campaignId = String(body.campaignId ?? '');
     if (!UUID.test(campaignId)) return json({ error: 'bad_campaign' }, 400, origin);
-    const { data: row, error } = await supa.from('campaigns')
-      .select('invoice_url, client_id').eq('id', campaignId).maybeSingle();
-    if (error || !row) return json({ error: 'not_allowed' }, 403, origin);
-    stored = String(row.invoice_url || '');
+    // The file is Campaigns finance's, in the caller's client scope: the
+    // database answers it or why not (SIGN-OUT 2, 2026-12-10).
+    const { data: row, error } = await supa.rpc('campaign_invoice_file', { p_campaign: campaignId });
+    if (error || !row || (row.error && row.error !== 'none')) return json({ error: 'not_allowed' }, 403, origin);
+    stored = String(row.url || '');
     owner = String(row.client_id || '');
   }
 
