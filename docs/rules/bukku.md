@@ -199,7 +199,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   where the wait fits (`pace.cap`: a press 8 seconds, the nightly run 20),
   else ends `bukku-busy` (`ADspaceWords.line.bukkuBusy`, every map of
   Bukku's refusals). The nightly run takes `bukku-busy` as partly read:
-  it stops, its beat ok with the detail said, what is left read at the
+  it stops, its beat ok, "Partly read" its detail, what is left read at the
   next run; a real error still fails it.
 - Overdue invoices (`js/invoices.js`, `2026-10-28-overdue-invoice-reminders.sql`;
   the user, 2026-10-28: "pull those overdues data from bukku and inside

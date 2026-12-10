@@ -792,7 +792,7 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
   const bad = stop || (list.error || due.error || mdue.error ? 'the database did not answer' : '') ||
     (history ? 'the payment history was not saved' : '');
   await svc.rpc('job_beat', { p_job: 'bukku-nightly', p_ok: !bad,
-    p_detail: bad || (busy ? 'Bukku asked the portal to slow down: partly read, the rest at the next run' : null) });
+    p_detail: bad || (busy ? 'Partly read; Bukku asked the portal to slow down' : null) });
   if (list.error) return json({ error: 'needs-update' }, 200, origin);
   return json({ ok: true, read, failed, left: rows.length - read - failed, bills, months, history: history || 'ok', partly: busy }, 200, origin);
   } finally { pace.cap = capWas; }
