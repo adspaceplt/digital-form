@@ -19028,6 +19028,12 @@ create table if not exists public.rate_card_text (
   updated_at timestamptz not null default now(),
   updated_by text
 );
+/* The words moved to `templates` (RATE CARD WORDING ON TEMPLATES,
+   2026-12-11) and the columns went at that band's end; on a second run they
+   stand again for the bands below, and go again there. */
+alter table public.rate_card_text add column if not exists value text not null default '';
+alter table public.rate_card_text add column if not exists updated_at timestamptz not null default now();
+alter table public.rate_card_text add column if not exists updated_by text;
 alter table public.rate_card_text enable row level security;
 do $p$
 begin
@@ -19086,26 +19092,6 @@ insert into public.rate_card_text (key, label, page, position, value) values
    E'All rates are quoted in Ringgit Malaysia (RM) and exclude the applicable 8% Service Tax (SST).\nPayment terms will be pre-approved for seven days (NET 7). Credit terms are provided upon request.\nFor term commitment discounts are only applicable to Service Fee. If there are more than one discount rules apply, the discounts value will be capped at a maximum of 15% of total package value.\nAdvertising budget is not included in the Service Fee and are quoted or billed/disbursed separately. Payable in advance before every advertising cycle. Any third-party charges by the advertising platforms and any relevant taxes and royalties are borne by the Client.\nDuring festive and peak period, there may be longer lead times apply for our service or creator engagements.\nContent will only be licensed to Client''s organic use on own platforms or channels only. Any additional usage or publications may be charged separately.\nAll working files and raw footages are available for purchase within 3 months upon approval with extra charges.\nFor advertising and performance related services are provided on a best endeavours basis. ADspace does not guarantee any level of reach, impressions, engagement or conversions.\nThese Terms of Service are to be read in conjunction with our full service terms available at go.adspace.me/svc-terms. In the event of any conflict, the service terms prevail.\nThis rate card is valid until {valid until}.')
 on conflict (key) do nothing;
 
-create or replace function public.rate_card_text_save(p_key text, p_value text)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_row public.rate_card_text;
-  v_val text := btrim(coalesce(p_value, ''));
-begin
-  if me.id is null or not public.allowed('services', 'manage') then return jsonb_build_object('error', 'denied'); end if;
-  select * into v_row from public.rate_card_text t where t.key = p_key;
-  if v_row.key is null then return jsonb_build_object('error', 'bad-key'); end if;
-  if length(v_val) > 4000 then return jsonb_build_object('error', 'too-long'); end if;
-  if v_val = v_row.value then return jsonb_build_object('ok', true, 'same', true); end if;
-  update public.rate_card_text t set value = v_val, updated_at = now(), updated_by = me.name where t.key = p_key;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'service.changed', 'Rate Card wording', v_row.label || ' changed');
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.rate_card_text_save(text, text) from public, anon;
-grant execute on function public.rate_card_text_save(text, text) to authenticated;
 
 -- Each version as it went live, whole.
 create table if not exists public.rate_card_versions (
@@ -63821,21 +63807,6 @@ end $$;
 revoke all on function public.rate_card_publish(text, date, text) from public, anon;
 grant execute on function public.rate_card_publish(text, date, text) to authenticated;
 
-
-create or replace function public.rate_card_draft()
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select jsonb_build_object(
-    'services', coalesce((select jsonb_agg(jsonb_build_object(
-        'slug', s.slug, 'category', s.category, 'name', s.name, 'rate', s.rate, 'unit', s.unit,
-        'position', s.position, 'active', s.active, 'note', s.note, 'detail', s.detail,
-        'min_months', s.min_months, 'spec', s.spec) order by s.position, s.slug)
-      from public.services s), '[]'::jsonb),
-    'text', coalesce((select jsonb_object_agg(t.key, t.value) from public.rate_card_text t), '{}'::jsonb),
-    'settings', (select jsonb_object_agg(k, public.app_setting(k, (now() at time zone public.agency_tz())::date))
-      from unnest(array['sst_pct', 'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24']) k))
-$$;
-revoke all on function public.rate_card_draft() from public, anon, authenticated;
 
 create or replace function public.client_vic_set(p_client uuid, p_on boolean, p_note text default null,
                                                  p_since date default null)
@@ -108968,5 +108939,169 @@ create trigger agency_fields before insert or update on public.doc_types
   for each row execute function public.agency_wording_fields('fields', 'schedule');
 
 -- END OF DOCUMENT TYPE WORDING COLUMNS DROPPED -------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- RATE CARD WORDING ON TEMPLATES (audit 2, release 15.1; QR, 2026-12-09)
+-- ===========================================================================
+-- WHY: the Rate Card's words stood in their own table (`rate_card_text`,
+-- 26 blocks) beside the one versioned store every other wording uses
+-- (audit 2, T7).
+--
+-- WHAT IT CHANGES
+--   * Each block's words are copied once into `templates`, kind `rate-card`,
+--     key `ratecard.<key>`, English, version 1, live from the day it was last
+--     saved, by whom it was saved.
+--   * `rate_card_text_read()` answers the blocks as the table's select gave
+--     them (key, label, page, position, value), for Services View;
+--     `rate_card_text_save` keeps every refusal and its entry and writes the
+--     next version, live from today; `rate_card_draft` reads the words in
+--     force. Published versions keep their own snapshot.
+--   * `rate_card_text` keeps each block's key, label, page and position;
+--     its value and who saved it go in
+--     2026-12-11-rate-card-wording-columns-dropped.sql, after the pages.
+--   * Held, not built: the figures typed in the words (the currency, SST,
+--     six months) as fields, and one key for the line three blocks share:
+--     both change the words the team edits.
+--
+-- ORDER: this file; then the pages (they read `rate_card_text_read`); then
+--   the columns file. Safe to run twice (the copy runs only while the value
+--   column stands).
+-- An open tab: until the columns file, a tab served before the pages reads
+--   the column as it stood here; a block saved meanwhile reads its new words
+--   once refreshed.
+-- ROLLBACK: restate `rate_card_text_save` and `rate_card_draft` from
+--   schema.sql's history (git show HEAD~1:supabase/schema.sql); drop
+--   `rate_card_text_read`. The column holds the words as they stood at this
+--   file; a block saved after it is in `templates` only: copy it back by hand.
+-- ===========================================================================
+
+-- RATE CARD WORDING ON TEMPLATES ---------------------------------------------
+
+do $rcw$
+begin
+  if exists (select 1 from information_schema.columns c
+              where c.table_schema = 'public' and c.table_name = 'rate_card_text' and c.column_name = 'value') then
+    execute $q$
+      insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                    created_by_id, created_at, updated_at, published_by_id, published_at)
+      select 'ratecard.' || t.key, 'rate-card', 'en', 1, '', t.value, 'live',
+             least((t.updated_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date),
+             t.updated_by_id, t.updated_at, t.updated_at, t.updated_by_id, t.updated_at
+        from public.rate_card_text t
+       where not exists (select 1 from public.templates x where x.key = 'ratecard.' || t.key and x.language = 'en')
+    $q$;
+  end if;
+end $rcw$;
+
+/* The blocks as the table's select read them, the words in force today, in
+   their order; for Services View. */
+create or replace function public.rate_card_text_read()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('key', t.key, 'label', t.label, 'page', t.page, 'position', t.position,
+           'value', coalesce(w.body, '')) order by t.position, t.key), '[]'::jsonb)
+    from public.rate_card_text t
+    left join lateral public.template_in_force('ratecard.' || t.key, 'en', (now() at time zone public.agency_tz())::date) w on true
+   where public.allowed('services', 'view')
+$$;
+revoke all on function public.rate_card_text_read() from public, anon;
+grant execute on function public.rate_card_text_read() to authenticated;
+
+create or replace function public.rate_card_text_save(p_key text, p_value text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_row public.rate_card_text;
+  v_val text := btrim(coalesce(p_value, ''));
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_now public.templates;
+begin
+  if me.id is null or not public.allowed('services', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into v_row from public.rate_card_text t where t.key = p_key;
+  if v_row.key is null then return jsonb_build_object('error', 'bad-key'); end if;
+  if length(v_val) > 4000 then return jsonb_build_object('error', 'too-long'); end if;
+  -- The words in force today (RATE CARD WORDING ON TEMPLATES, 2026-12-11).
+  perform pg_advisory_xact_lock(hashtext('templates:ratecard.' || v_row.key));
+  v_now := public.template_in_force('ratecard.' || v_row.key, 'en', v_today);
+  if v_val = coalesce(v_now.body, '') then return jsonb_build_object('ok', true, 'same', true); end if;
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  values ('ratecard.' || v_row.key, 'rate-card', 'en',
+          coalesce((select max(x.version) from public.templates x where x.key = 'ratecard.' || v_row.key and x.language = 'en'), 0) + 1,
+          '', public.agency_unfill(v_val), 'live', v_today, me.id, me.id, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'service.changed', 'Rate Card wording', v_row.label || ' changed');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.rate_card_text_save(text, text) from public, anon;
+grant execute on function public.rate_card_text_save(text, text) to authenticated;
+
+create or replace function public.rate_card_draft()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'services', coalesce((select jsonb_agg(jsonb_build_object(
+        'slug', s.slug, 'category', s.category, 'name', s.name, 'rate', s.rate, 'unit', s.unit,
+        'position', s.position, 'active', s.active, 'note', s.note, 'detail', s.detail,
+        'min_months', s.min_months, 'spec', s.spec) order by s.position, s.slug)
+      from public.services s), '[]'::jsonb),
+    'text', coalesce((select jsonb_object_agg(t.key, coalesce(w.body, ''))
+                        from public.rate_card_text t
+                        left join lateral public.template_in_force('ratecard.' || t.key, 'en', (now() at time zone public.agency_tz())::date) w on true),
+                     '{}'::jsonb),
+    'settings', (select jsonb_object_agg(k, public.app_setting(k, (now() at time zone public.agency_tz())::date))
+      from unnest(array['sst_pct', 'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24']) k))
+$$;
+revoke all on function public.rate_card_draft() from public, anon, authenticated;
+
+-- END OF RATE CARD WORDING ON TEMPLATES --------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- RATE CARD WORDING COLUMNS DROPPED (audit 2, release 15.1; QR, 2026-12-09)
+-- ===========================================================================
+-- WHY: RATE CARD WORDING ON TEMPLATES (2026-12-11) moved each block's words
+-- into `templates`, with who saved each version; the pages read
+-- `rate_card_text_read`. A block keeps its key, label, page and position.
+--
+-- WHAT: `rate_card_text` drops value, updated_at, updated_by and
+-- updated_by_id; its `whom_ids` trigger goes with the pair; its
+-- `agency_fields` trigger keeps `label`.
+--
+-- ORDER: after 2026-12-11-rate-card-wording-on-templates.sql and the pages'
+--   deploy. An old open tab still reading the table is refused the read
+--   until refreshed (Services draws the card with no wording strip; the
+--   wording sheet says the feature is not available). Safe to run twice.
+--
+-- BEFORE APPLYING: the coordinator keeps the columns, e.g.
+--   select coalesce(json_agg(json_build_object('key', key, 'value', value,
+--     'updated_at', updated_at, 'updated_by', updated_by,
+--     'updated_by_id', updated_by_id)), '[]') from public.rate_card_text;
+--
+-- ROLLBACK: add the four columns back (value text not null default '',
+--   updated_at timestamptz not null default now(), updated_by text,
+--   updated_by_id uuid references team_members on delete set null), update
+--   each row from the rows kept above, restate both triggers
+--   (whom_ids('updated_by', 'updated_by_id'); agency_wording_fields('label',
+--   'value')).
+-- ===========================================================================
+
+-- RATE CARD WORDING COLUMNS DROPPED ------------------------------------------
+
+drop trigger if exists whom_ids on public.rate_card_text;
+alter table public.rate_card_text drop column if exists value;
+alter table public.rate_card_text drop column if exists updated_at;
+alter table public.rate_card_text drop column if exists updated_by;
+alter table public.rate_card_text drop column if exists updated_by_id;
+
+drop trigger if exists agency_fields on public.rate_card_text;
+create trigger agency_fields before insert or update on public.rate_card_text
+  for each row execute function public.agency_wording_fields('label');
+
+-- END OF RATE CARD WORDING COLUMNS DROPPED -----------------------------------
 
 select public.functions_tidy();

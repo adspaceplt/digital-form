@@ -38,7 +38,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   where it is null. A new service is added on the page.
 - Versions (`2026-10-13-rate-card-versions.sql`; the user, 2026-10-13: the
   card "should run based on versioning"): the lines and the card's words
-  (`rate_card_text`, a block a key, changed only by `rate_card_text_save`)
+  (`rate_card_text` a block's key, label, page and position; its words the
+  template store's, kind `rate-card`, `ratecard.<key>`, each save the next
+  version; read by `rate_card_text_read()`, never the table; changed only
+  by `rate_card_text_save`; RATE CARD WORDING ON TEMPLATES, 2026-12-11)
   are a draft; Publish (`rate_card_publish(p_version, p_valid_until,
   p_note)`, Services Full Access; `bad-version`, `version-taken`,
   `bad-date`, `no-change`; filed `service.published`) keeps the lines, the

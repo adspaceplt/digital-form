@@ -802,6 +802,7 @@
     rate_card_publish: 'p_version p_valid_until p_note',
     rate_card_move: 'p_slug p_dir p_seen',
     rate_card_text_save: 'p_key p_value',
+    rate_card_text_read: '',
     team_notices_list: '',
     team_notice_withdraw: 'p_id p_restore',
     team_notice_delete: 'p_id',
@@ -19958,6 +19959,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!rcA || !rcMe || !(opsAllowed('services', 'view') || opsAllowed('clients.services', 'view') || opsAllowed('clients.quotes', 'view'))) return rcOk(null);
         return rcOk(JSON.parse(JSON.stringify({ id: rcA.id, version: rcA.version, valid_until: rcA.valid_until, published_at: rcA.published_at,
           published_by: rcA.published_by, snapshot: rcA.snapshot, versions: rcV0.map(function (v) { return { version: v.version, published_at: v.published_at }; }) })));
+      }
+
+      if (name === 'rate_card_text_read') {
+        return rcOk(rcMe && opsAllowed('services', 'view') ? (DB.rate_card_text || []).slice().sort(function (x, y) {
+          return (Number(x.position) || 0) - (Number(y.position) || 0) || String(x.key).localeCompare(String(y.key));
+        }).map(function (b) { return { key: b.key, label: b.label, page: b.page, position: b.position, value: b.value }; }) : []);
       }
       if (name === 'rate_card_current') {
         var rcL = rcLast();

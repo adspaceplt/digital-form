@@ -8098,7 +8098,7 @@
     $('svcCardPdf').hidden = true;
     loadCatalog(function () {
       loadLive(function () {
-        db.from('rate_card_text').select('key, label, page, position, value').order('position').then(function (r) {
+        db.rpc('rate_card_text_read').then(function (r) {
           /* A database from before the versions has no words table: the card
              is drawn as it always was, with no strip and no version line. */
           svcText = r.error ? null : (r.data || []);
@@ -8391,7 +8391,7 @@
     wording.opener = opener || wording.opener || null;
     liveRead = false;
     loadLive(function () {
-      db.from('rate_card_text').select('key, label, page, position, value').order('position').then(function (r) {
+      db.rpc('rate_card_text_read').then(function (r) {
         if (r.error) {
           $('rcwList').innerHTML = '';
           msg('rcwListMsg', /relation|schema cache/i.test(r.error.message) ? 'This feature is not available yet. Please contact an admin.' : r.error.message, 'err');
