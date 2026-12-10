@@ -30,6 +30,15 @@ do $$
 declare
   n integer;
 begin
+  -- The marker moved to app_flags (2026-12-11, r16a), and ops_settings
+  -- went: a run after that finds it there and deletes nothing.
+  if to_regclass('public.app_flags') is not null then
+    execute 'select count(*) from public.app_flags where key = ''test_tasks_cleared''' into n;
+    if n > 0 then
+      raise notice 'The test tasks were already cleared. Nothing was deleted.';
+      return;
+    end if;
+  end if;
   if exists (select 1 from public.ops_settings where key = 'test_tasks_cleared') then
     raise notice 'The test tasks were already cleared. Nothing was deleted.';
     return;

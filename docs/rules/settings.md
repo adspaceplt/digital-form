@@ -112,7 +112,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   403, noted by `agency-deploy` through `agency_deploy_note` as
   `deploy_refused_at`, cleared by a start accepted), Refused on and its day.
   The token is never stored or shown. Both keys are internal: never in
-  `agency_profile_public`. An address naming a row (`tab=system&open=ag-deploykey`)
+  `agency_profile_public`, kept in `app_flags` (the pages' running state,
+  r16a) and answered by `agency_profile_read` as the profile's. An address naming a row (`tab=system&open=ag-deploykey`)
   focuses it.
 - The template store's editors (2026-11-29): Settings › Templates holds a
   row for each kind with no editor of its own (`STORE_KINDS`: Letter of
