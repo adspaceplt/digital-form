@@ -357,7 +357,11 @@
       '<div class="sheet-head"><h3 id="bkTitle">Send to Bukku</h3>' +
       '<button class="iconbtn" type="button" data-a="x" aria-label="Close">' + X + '</button></div>' +
       '<div class="sheet-body">' +
-        '<section class="fsec"><h4 class="fsec-h" id="bkPickH">Choose a contact in Bukku</h4><div id="bkPick" role="radiogroup" aria-labelledby="bkPickH"></div></section>' +
+        '<section class="fsec"><h4 class="fsec-h" id="bkPickH">Choose a contact in Bukku</h4>' +
+          '<p class="msg warn bk-gap" id="bkGap" hidden></p>' +
+          '<div class="row bk-find" id="bkFindRow" hidden><div><label class="field-label" for="bkFind">Search Bukku contacts</label>' +
+          '<input class="input" id="bkFind" type="search" autocomplete="off" data-nodraft placeholder="Name, code, Business Registration No., email or phone"></div></div>' +
+          '<div id="bkPick" role="radiogroup" aria-labelledby="bkPickH"></div></section>' +
         '<section class="fsec"><h4 class="fsec-h" id="bkRowsH">Changes</h4><div id="bkRows"></div></section>' +
         '<div class="msg" id="bkMsg" role="status"></div>' +
       '</div>' +
@@ -373,7 +377,22 @@
     /* Link only (2026-10-19): the contact Bukku holds, linked as it stands. */
     $('bkLink').addEventListener('click', function () { go('link'); });
     $('bkPick').addEventListener('change', function (e) {
-      if (e.target && e.target.name === 'bkPick') { cur.contact = e.target.value; preview(); }
+      if (!e.target || e.target.name !== 'bkPick' || !cur) return;
+      cur.contact = e.target.value;
+      /* A contact picked from the search stays listed while another is typed. */
+      var row = cur.found.filter(function (c) { return String(c.id) === cur.contact; })[0];
+      if (row) cur.chosen = row;
+      preview();
+    });
+    $('bkFind').addEventListener('input', function () {
+      if (!cur) return;
+      var me = cur;
+      clearTimeout(me.timer);
+      me.q = $('bkFind').value.trim();
+      me.findSeq++;
+      if (me.q.length < 2) { me.found = []; me.more = false; me.finding = false; me.findErr = ''; paintPick(me); return; }
+      me.finding = true; paintPick(me);
+      me.timer = setTimeout(function () { findTyped(me); }, 300);
     });
     return sheet;
   }
@@ -381,12 +400,69 @@
   function say(text, tone) { var m = $('bkMsg'); if (m) { m.textContent = text || ''; m.className = 'msg' + (text && tone ? ' ' + tone : ''); } }
   var WHY = { brn: 'Same Business Registration No.', name: 'Same name', similar: 'Similar name', job: 'Bill for', client: 'Linked to client' };
 
+  /* Search Bukku contacts (2026-12-10, QR: "It is too automated until it is
+     not logical"): what is typed is asked of Bukku as it is typed, the
+     automatic matches staying first as suggestions and New contact last; a
+     contact another record holds is said with whose and never picked. */
+  /* What the match cannot read, and where it is added (2026-12-10). */
+  var GAP_AT = { client: 'Billing', entity: 'Billing', supplier: 'the supplier\'s details', creator: 'the creator\'s payment details' };
+  function gapLine(kind, gaps) {
+    if (gaps.indexOf('nric-name') > -1) return 'Bukku contacts cannot be suggested without the Full Name as per NRIC. Please add it in Personnel.';
+    if (gaps.indexOf('reg-no') > -1 && GAP_AT[kind]) return 'Bukku contacts cannot be suggested without the Business Registration No. Please add it in ' + GAP_AT[kind] + '.';
+    return '';
+  }
+  function findTyped(me) {
+    var seq = me.findSeq;
+    call({ action: 'find', kind: me.kind, id: me.id, q: me.q }).then(function (d) {
+      if (cur !== me || seq !== me.findSeq) return;
+      me.finding = false;
+      me.findErr = d.error ? said(d) : '';
+      me.found = d.error ? [] : d.results || [];
+      me.more = !d.error && d.more === true;
+      paintPick(me);
+    });
+  }
+  function candRow(c, me) {
+    var why = c.why === 'search' ? [c.other, c.reg_no] : [(WHY[c.why] || '') + (c.why === 'job' ? ' ' + c.job : '')];
+    var meta = why.concat([c.archived ? 'Archived' : '', c.taken ? (c.by ? 'Linked to ' + c.by : 'Already linked') : ''])
+      .filter(function (x) { return x && String(x).trim(); }).join(' · ');
+    return '<label class="tickline bk-cand"><input type="radio" name="bkPick" value="' + esc(c.id) + '"' +
+      (c.taken ? ' disabled' : String(c.id) === me.contact ? ' checked' : '') + '> ' +
+      '<span><b>' + esc([c.code, c.name].filter(Boolean).join(' · ')) + '</b>' + (meta ? '<span class="muted"> · ' + esc(meta) + '</span>' : '') + '</span></label>';
+  }
+  function paintPick(me) {
+    var seen = {};
+    me.sugg.forEach(function (c) { seen[c.id] = true; });
+    var found = me.found.filter(function (c) { return !seen[c.id]; });
+    /* The contact chosen from an earlier search stays at the top of the results. */
+    if (me.chosen && String(me.chosen.id) === me.contact && !seen[me.chosen.id] && !found.some(function (c) { return c.id === me.chosen.id; })) found.unshift(me.chosen);
+    var heads = me.search, typed = me.q.length >= 2;
+    var html = (me.sugg.length ? (heads ? '<p class="bk-picks-h">Suggested</p>' : '') + me.sugg.map(function (c) { return candRow(c, me); }).join('') : '');
+    if (typed || found.length) {
+      html += '<p class="bk-picks-h">Search results</p>' + found.map(function (c) { return candRow(c, me); }).join('') +
+        (!typed ? '' : me.finding ? '<p class="muted bk-picks-note">Searching Bukku.</p>'
+          : me.findErr ? '<p class="muted bk-picks-note">' + esc(me.findErr) + '</p>'
+          : !me.found.length ? '<p class="muted bk-picks-note">No Bukku contact matches.</p>'
+          : me.more ? '<p class="muted bk-picks-note">Showing the first 20. Type more to narrow the list.</p>' : '');
+    }
+    /* A supplier whose client is linked is offered that contact alone
+       (2026-11-23): one Bukku contact is one company's. */
+    if (!me.only && !me.shared) {
+      html += (heads ? '<p class="bk-picks-h">Not listed</p>' : '') +
+        '<label class="tickline bk-cand"><input type="radio" name="bkPick" value=""' + (me.contact ? '' : ' checked') + '> ' +
+        '<span><b>New contact</b><span class="muted"> · ' + esc(me.next || '') + '</span></span></label>';
+    }
+    $('bkPick').innerHTML = html;
+  }
+
   function send(kind, id, btn, only, done) {
     build();
-    cur = { kind: kind, id: id, done: done, contact: '', linked: null, seq: 0, only: !!only, mode: reads(kind) || only ? 'link' : 'send' };
+    cur = { kind: kind, id: id, done: done, contact: '', linked: null, seq: 0, only: !!only, mode: reads(kind) || only ? 'link' : 'send',
+      sugg: [], found: [], q: '', next: '', shared: false, search: false, chosen: null, findSeq: 0, finding: false, findErr: '', more: false, timer: null };
     $('bkTitle').textContent = cur.mode === 'link' ? 'Link to Bukku' : 'Send to Bukku';
     $('bkPick').innerHTML = '<p class="muted">Reading Bukku.</p>';
     $('bkRows').innerHTML = '';
+    $('bkFind').value = ''; $('bkFindRow').hidden = true; $('bkGap').hidden = true;
     $('bkGo').disabled = true; $('bkGo').textContent = 'Send';
     say('');
     window.ADspaceSheet.show(sheet, { opener: btn });
@@ -400,18 +476,17 @@
         $('bkPick').innerHTML = '<p class="readfield">' + esc(d.linked.code) + ' · ' + esc(d.linked.name) + '</p>';
       } else {
         var list = d.candidates || [];
-        me.contact = list.length ? String(list[0].id) : '';
-        $('bkPick').innerHTML = list.map(function (c, n) {
-          return '<label class="tickline bk-cand"><input type="radio" name="bkPick" value="' + esc(c.id) + '"' + (n === 0 ? ' checked' : '') + '> ' +
-            '<span><b>' + esc(c.code) + ' · ' + esc(c.name) + '</b><span class="muted"> · ' + esc((WHY[c.why] || '') + (c.why === 'job' ? ' ' + c.job : '')) +
-            (c.archived ? ' · Archived' : '') + '</span></span></label>';
-        /* A supplier whose client is linked is offered that contact
-           alone (2026-11-23): one Bukku contact is one company's. */
-        }).join('') + (me.only || d.shared ? '' :
-          '<label class="tickline bk-cand"><input type="radio" name="bkPick" value=""' + (list.length ? '' : ' checked') + '> ' +
-          '<span><b>New contact</b><span class="muted"> · ' + esc(d.next_code || '') + '</span></span></label>');
+        var free = list.filter(function (c) { return !c.taken; })[0];
+        me.sugg = list; me.next = d.next_code || ''; me.shared = !!d.shared;
+        me.contact = free ? String(free.id) : '';
+        /* Searched only by one who sees every client (the function says so). */
+        me.search = d.search === true && !me.shared;
+        $('bkFindRow').hidden = !me.search;
+        var gap = gapLine(kind, d.gaps || []);
+        $('bkGap').textContent = gap; $('bkGap').hidden = !gap;
+        paintPick(me);
         /* Linked only, a creator is never made in Bukku from here. */
-        if (me.only && !list.length) say('No Bukku contact matches this creator\'s name or a bill for their earlier job IDs. Add an earlier job ID, or approve their payment details.', 'warn');
+        if (me.only && !list.length && !me.search) say('No Bukku contact matches this creator\'s name or a bill for their earlier job IDs. Add an earlier job ID, or approve their payment details.', 'warn');
       }
       preview();
     });

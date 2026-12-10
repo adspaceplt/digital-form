@@ -10,7 +10,27 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Send to Bukku at Clients: Billing Work, Suppliers Work) open `#bkSheet`:
   the linked contact, else the contacts with the same registration number,
   then the same or a similar name (`find`, every page read), and New
-  contact under Bukku's own next code (`C-{first letter}{nnnn}`); what
+  contact under Bukku's own next code (`C-{first letter}{nnnn}`); over
+  them, for every kind, Search Bukku contacts (`#bkFind`, QR 2026-12-10:
+  "too automated until it is not logical"): typed text (two letters or
+  more) answered live by `find` with `q`, every word anywhere in the legal
+  or other name, code, registration no., emails or phones, case aside (a
+  registration no. or code in another shape, a phone with its leading 0;
+  `contactHits`), 20 at most with more said, archived marked, Bukku read
+  whole once a minute (`keptContacts`); the matches stay first as
+  Suggested, then Search results, then New contact under Not listed, the
+  contact picked kept listed while another is typed. A contact another
+  record holds is drawn Linked to {whose} and never pickable
+  (`bukku_contacts_held`, as the caller, the name only to one who sees
+  every client; else Already linked). The box is drawn, and `q`
+  answered, only for one who sees every client (`find` `search`; a name
+  alone reaches a contact only for them, review 2026-11-24), never for a
+  linked record or a supplier offered its client's contact. What the
+  match cannot read is one warn line over them (`#bkGap`, `find`
+  `gaps`): a colleague with no name as per NRIC (`bukku_match_gaps`;
+  QR's own record, 2026-12-10: the portal's name was matched instead), a
+  company with no Business Registration No., each naming where it is
+  added; never a silent New contact alone; what
   changes field by field (`preview`); Send, Link and send where it links.
   What goes is `bukku_prepare`'s answer as the colleague (a company's name in
   capitals, a person's each word capitalised, `bukku_name_case`; the NRIC
