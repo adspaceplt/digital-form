@@ -106998,3 +106998,39 @@ grant execute on function public.hiring_doc_mark(uuid, text, date, text) to auth
 
 -- END OF SECURITY MEDIUMS D ------------------------------------------------
 select public.functions_tidy();
+
+-- ===========================================================================
+-- VIEW AS: A REQUEST MARKED READ ONLY WRITES NOTHING (2026-12-10)
+-- ===========================================================================
+-- An admin viewing the console as a colleague (QR, 10 Dec 2026) sends
+-- `x-adspace-read-only: 1` on every request (`js/api.js`); PostgREST's
+-- pre-request function makes that transaction read only, so no table and no
+-- function writes. Migration: 2026-12-10-view-as-read-only.sql.
+-- ===========================================================================
+
+create or replace function public.request_read_only()
+returns void
+language plpgsql set search_path = public as $$
+declare
+  v_on boolean := false;
+begin
+  begin
+    v_on := (nullif(pg_catalog.current_setting('request.headers', true), '')::json ->> 'x-adspace-read-only') = '1';
+  exception when others then
+    v_on := false;
+  end;
+  if coalesce(v_on, false) then
+    set transaction read only;
+  end if;
+end $$;
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticator') then
+    execute 'alter role authenticator set pgrst.db_pre_request = ''public.request_read_only''';
+    notify pgrst, 'reload config';
+  end if;
+end $$;
+
+-- END OF VIEW AS: READ ONLY ---------------------------------------------------
+select public.functions_tidy();
