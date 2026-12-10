@@ -145,7 +145,7 @@ Method: last `create table` body merged with every `alter table … add column /
 | health_log | id (uuid) | team_member_id→team_members (cas) | — | team | — |
 | health_moods | id (uuid) | team_member_id→team_members (cas) | — | health | — |
 | health_talks | id (uuid) | team_member_id→team_members (cas); with_id→team_members (cas); closed_by→team_members (null) | — | health, team | — |
-| health_wordings | version (integer) | — | — | health | — |
+| health_wordings | version (integer) | — | — | health | — (copied to `templates` kind `health`, 2026-12-11; dropped after) |
 | hiring_candidates | id (uuid) | created_by→team_members (null); removed_by→team_members (null); outcome_by→team_members (null); member_id→team_members (null) | hiring_docs, hiring_events, hiring_interviews, hiring_people, hiring_scores, hiring_sheets | hiring, admin, documents | careers via careers_doc_answer,careers_doc_open…; verify via verify_details,verify_details_name… |
 | hiring_doc_codes | id (uuid) | doc_id→hiring_docs (cas) | — | — | careers via careers_doc_answer,careers_doc_open… |
 | hiring_doc_pay | doc_id (uuid) | doc_id→hiring_docs (cas); set_by→team_members (null) | — | hiring | careers via careers_doc_answer,careers_doc_open… |

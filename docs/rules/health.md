@@ -16,7 +16,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   weeks; ADspace management reads the answers by name, only to understand
   and support; never part of a performance review; withdraw at any time);
   then I agree, which never asks (`health_consent`). The words are the
-  database's (`health_wordings`, each version whole; `2026-10-18-health-terms-are-versioned.sql`),
+  database's (`templates` kind `health`: `health.care` and `health.terms`, one line a line, both keys at the same version, read through `health_wording_at`; `2026-12-11-health-agreement-on-templates.sql`; `health_consents.wording` names the pair's version, no foreign key),
   a new version saved in Settings, Forms and consent, Health agreement at Business
   settings Manage (`health_wording_save`, asked first: everyone agrees
   again; release 15, 2026-11-28): `health_mine()`
