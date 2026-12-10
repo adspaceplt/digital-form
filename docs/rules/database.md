@@ -168,9 +168,12 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
 - A business figure the team may change (an amount, a threshold, a rate, a
   limit) is a setting an admin edits, effective from a date or period, read
   by the function that applies it; never a number typed into code (the user,
-  2026-10-05: "what if i need changes the next quarter"). Outside
-  Performance they are `app_settings` (`2026-10-05-app-settings.sql`, key,
-  from_date, value; RLS on, no policy, no grant): `app_setting(key, at)` for
+  2026-10-05: "what if i need changes the next quarter"). Every figure and
+  default lives in one table, `settings` (section `app`, `performance` (a
+  quarter's first day) or `personnel` (dated the day saved, the latest in
+  force); key, from_date, value jsonb, set_by_id, set_at; RLS on, no policy,
+  no grant; ONE SETTINGS TABLE, 2026-12-11); a new key's seed inserts into
+  it. Outside Performance they are the `app` section: `app_setting(key, at)` for
   functions, `app_settings_read()` for pages (anyone the team does not hold
   is answered `sst_pct`, the term percentages, `fx_sgd`, `ad_prepay_pct` and `ad_credit_fee_pct` alone, what a client page
   prices with or prints (`2026-11-27-ad-spend-figures.sql`); `2026-10-19-settings-a-client-page-reads.sql`), `app_settings_set(p_from,

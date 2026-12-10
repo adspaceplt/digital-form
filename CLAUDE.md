@@ -179,7 +179,7 @@ is empty and only shrinks (`--write` refuses to add).
 **Also required:**
 - Before a push, scan the diff for a number, word, colour, address or id
   typed into logic: a business figure goes to
-  `app_settings` / `perf_settings`, shared words to `js/words.js`, a colour or
+  `settings` (its `app` or `performance` section), shared words to `js/words.js`, a colour or
   size to a token, an id or endpoint to `js/config.js`, a secret to Supabase
   only. The report names what became configurable.
 - Every script, stylesheet or picture address that is stamped is written
@@ -307,8 +307,8 @@ edit of its script; no page keeps a copy of its own.
 - The lines only SQL meets (grants, function hygiene, PL/pgSQL, a function's
   today, seeds, guard triggers, policies) are `docs/rules/database.md`, read
   whole before changing `supabase/`. A business figure the team may change is
-  a setting an admin edits, effective from a date (`app_settings`,
-  `perf_settings`), never a number typed into code: `docs/rules/database.md`.
+  a setting an admin edits, effective from a date (`settings`, by
+  section), never a number typed into code: `docs/rules/database.md`.
 - An import from another system (Bukku, Meta, a spreadsheet) lists what
   it found and takes only what the person ticks, never all of it at once;
   and whatever a person can add, they can delete (where nothing names it)

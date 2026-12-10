@@ -1721,7 +1721,7 @@ export function payrollAccounts(chart: any): number[] {
 async function leftOutAccounts(): Promise<Set<number>> {
   const svc = svcDb();
   const [ids, saved] = await Promise.all([svc.rpc('payments_left_out'),
-    svc.from('app_settings').select('key').eq('key', 'bukku_left_out_saved').limit(1)]);
+    svc.from('settings').select('key').eq('section', 'app').eq('key', 'bukku_left_out_saved').limit(1)]);
   if (ids.error || saved.error) throw new Error('needs-update');
   if ((saved.data || []).length) return new Set(((ids.data || []) as any[]).map(Number));
   return new Set(payrollAccounts(await chartAccounts()));
