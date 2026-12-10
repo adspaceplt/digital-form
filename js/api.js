@@ -185,7 +185,10 @@
      `invite`) on the page they open; the page proves it here, takes the
      words out of the address at once, and any read of the session waits
      for the proof, so the page draws signed in from its first gate. A
-     link already used or expired leaves the page signed out, as before. */
+     link already used or expired leaves the page signed out, as before.
+     A session already open is never replaced by a link (security audit,
+     10 Dec 2026): the link is left unused and the person stays who they
+     were; signing out first lets it be used. */
   function signInFromLink(c) {
     let q;
     try { q = new URLSearchParams(location.search); } catch (e) { return; }
@@ -194,9 +197,11 @@
     q.delete('token_hash'); q.delete('type');
     const rest = q.toString();
     try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch (e) { /* the proof runs either way */ }
-    const proof = c.auth.verifyOtp({ token_hash: hash, type: type === 'magiclink' ? 'email' : type })
-      .then(function () {}, function () {});
     const getSession = c.auth.getSession.bind(c.auth);
+    const proof = getSession().then(function (r) {
+      if (r && r.data && r.data.session) return;
+      return c.auth.verifyOtp({ token_hash: hash, type: type === 'magiclink' ? 'email' : type });
+    }).then(function () {}, function () {});
     c.auth.getSession = function () { return proof.then(getSession); };
   }
 

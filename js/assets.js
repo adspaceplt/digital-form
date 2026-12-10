@@ -119,8 +119,13 @@
     'agree-needed': 'Tick that you agree.',
     'name-needed': 'Type your full name.',
     'not-accepted': 'Record a payment once the colleague has accepted the decision.',
-    'not-latest': 'Undo the latest payment first.'
+    'not-latest': 'Undo the latest payment first.',
+    'own-report': 'This damage report is about you. Ask another colleague to act on it.',
+    'bad-file': 'A file is no longer available. Remove it and add it again.'
   };
+  /* A report about the reader is settled by someone else (`own-report`):
+     its acts are not drawn for them. */
+  function selfId() { var m = bridge.me && bridge.me(); return (m && m.id) || null; }
   function said(r) {
     var m = r && r.error && (r.error.message || '');
     if (m && /could not find|does not exist|schema cache/i.test(m)) return W.line.notYet;
@@ -1036,7 +1041,8 @@
     }).join('') + '</ol>';
   }
   function paintReport() {
-    var d = st.rep, r = d.row, a = d.asset || {}, rec = $('astRec'), work = may('work'), boss = may('manage');
+    var d = st.rep, r = d.row, a = d.asset || {}, rec = $('astRec'), self = !!r.member_id && r.member_id === selfId();
+    var work = may('work'), boss = may('manage'), settle = work && !self, decide = boss && !self;
     var undecided = !r.final, two = d.decide_two;
     var paid = (r.lines || []).some(function (l) { return l.done_at; });
     var menu = (work && undecided ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="redit">Edit</button>' : '') +
@@ -1051,7 +1057,7 @@
         return '<button class="btn btn-sm btn-quiet" type="button" data-a="file" data-id="' + esc(f.id) + '">' + (f.kind === 'police' || /\.pdf$/i.test(f.name) ? FILE : CAM) + '<span>' + esc(f.name) + '</span></button>';
       }).join('') + '</div>' : '') + '</section>';
     var acts = '';
-    if (undecided && work && two) acts += quiet('recommend', '', r.rec ? 'Change recommendation' : 'Recommend');
+    if (undecided && settle && two) acts += quiet('recommend', '', r.rec ? 'Change recommendation' : 'Recommend');
     if (!undecided && boss && !paid) acts += quiet('revert', RET, 'Revert');
     var answer = r.accepted_at ? '<div class="ast-holds"><div class="ast-hold"><span class="ast-hold-who"><b>' + esc(r.name) + ' accepted</b><small>' +
         esc(r.consent_words + ' Signed ' + r.consent_name + ' · ' + day(r.accepted_at)) + '</small></span><span class="chip-state is-ok">Accepted</span></div></div>'
@@ -1076,10 +1082,10 @@
       }).join('') + '</div></section>' : '';
     var owed = r.final && r.final.amount > 0 ? '<div class="railblock"><h3 class="railtitle">Still owed</h3><p class="ast-big">' + esc(money(r.owed, true)) + '</p>' +
         '<p class="railnote">of ' + esc(money(r.final.amount, true)) + nextDue(lines) + '</p>' +
-        (work && r.owed > 0 && r.accepted_at ? '<button class="btn btn-primary ast-next" type="button" data-a="pay">Record payment</button>' : '') + '</div>' : '';
+        (settle && r.owed > 0 && r.accepted_at ? '<button class="btn btn-primary ast-next" type="button" data-a="pay">Record payment</button>' : '') + '</div>' : '';
     var next = '';
-    if (undecided && two && !r.rec && work) next = '<p class="railnote">HR will recommend what happens next.</p><button class="btn btn-primary ast-next" type="button" data-a="recommend">Recommend</button>';
-    else if (undecided && (r.rec || !two) && boss) next = '<p class="railnote">' + (r.rec ? 'HR has recommended. Confirm or change it.' : 'Decide what happens next.') + '</p><button class="btn btn-primary ast-next" type="button" data-a="decide">Decide</button>';
+    if (undecided && two && !r.rec && settle) next = '<p class="railnote">HR will recommend what happens next.</p><button class="btn btn-primary ast-next" type="button" data-a="recommend">Recommend</button>';
+    else if (undecided && (r.rec || !two) && decide) next = '<p class="railnote">' + (r.rec ? 'HR has recommended. Confirm or change it.' : 'Decide what happens next.') + '</p><button class="btn btn-primary ast-next" type="button" data-a="decide">Decide</button>';
     else if (undecided && r.rec) next = '<p class="railnote">Waiting for an admin to decide.</p>';
     var side = owed + (next ? '<div class="railblock"><h3 class="railtitle">Next step</h3>' + next + '</div>' : '') +
       '<div class="railblock"><h3 class="railtitle">Asset</h3><dl class="railmoney"><div><dt>Reference</dt><dd>' + esc(a.ref || '') + '</dd></div>' +
@@ -1373,7 +1379,7 @@
     });
   }
   function paintDed() {
-    var d = de.d, box = $('astDedList'), rows = d.rows || [], work = may('work');
+    var d = de.d, box = $('astDedList'), rows = d.rows || [], work = may('work'), me = selfId();
     var sel = $('astDedMonth');
     sel.innerHTML = (d.months || []).map(function (m) { return '<option value="' + esc(m) + '">' + esc(monthWord(m) + ' salary') + '</option>'; }).join('');
     sel.value = d.month;
@@ -1390,7 +1396,7 @@
           '<span class="ast-held"><button class="linkbtn" type="button" data-rep="' + esc(x.report_id) + '">' + esc(x.ref) + '</button> · ' + esc(x.asset) + '</span>' +
           '<span class="ast-inst">' + esc(x.n + ' of ' + x.of_n) + '</span>' +
           '<span class="ast-val svc-amt pr-end"><b>' + esc(money(x.amount, true)) + '</b></span>' +
-          '<span class="ast-done pr-state"><label class="tickline"><input type="checkbox" value="' + esc(x.id) + '"' + (x.done_at ? ' checked' : '') + (work ? '' : ' disabled') +
+          '<span class="ast-done pr-state"><label class="tickline"><input type="checkbox" value="' + esc(x.id) + '"' + (x.done_at ? ' checked' : '') + (work && x.member_id !== me ? '' : ' disabled') +
             ' aria-label="Deducted for ' + esc(x.name) + '"><span>' + esc(x.done_at ? day(x.done_at) : 'To do') + '</span></label></span></div>';
       }).join('');
     box.innerHTML = '';

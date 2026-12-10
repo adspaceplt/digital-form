@@ -315,13 +315,17 @@
       h = vsStep(1) + vsTop(VS.title, 'Dear ' + d.name + ', the next step for the position of ' + d.position + ' is a short voice screening.') +
         '<dl class="ovfacts cr-facts"><div><dt>Length</dt><dd>Up to ' + esc(s.minutes) + ' minutes</dd></div>' +
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div><div><dt>Language</dt><dd>English</dd></div></dl>' +
-        (VS.TROUBLE[s.trouble || (VS.dropped ? 'dropped' : '')] ? '<p class="msg warn" id="vsTrouble">' + esc(VS.TROUBLE[s.trouble || 'dropped']) + '</p>'
+        (s.used ? '<p class="msg warn" id="vsUsed">' + esc('Every call for this screening has been used. ' + reach(W.contactAdspace)) + '</p>'
+          : VS.TROUBLE[s.trouble || (VS.dropped ? 'dropped' : '')] ? '<p class="msg warn" id="vsTrouble">' + esc(VS.TROUBLE[s.trouble || 'dropped']) + '</p>'
           : s.again ? '<p class="msg warn" id="vsAgain">Your last call ended early. Please start again.</p>' : '') +
         '<section class="qs-sec"><h2 class="qs-sec-h">Before you start</h2>' + I.stepCards([
           { glyph: 'pin', line: 'Find a quiet place.' }, { glyph: 'device', line: 'Use a device with a microphone.' },
           { glyph: 'chat', line: 'Answer each question by speaking. The interviewer will guide you.' }]) + '</section>' +
         (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '');
-      ft = vsFoot(['Answer in writing', 'vsWrite'], W.stepNext, 'vsNext');
+      /* A question already asked closes written answers (`asked`); every
+         call used closes the call (`used`): neither act is drawn. */
+      ft = s.used ? (s.asked ? '' : '<div class="qs-foot"><button class="btn qs-back" type="button" id="vsWrite">Answer in writing</button></div>')
+        : vsFoot(s.asked ? null : ['Answer in writing', 'vsWrite'], W.stepNext, 'vsNext');
     } else if (view === 'consent') {
       h = vsStep(2) + vsHead('shield', 'Your consent', s.record ? 'The screening is recorded and starts only with your consent.' : '') +
         /* The name check's confirmation (29 Nov): the record's first name alone. */
@@ -463,7 +467,8 @@
       var a = r.data || {};
       if (r.error || a.error === 'failed') { vsSay(W.notSentAdspace); return null; }
       if (a.error === 'not-open' || a.error === 'expired' || a.error === 'not-found' || a.error === 'answered' || a.error === 'calling' ||
-          a.error === 'late' || a.error === 'not-started' || a.error === 'consent-changed' || a.error === 'need-consent') { vsStop(); vsDone(); load(); return null; }
+          a.error === 'late' || a.error === 'not-started' || a.error === 'consent-changed' || a.error === 'need-consent' ||
+          a.error === 'asked' || a.error === 'tries-used') { vsStop(); vsDone(); load(); return null; }
       if (a.error === 'empty') { vsSay('Please answer question ' + a.position + '.'); return null; }
       if (a.error === 'too-long') { vsSay('Please shorten your answer to question ' + a.position + ' to 2,000 characters.'); return null; }
       if (a.error) { vsSay(W.notSentAdspace); return null; }
