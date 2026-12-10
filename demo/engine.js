@@ -74,7 +74,6 @@
     ops_recurring_made: 'rule_id source_task_id on_date made_at',
     ops_recurring_rules: 'id name client_id template_id owner_id frequency day_of_month publish_rule active last_generated_period created_at updated_at source_task_id interval_days ends_on max_count generated_count code_week created_by last_error last_error_at',
     ops_revisions: 'id task_id round_no requested_by_type reason_category summary requested_by assigned_to requested_at completed_at source_review_id idem_key',
-    ops_settings: 'key value updated_at',
     ops_task_assignees: 'id task_id team_member_id responsibility assigned_by assigned_at ended_at',
     ops_task_checklist_items: 'id task_id label position required completed_at completed_by created_at',
     ops_task_events: 'id task_id event_type actor_id actor_email from_value to_value detail source created_at recorded_at',
@@ -20689,11 +20688,19 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return wOk({ template: ct, updated_at: cr.updated_at });
     }
 
+    var AP_FLAG_KEYS = ['deploy_key_expires', 'deploy_refused_at'];
+    var apFlag = function (k) { return (DB.app_flags || []).filter(function (f) { return f.key === k; })[0] || null; };
+    var apFlagSet = function (k, v, by) {
+      DB.app_flags = (DB.app_flags || []).filter(function (f) { return f.key !== k; });
+      DB.app_flags.push({ key: k, on_now: v !== '', note: v, set_by: by || null, set_at: new Date().toISOString() });
+    };
     if (name === 'agency_profile_read') {
       if (!opsMe()) return Promise.resolve({ data: { error: 'denied' }, error: null });
       var agp = {}, AG = window.ADspaceAgency || {};
       Object.keys(AG).forEach(function (k) { if (typeof AG[k] !== 'function' && k !== 'email') agp[k] = AG[k]; });
       Object.keys(DB.agency_profile || {}).forEach(function (k) { agp[k] = DB.agency_profile[k]; });
+
+      (DB.app_flags || []).forEach(function (f) { if (AP_FLAG_KEYS.indexOf(f.key) >= 0) agp[f.key] = f.note == null ? '' : f.note; });
       agp.email = (mailBoxes().filter(function (b) { return b.key === 'general'; })[0] || {}).address || null;
       return Promise.resolve({ data: JSON.parse(JSON.stringify(agp)), error: null });
     }
@@ -20738,7 +20745,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (k === 'time_zone') { try { new Intl.DateTimeFormat('en', { timeZone: v }); return /\//.test(v); } catch (e) { return false; } }
         return false;
       };
-      var apCur = function (k) { var o = DB.agency_profile || {}; if (k in o) return o[k]; var A = window.ADspaceAgency || {}; return A[k] == null ? null : String(A[k]); };
+      var apCur = function (k) { if (AP_FLAG_KEYS.indexOf(k) >= 0) { var fl = apFlag(k); return fl ? fl.note : null; }
+        var o = DB.agency_profile || {}; if (k in o) return o[k]; var A = window.ADspaceAgency || {}; return A[k] == null ? null : String(A[k]); };
       var apNew = {}, apKeys = Object.keys(apV);
       for (var ai = 0; ai < apKeys.length; ai++) {
         var ak = apKeys[ai], av = String(apV[ak] == null ? '' : apV[ak]).replace(/\r/g, '').trim();
@@ -20766,7 +20774,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       Object.keys(apNew).forEach(function (k) {
         var was = apCur(k);
         if ((was == null ? '' : String(was)) === apNew[k]) return;
-        DB.agency_profile[k] = apNew[k];
+        if (AP_FLAG_KEYS.indexOf(k) >= 0) apFlagSet(k, apNew[k], apMe.name); else DB.agency_profile[k] = apNew[k];
         apSaid.push(AP_LABEL[k] + ': ' + (String(was || '').replace(/\n/g, ', ') || 'Not set') + ' → ' + (apNew[k].replace(/\n/g, ', ') || 'Not set'));
       });
       if (apSaid.length) DB.activity_log.unshift({ id: nid('al'), actor: apMe.name, action: 'team.changed', subject: 'Agency profile',
@@ -20777,8 +20785,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (name === 'agency_deploy_note') {
       if (!opsMe() || !opsGranted('team.settings', 'manage')) return Promise.resolve({ data: { error: 'denied' }, error: null });
-      DB.agency_profile = DB.agency_profile || {};
-      DB.agency_profile.deploy_refused_at = args.p_refused ? new Date().toISOString().slice(0, 19) + 'Z' : '';
+      apFlagSet('deploy_refused_at', args.p_refused ? new Date().toISOString().slice(0, 19) + 'Z' : '', (opsMe() || {}).name);
       persist();
       return Promise.resolve({ data: { ok: true }, error: null });
     }

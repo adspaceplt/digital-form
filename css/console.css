@@ -1959,7 +1959,7 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 }
 .kmenu.notif-menu { width: 340px; max-width: calc(100vw - 32px); padding: 8px; right: 0; }
 @media (max-width: 640px) {
-.kmenu.notif-menu { position: fixed; top: calc(var(--head-h) + 6px); left: 16px; right: 16px; width: auto; max-width: none; }
+.kmenu.notif-menu { position: fixed; top: calc(var(--head-h) + env(safe-area-inset-top, 0px) + 6px); left: 16px; right: 16px; width: auto; max-width: none; }
 }
 .notif-head .btn { min-width: 0; }
 .notif-item { display: grid; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--ink); cursor: pointer; min-height: var(--ctl-h); }
@@ -2388,7 +2388,7 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 /* Several tasks at once. It stays under the console bar while the list
    scrolls, so the count and the two acts are never a screen from the ticks. */
 .bulkbar {
-  position: sticky; top: var(--head-h); z-index: var(--z-sticky);
+  position: sticky; top: calc(var(--head-h) + env(safe-area-inset-top, 0px)); z-index: var(--z-sticky);
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   margin: 0 0 12px; padding: 8px 12px;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm);
@@ -3310,7 +3310,7 @@ button.appver {
 }
 .console-head > .headlink, .console-head > .acct { flex: 0 0 auto; }
 @media (max-width: 860px) {.navtoggle { display: inline-grid; place-items: center; }
-  .console-head { padding: 0 16px; }
+  .console-head { padding-inline: 16px; }
   }
 
 /* ---------- Console head: a link rather than a card ---------- */
@@ -7092,7 +7092,7 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 .stg-nav {
   display: flex; flex-direction: column; gap: 2px; padding: 6px;
   background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius);
-  position: sticky; top: calc(var(--head-h) + 12px);
+  position: sticky; top: calc(var(--head-h) + env(safe-area-inset-top, 0px) + 12px);
 }
 .stg-go {
   display: flex; align-items: center; width: 100%; min-height: var(--ctl-h); padding: 0 12px;
@@ -9128,7 +9128,7 @@ svg.sec {
     box-shadow: 0 0 0 1px var(--card-edge); min-height: calc(100vh - 24px);
   }
   :root:not(.has-tabbar) .console-head {
-    margin: 0; top: 0; border-radius: 18px 18px 0 0; padding: 0 32px;
+    margin: 0; top: 0; border-radius: 18px 18px 0 0; padding-inline: 32px;
     background: var(--card); background-image: none; border-bottom: 0;
     box-shadow: inset 0 -1px 0 var(--line-soft);
     -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -10349,11 +10349,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
    them. It scrolls away with the page; every sticky offset and --head-h
    are left as they were.
    ========================================================================= */
-:root { --confline-band: 24px; --confline-h: var(--confline-band); }
+:root { --confline-band: 24px; --confline-h: calc(var(--confline-band) + env(safe-area-inset-top, 0px)); }
 .confline {
-  margin: 0; padding: 0 16px; height: var(--confline-h);
+  margin: 0; padding: env(safe-area-inset-top, 0px) 16px 0; height: var(--confline-h);
   display: flex; align-items: center; justify-content: center; gap: 5px;
-  font-size: 12px; line-height: var(--confline-h); color: var(--ink-mute);
+  font-size: 12px; line-height: var(--confline-band); color: var(--ink-mute);
   white-space: nowrap; overflow: hidden;
 }
 .confline-ic { width: 11px; height: 11px; flex: 0 0 auto; }
@@ -10375,8 +10375,8 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
   /* Signed in, the line is the whole band over the sheet (24px line and
      the sheet's 12px margin as one 36px band, the sheet's margin taken
      off), so its words stand with 12px above and 12px below. */
-  :root:not(.has-tabbar):has(> body > .confline:not([hidden]) ~ .console:not([hidden])) { --confline-h: calc(var(--confline-band) + 12px); }
-  :root:not(.has-tabbar) .confline:not([hidden]):has(~ .console:not([hidden])) { padding: 0 12px 0 212px; }
+  :root:not(.has-tabbar):has(> body > .confline:not([hidden]) ~ .console:not([hidden])) { --confline-h: calc(var(--confline-band) + 12px + env(safe-area-inset-top, 0px)); }
+  :root:not(.has-tabbar) .confline:not([hidden]):has(~ .console:not([hidden])) { padding: env(safe-area-inset-top, 0px) 12px 0 212px; }
   :root:not(.has-tabbar) .confline:not([hidden]) ~ .console .sidebar { margin-top: calc(-1 * var(--confline-h)); }
   :root:not(.has-tabbar) .confline:not([hidden]) ~ .console .console-main { margin-top: 0; min-height: calc(100dvh - 12px - var(--confline-h)); }
 }

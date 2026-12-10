@@ -60824,18 +60824,6 @@ $$;
 revoke all on function public.agency(text) from public, anon, authenticated;
 grant execute on function public.agency(text) to service_role;
 
-create or replace function public.agency_profile_read()
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-begin
-  if not (public.is_team() or coalesce(auth.jwt() ->> 'role', '') = 'service_role') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  return coalesce((select jsonb_object_agg(a.key, a.value) from public.agency_profile a), '{}'::jsonb)
-      || jsonb_build_object('email', (select b.address from public.mail_boxes b where b.key = 'general'));
-end $$;
-revoke all on function public.agency_profile_read() from public, anon;
-grant execute on function public.agency_profile_read() to authenticated, service_role;
 
 -- The address a section sends from is on the profile's sending domain.
 alter table public.mail_senders drop constraint if exists mail_senders_address_check;
@@ -68636,20 +68624,6 @@ select public.functions_tidy();
    `agency-deploy` notes a refusal (401 or 403) as its time, and a start
    accepted clears it, so the Dashboard says Deploy key refused until the
    key works again. The profile's own editors alone, as the deploy. */
-create or replace function public.agency_deploy_note(p_refused boolean)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-begin
-  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'manage') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  insert into public.agency_profile (key, value)
-  values ('deploy_refused_at', case when coalesce(p_refused, false) then to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') else '' end)
-  on conflict (key) do update set value = excluded.value, updated_at = now();
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.agency_deploy_note(boolean) from public, anon;
-grant execute on function public.agency_deploy_note(boolean) to authenticated;
 
 -- END OF DEPLOY KEY EXPIRY ------------------------------------------------
 
@@ -76080,125 +76054,6 @@ begin
   end if;
 end $$;
 
-create or replace function public.agency_profile_set(p_values jsonb, p_expected jsonb default null)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_edit text[] := array['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website',
-    'facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'wordmark_url', 'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url',
-    'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone', 'currency', 'currency_sign',
-    'locale', 'tax_label', 'mail_wordmark_url', 'mail_wordmark_light_url', 'facebook_icon_url', 'facebook_icon_light_url',
-    'instagram_icon_url', 'instagram_icon_light_url', 'linkedin_icon_url', 'linkedin_icon_light_url', 'chop_url'];
-  v_lock text[] := array['portal_domain', 'link_domain', 'link_hosts_more', 'short_domain', 'sender_domain', 'cdn_base',
-    'verify_url', 'service_terms_url', 'privacy_url'];
-  v_system text[] := array['deploy_key_expires'];
-  v_label jsonb := jsonb_build_object('trading_name', 'Trading name', 'legal_name', 'Legal name',
-    'reg_no', 'Business Registration Number (BRN)', 'tax_no', 'Tax Registration Number', 'address', 'Address', 'phone', 'Phone',
-    'website', 'Website', 'facebook_url', 'Facebook', 'instagram_url', 'Instagram', 'linkedin_url', 'LinkedIn', 'map_url', 'Map link', 'wordmark_url', 'Wordmark',
-    'monogram_url', 'Monogram', 'favicon_url', 'Browser tab icon', 'touch_icon_url', 'Home screen icon',
-    'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
-    'font_mark', 'Agency name font', 'country', 'Country', 'time_zone', 'Time zone', 'currency', 'Currency',
-    'currency_sign', 'Currency sign', 'locale', 'Number format', 'tax_label', 'Tax name',
-    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'link_hosts_more', 'Previous short link domains', 'short_domain', 'File access domain',
-    'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
-    'service_terms_url', 'Service Terms address', 'privacy_url', 'Privacy Policy address',
-    'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordicon, dark mode',
-    'facebook_icon_url', 'Facebook icon', 'facebook_icon_light_url', 'Facebook icon, dark mode',
-    'instagram_icon_url', 'Instagram icon', 'instagram_icon_light_url', 'Instagram icon, dark mode',
-    'linkedin_icon_url', 'LinkedIn icon', 'linkedin_icon_light_url', 'LinkedIn icon, dark mode',
-    'deploy_key_expires', 'Deploy key expires on', 'chop_url', 'Company chop');
-  v_k text;
-  v_v text;
-  v_old text;
-  v_ok boolean;
-  v_new jsonb := '{}'::jsonb;
-  v_said text[] := '{}';
-  v_prof jsonb;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'manage') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  if p_values is null or jsonb_typeof(p_values) <> 'object' then
-    return jsonb_build_object('error', 'bad-request');
-  end if;
-  perform pg_advisory_xact_lock(hashtext('agency_profile'));
-  -- Every value checked before any is written.
-  for v_k, v_v in select e.key, btrim(replace(coalesce(e.value, ''), E'\r', '')) from jsonb_each_text(p_values) e loop
-    if not (v_k = any(v_edit) or v_k = any(v_lock) or v_k = any(v_system)) then
-      return jsonb_build_object('error', 'bad-key', 'key', v_k);
-    end if;
-    -- The web addresses and the deploy key's day: the System account's alone.
-    if (v_k = any(v_lock) or v_k = any(v_system)) and not coalesce(me.system, false) then
-      return jsonb_build_object('error', 'system-only', 'key', v_k);
-    end if;
-    if v_k = 'phone' then v_v := regexp_replace(v_v, '[^0-9]', '', 'g'); end if;
-    if v_k in ('website', 'portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'verify_url', 'service_terms_url', 'privacy_url') then
-      v_v := lower(regexp_replace(v_v, '^https?://', '', 'i'));
-      v_v := regexp_replace(v_v, '/+$', '');
-    end if;
-    -- Previous short link domains: a list, a comma between (2026-12-06).
-    if v_k = 'link_hosts_more' then
-      v_v := lower(regexp_replace(regexp_replace(v_v, 'https?://', '', 'gi'), '[\s/]+', '', 'g'));
-    end if;
-    v_ok := case
-      when v_k in ('trading_name', 'legal_name') then length(v_v) between 1 and 120
-      when v_k in ('reg_no', 'tax_no') then length(v_v) <= 40
-      when v_k = 'address' then length(v_v) between 1 and 400
-      when v_k = 'phone' then v_v ~ '^[0-9]{8,15}$'
-      when v_k in ('portal_domain', 'link_domain', 'short_domain', 'sender_domain') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
-      when v_k = 'link_hosts_more' then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(,[a-z0-9-]+(\.[a-z0-9-]+)+){0,9}$'
-      when v_k in ('website', 'verify_url', 'service_terms_url', 'privacy_url') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s"''<>`\\]*)?$'
-      when v_k in ('facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'cdn_base', 'wordmark_url') then v_v ~ '^https://[^\s"''<>`\\]+$'
-      -- An email's pictures: an address on the web alone, a mail app
-      -- loading no other (2026-11-29).
-      when v_k in ('mail_wordmark_url', 'mail_wordmark_light_url', 'facebook_icon_url', 'facebook_icon_light_url',
-        'instagram_icon_url', 'instagram_icon_light_url', 'linkedin_icon_url', 'linkedin_icon_light_url')
-        then v_v ~ '^https://[^\s"''<>`\\]+\.png$'
-      -- The company chop: a picture on the web or the site, or none.
-      when v_k = 'chop_url' then v_v = '' or v_v ~ '^(https://|/)[^\s"''<>`\\]+$'
-      when v_k in ('monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark')
-        then v_v ~ '^(https://|/)[^\s"''<>`\\]+$'
-      when v_k = 'country' then v_v ~ '^[A-Z]{2}$'
-      when v_k = 'currency' then v_v ~ '^[A-Z]{3}$'
-      when v_k = 'currency_sign' then length(v_v) between 1 and 6
-      when v_k = 'locale' then v_v ~ '^[a-z]{2}-[A-Z]{2}$'
-      when v_k = 'tax_label' then length(v_v) between 1 and 12
-      when v_k = 'deploy_key_expires' then v_v = '' or (v_v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and pg_input_is_valid(v_v, 'date'))
-      when v_k = 'time_zone' then exists (select 1 from pg_timezone_names z where z.name = v_v)
-      else false end;
-    if not v_ok then return jsonb_build_object('error', 'bad-value', 'key', v_k); end if;
-    v_new := v_new || jsonb_build_object(v_k, v_v);
-  end loop;
-  -- A value changed since the page read it refuses the save whole.
-  if p_expected is not null and jsonb_typeof(p_expected) = 'object' then
-    for v_k, v_v in select e.key, e.value from jsonb_each_text(p_expected) e loop
-      -- A key never saved reads as empty on the page: absent and empty agree.
-      select a.value into v_old from public.agency_profile a where a.key = v_k;
-      if coalesce(v_old, '') is distinct from coalesce(v_v, '') then
-        return jsonb_build_object('error', 'stale', 'profile', public.agency_profile_read());
-      end if;
-    end loop;
-  end if;
-  for v_k, v_v in select e.key, e.value from jsonb_each_text(v_new) e loop
-    select a.value into v_old from public.agency_profile a where a.key = v_k;
-    if coalesce(v_old, '') = v_v then continue; end if;
-    insert into public.agency_profile (key, value) values (v_k, v_v)
-      on conflict (key) do update set value = excluded.value;
-    v_said := v_said || ((v_label ->> v_k) || ': ' || coalesce(nullif(replace(v_old, E'\n', ', '), ''), 'Not set')
-      || ' → ' || coalesce(nullif(replace(v_v, E'\n', ', '), ''), 'Not set'));
-    if v_k = 'sender_domain' then
-      update public.mail_senders s set address = split_part(s.address, '@', 1) || '@' || v_v
-       where split_part(s.address, '@', 2) is distinct from v_v;
-    end if;
-  end loop;
-  if array_length(v_said, 1) is not null then
-    insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, 'team.changed', 'Agency profile', array_to_string(v_said, ' · '));
-  end if;
-  v_prof := public.agency_profile_read();
-  return jsonb_build_object('ok', true, 'changed', coalesce(array_length(v_said, 1), 0), 'profile', v_prof);
-end $$;
 
 grant execute on function public.activity_section(text) to authenticated;
 
@@ -109551,5 +109406,541 @@ begin
 end $blk$;
 
 -- END OF BUKKU LINK KEYS -----------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- POLYMORPHIC KEYS (audit 2, release 17b; QR, 2026-12-09)
+-- ===========================================================================
+-- WHY: sixteen uuid columns name a record of one of several kinds by a kind
+-- and a bare id, so nothing holds the record they name (audit 2, F1). The
+-- Bukku family was settled by BUKKU LINK KEYS (17a).
+--
+-- WHAT IT CHANGES
+--   * `ops_task_links`: a task's link to a record (`ref_type`, `ref_id`)
+--     takes `campaign_id` and `batch_id`, generated from the pair and
+--     stored (`derived:`), each with its foreign key on delete cascade (a
+--     link to a record gone opens nothing), added `not valid` and validated
+--     where none names a record gone (live, 11 Dec: one link, to a campaign
+--     that stands).
+--   * Every other id is a record kept past what it names, or a message's
+--     subject, and takes no key; its column says so (`history:`):
+--     `signing_steps.doc_id` (a signing trail outlives its document: live,
+--     two quotations' trails stand after the quotation was deleted),
+--     `activity_log.ref`, `wa_outbox.ref_id` and `to_id`,
+--     `system_emails.ref_id`, `client_emails.ref_id`, `verify_checks.doc_id`,
+--     `verify_check_totals.doc_id`, `agent_schedules.condition_ref`,
+--     `ops_tasks.source_id` (no row holds one, live) and `mail_queue.log_id`
+--     (its key settled with the one mail log, release 18).
+--   * No function changes; the pair stays what every function reads.
+--
+-- ORDER: this file alone. Safe to run twice.
+-- ROLLBACK: alter table public.ops_task_links drop column if exists campaign_id,
+--   drop column if exists batch_id; the comments may stay.
+-- ===========================================================================
+
+-- POLYMORPHIC KEYS -----------------------------------------------------------
+
+alter table public.ops_task_links add column if not exists campaign_id uuid
+  generated always as (case when ref_type = 'campaign' then ref_id end) stored;
+comment on column public.ops_task_links.campaign_id is 'derived: the campaign a record link names, generated from ref_type and ref_id';
+alter table public.ops_task_links drop constraint if exists ops_task_links_campaign_id_fkey;
+alter table public.ops_task_links add constraint ops_task_links_campaign_id_fkey
+  foreign key (campaign_id) references public.campaigns (id) on delete cascade not valid;
+create index if not exists ops_task_links_campaign_id_idx on public.ops_task_links (campaign_id) where campaign_id is not null;
+
+alter table public.ops_task_links add column if not exists batch_id uuid
+  generated always as (case when ref_type = 'set' then ref_id end) stored;
+comment on column public.ops_task_links.batch_id is 'derived: the content set a record link names, generated from ref_type and ref_id';
+alter table public.ops_task_links drop constraint if exists ops_task_links_batch_id_fkey;
+alter table public.ops_task_links add constraint ops_task_links_batch_id_fkey
+  foreign key (batch_id) references public.batches (id) on delete cascade not valid;
+create index if not exists ops_task_links_batch_id_idx on public.ops_task_links (batch_id) where batch_id is not null;
+
+/* Each key validated where no link names a record gone. */
+do $pk$
+begin
+  if not exists (select 1 from public.ops_task_links l where l.campaign_id is not null
+                  and not exists (select 1 from public.campaigns c where c.id = l.campaign_id)) then
+    alter table public.ops_task_links validate constraint ops_task_links_campaign_id_fkey;
+  end if;
+  if not exists (select 1 from public.ops_task_links l where l.batch_id is not null
+                  and not exists (select 1 from public.batches b where b.id = l.batch_id)) then
+    alter table public.ops_task_links validate constraint ops_task_links_batch_id_fkey;
+  end if;
+end $pk$;
+
+comment on column public.signing_steps.doc_id is 'history: the document a signing step names (by doc_kind); the trail outlives its document';
+comment on column public.activity_log.ref is 'history: the record an entry names (by its action); the entry outlives the record';
+comment on column public.wa_outbox.ref_id is 'history: the record a message is about (by its purpose); the message outlives it';
+comment on column public.wa_outbox.to_id is 'history: the contact or colleague a message went to (by to_kind); the message outlives them';
+comment on column public.system_emails.ref_id is 'history: the record an email is about (by its kind); the email outlives it';
+comment on column public.client_emails.ref_id is 'history: the record an email is about (by its kind); the email outlives it';
+comment on column public.verify_checks.doc_id is 'history: the document a reference check read (by its kind); the check outlives it';
+comment on column public.verify_check_totals.doc_id is 'history: the document a count of checks names (by its kind); the count outlives it';
+comment on column public.agent_schedules.condition_ref is 'history: the record a scheduled act waits on (by its condition); the schedule outlives it';
+comment on column public.ops_tasks.source_id is 'history: the record a task was made from (by source_type); the task outlives it';
+comment on column public.mail_queue.log_id is 'history: the log row of the email queued (by source); settled with the one mail log';
+
+-- END OF POLYMORPHIC KEYS ----------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- BUKKU CONTACTS (audit 2, release 17c; QR, 2026-12-09)
+-- ===========================================================================
+-- WHY: one Bukku contact id sits in six tables (`bukku_docs`, `bukku_links`,
+-- `bukku_links_gone`, `creator_bills`, `asset_bills`, `client_ad_debtors`)
+-- with nothing holding it once, and Bukku's document ids stood with no word
+-- saying what they are (audit 2, F3).
+--
+-- WHAT IT CHANGES
+--   * `bukku_contacts` (id bigint, first_seen_at; RLS on, no policy, no
+--     grant): each Bukku contact id once (`external:`), 0 standing for a
+--     document with no contact (an expense). Backfilled from the ids the six
+--     tables hold (live, 11 Dec: 339).
+--   * Each of the six `contact_id` columns holds its foreign key to it (on
+--     delete restrict: a contact is never deleted), added `not valid` and
+--     validated once the backfill stands. `bukku_contact_seen`, a trigger
+--     on each table, files a new contact id before the row is written, so
+--     bukku-sync and every function keep writing as they do: no edge
+--     function changes.
+--   * Bukku's document ids say `external:` (`bukku_docs.doc_id`,
+--     `creator_bills.bill_id`, `asset_bills.bill_id`,
+--     `campaigns.bukku_invoice_id`, `pos_payments.invoice_doc_id`,
+--     `quotation_invoices.bukku_id`, `tax_codes.bukku_id`), with no key to
+--     `bukku_docs` (a sync's cache). One-to-one where it holds:
+--     `campaigns.bukku_invoice_id` unique (one Bukku invoice is one
+--     campaign's, as `bukku_take_invoice` already refuses; live, none set);
+--     the quotation's and the tax code's already were; a payment may retry
+--     the same invoice, so `pos_payments.invoice_doc_id` stays shared.
+--
+-- ORDER: this file alone. Safe to run twice.
+-- ROLLBACK: for each of the six tables, drop trigger if exists
+--   bukku_contact_seen on public.<table>; alter table public.<table> drop
+--   constraint if exists <table>_contact_id_fkey; then drop index if exists
+--   public.campaigns_bukku_invoice_uidx; drop function if exists
+--   public.bukku_contact_seen(); drop table if exists public.bukku_contacts.
+--   The comments may stay.
+-- ===========================================================================
+
+-- BUKKU CONTACTS -------------------------------------------------------------
+
+create table if not exists public.bukku_contacts (
+  id            bigint primary key check (id >= 0),
+  first_seen_at timestamptz not null default now()
+);
+alter table public.bukku_contacts enable row level security;
+revoke all on table public.bukku_contacts from public, anon, authenticated;
+comment on column public.bukku_contacts.id is 'external: a Bukku contact id, held once; 0 is a document with no contact';
+
+insert into public.bukku_contacts (id)
+select distinct z.id from (
+  select contact_id as id from public.bukku_docs
+  union select contact_id from public.bukku_links
+  union select contact_id from public.bukku_links_gone
+  union select contact_id from public.creator_bills
+  union select contact_id from public.asset_bills
+  union select contact_id from public.client_ad_debtors) z
+ where z.id is not null and z.id >= 0
+on conflict (id) do nothing;
+
+/* A contact id a row names is filed once before the row is written. */
+create or replace function public.bukku_contact_seen()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.contact_id is not null and new.contact_id >= 0
+     and (tg_op = 'INSERT' or new.contact_id is distinct from old.contact_id) then
+    insert into public.bukku_contacts (id) values (new.contact_id) on conflict (id) do nothing;
+  end if;
+  return new;
+end $$;
+revoke all on function public.bukku_contact_seen() from public, anon, authenticated;
+
+drop trigger if exists bukku_contact_seen on public.bukku_docs;
+create trigger bukku_contact_seen before insert or update on public.bukku_docs
+  for each row execute function public.bukku_contact_seen();
+alter table public.bukku_docs drop constraint if exists bukku_docs_contact_id_fkey;
+alter table public.bukku_docs add constraint bukku_docs_contact_id_fkey
+  foreign key (contact_id) references public.bukku_contacts (id) on delete restrict not valid;
+alter table public.bukku_docs validate constraint bukku_docs_contact_id_fkey;
+comment on column public.bukku_docs.contact_id is 'external: the Bukku contact, held once in bukku_contacts';
+
+drop trigger if exists bukku_contact_seen on public.bukku_links;
+create trigger bukku_contact_seen before insert or update on public.bukku_links
+  for each row execute function public.bukku_contact_seen();
+alter table public.bukku_links drop constraint if exists bukku_links_contact_id_fkey;
+alter table public.bukku_links add constraint bukku_links_contact_id_fkey
+  foreign key (contact_id) references public.bukku_contacts (id) on delete restrict not valid;
+alter table public.bukku_links validate constraint bukku_links_contact_id_fkey;
+comment on column public.bukku_links.contact_id is 'external: the Bukku contact, held once in bukku_contacts';
+
+drop trigger if exists bukku_contact_seen on public.bukku_links_gone;
+create trigger bukku_contact_seen before insert or update on public.bukku_links_gone
+  for each row execute function public.bukku_contact_seen();
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_contact_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_contact_id_fkey
+  foreign key (contact_id) references public.bukku_contacts (id) on delete restrict not valid;
+alter table public.bukku_links_gone validate constraint bukku_links_gone_contact_id_fkey;
+comment on column public.bukku_links_gone.contact_id is 'external: the Bukku contact, held once in bukku_contacts';
+
+drop trigger if exists bukku_contact_seen on public.creator_bills;
+create trigger bukku_contact_seen before insert or update on public.creator_bills
+  for each row execute function public.bukku_contact_seen();
+alter table public.creator_bills drop constraint if exists creator_bills_contact_id_fkey;
+alter table public.creator_bills add constraint creator_bills_contact_id_fkey
+  foreign key (contact_id) references public.bukku_contacts (id) on delete restrict not valid;
+alter table public.creator_bills validate constraint creator_bills_contact_id_fkey;
+comment on column public.creator_bills.contact_id is 'external: the Bukku contact, held once in bukku_contacts';
+
+drop trigger if exists bukku_contact_seen on public.asset_bills;
+create trigger bukku_contact_seen before insert or update on public.asset_bills
+  for each row execute function public.bukku_contact_seen();
+alter table public.asset_bills drop constraint if exists asset_bills_contact_id_fkey;
+alter table public.asset_bills add constraint asset_bills_contact_id_fkey
+  foreign key (contact_id) references public.bukku_contacts (id) on delete restrict not valid;
+alter table public.asset_bills validate constraint asset_bills_contact_id_fkey;
+comment on column public.asset_bills.contact_id is 'external: the Bukku contact, held once in bukku_contacts';
+
+drop trigger if exists bukku_contact_seen on public.client_ad_debtors;
+create trigger bukku_contact_seen before insert or update on public.client_ad_debtors
+  for each row execute function public.bukku_contact_seen();
+alter table public.client_ad_debtors drop constraint if exists client_ad_debtors_contact_id_fkey;
+alter table public.client_ad_debtors add constraint client_ad_debtors_contact_id_fkey
+  foreign key (contact_id) references public.bukku_contacts (id) on delete restrict not valid;
+alter table public.client_ad_debtors validate constraint client_ad_debtors_contact_id_fkey;
+comment on column public.client_ad_debtors.contact_id is 'external: the Bukku contact, held once in bukku_contacts';
+
+comment on column public.bukku_docs.doc_id is 'external: the Bukku document id (by kind)';
+comment on column public.creator_bills.bill_id is 'external: the Bukku bill id';
+comment on column public.asset_bills.bill_id is 'external: the Bukku bill id';
+comment on column public.campaigns.bukku_invoice_id is 'external: the Bukku invoice id, one campaign''s';
+comment on column public.pos_payments.invoice_doc_id is 'external: the Bukku invoice id a payment settles; a retry names it again';
+comment on column public.quotation_invoices.bukku_id is 'external: the Bukku invoice id, one cycle''s';
+comment on column public.tax_codes.bukku_id is 'external: the Bukku tax code id';
+create unique index if not exists campaigns_bukku_invoice_uidx on public.campaigns (bukku_invoice_id) where bukku_invoice_id is not null;
+
+-- END OF BUKKU CONTACTS ------------------------------------------------------
+
+select public.functions_tidy();
+
+-- PUSH SESSION KEY -----------------------------------------------------------
+
+comment on column public.push_subscriptions.session_id is
+  'the auth session a colleague''s device was turned on under; its end ends the device (on delete cascade).';
+create index if not exists push_subscriptions_session_idx
+  on public.push_subscriptions (session_id) where session_id is not null;
+alter table public.push_subscriptions drop constraint if exists push_subscriptions_session_id_fkey;
+alter table public.push_subscriptions add constraint push_subscriptions_session_id_fkey
+  foreign key (session_id) references auth.sessions (id) on delete cascade not valid;
+
+do $psk$
+begin
+  if not exists (select 1 from public.push_subscriptions s
+                  where s.session_id is not null
+                    and not exists (select 1 from auth.sessions x where x.id = s.session_id)) then
+    alter table public.push_subscriptions validate constraint push_subscriptions_session_id_fkey;
+  end if;
+end $psk$;
+
+-- END OF PUSH SESSION KEY ---------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- APP FLAGS HOLD THE PAGES' STATE (audit 2, release 16a; QR, 2026-12-09;
+-- approved by the coordinator for QR, 2026-12-11)
+-- ===========================================================================
+-- WHY: the agency profile holds facts about the agency; two of its keys are
+-- the pages' own running state (the deploy key's day and GitHub's last
+-- refusal), and `ops_settings` holds one marker no page reads. Operational
+-- state lives in `app_flags` (S4's storage part, S5).
+--
+-- WHAT IT CHANGES
+--   * `deploy_key_expires` and `deploy_refused_at` move from
+--     `agency_profile` to `app_flags` (same keys; the value in `note`,
+--     `on_now` true where it is set). Settings › Agency profile keeps Deploy
+--     key expires on where it is, read and saved the same:
+--     `agency_profile_read` answers both keys as before, `agency_profile_set`
+--     reads and writes them in `app_flags` (every check, refusal, stale
+--     answer and Activity line as before), `agency_deploy_note` writes the
+--     refusal there.
+--   * `ops_settings`' one row (`test_tasks_cleared`) is copied to
+--     `app_flags` (its time and count as the note), so the 2026-09-24 clear
+--     still finds its marker. The table is dropped by
+--     2026-12-11-ops-settings-dropped.sql.
+--   * `agency_profile_drift()`: the stored addresses built from other keys
+--     (the Verify address from the portal address, the wordmark on the
+--     files' base, an email's eight pictures on the portal address), each
+--     one that no longer matches its parts as {key, stored, built}; the
+--     service role's alone (`tests/profiledriftsql.js`).
+--
+-- ORDER: this file alone (no page changes; the Pages build reads
+--   `agency_profile_public`, which lists neither key). An old tab reads and
+--   saves the same answer.
+--
+-- ROLLBACK: restate `agency_profile_read` (AGENCY PROFILE),
+--   `agency_deploy_note` (DEPLOY KEY EXPIRY) and `agency_profile_set` (its
+--   definition before this band, on main before 2026-12-11) as they stood;
+--   insert into public.agency_profile (key, value) select f.key, coalesce(f.note, '')
+--     from public.app_flags f where f.key in ('deploy_key_expires', 'deploy_refused_at')
+--     on conflict (key) do update set value = excluded.value;
+--   delete from public.app_flags where key in ('deploy_key_expires', 'deploy_refused_at', 'test_tasks_cleared');
+--   drop function public.agency_profile_drift();
+--   Safe to run twice.
+-- ===========================================================================
+
+-- APP FLAGS HOLD THE PAGES' STATE --------------------------------------------
+
+insert into public.app_flags (key, on_now, note, set_by, set_at)
+select a.key, coalesce(a.value, '') <> '', coalesce(a.value, ''), 'migration', now()
+  from public.agency_profile a
+ where a.key in ('deploy_key_expires', 'deploy_refused_at')
+on conflict (key) do nothing;
+delete from public.agency_profile where key in ('deploy_key_expires', 'deploy_refused_at');
+
+do $$
+begin
+  if to_regclass('public.ops_settings') is not null then
+    execute $q$insert into public.app_flags (key, on_now, note, set_by, set_at)
+      select o.key, true, o.value::text, 'migration', o.updated_at
+        from public.ops_settings o where o.key = 'test_tasks_cleared'
+      on conflict (key) do nothing$q$;
+  end if;
+end $$;
+
+create or replace function public.agency_profile_read()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.is_team() or coalesce(auth.jwt() ->> 'role', '') = 'service_role') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  -- The deploy key's two keys are kept in app_flags (r16a) and answered
+  -- here as the profile's, as before.
+  return coalesce((select jsonb_object_agg(a.key, a.value) from public.agency_profile a), '{}'::jsonb)
+      || coalesce((select jsonb_object_agg(f.key, coalesce(f.note, '')) from public.app_flags f
+                    where f.key in ('deploy_key_expires', 'deploy_refused_at')), '{}'::jsonb)
+      || jsonb_build_object('email', (select b.address from public.mail_boxes b where b.key = 'general'));
+end $$;
+revoke all on function public.agency_profile_read() from public, anon;
+grant execute on function public.agency_profile_read() to authenticated, service_role;
+
+create or replace function public.agency_deploy_note(p_refused boolean)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'manage') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  insert into public.app_flags (key, on_now, note, set_by, set_at)
+  values ('deploy_refused_at', coalesce(p_refused, false),
+          case when coalesce(p_refused, false) then to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') else '' end,
+          (public.ops_me()).name, now())
+  on conflict (key) do update set on_now = excluded.on_now, note = excluded.note, set_by = excluded.set_by, set_at = excluded.set_at;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.agency_deploy_note(boolean) from public, anon;
+grant execute on function public.agency_deploy_note(boolean) to authenticated;
+
+create or replace function public.agency_profile_set(p_values jsonb, p_expected jsonb default null)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_edit text[] := array['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website',
+    'facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'wordmark_url', 'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url',
+    'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone', 'currency', 'currency_sign',
+    'locale', 'tax_label', 'mail_wordmark_url', 'mail_wordmark_light_url', 'facebook_icon_url', 'facebook_icon_light_url',
+    'instagram_icon_url', 'instagram_icon_light_url', 'linkedin_icon_url', 'linkedin_icon_light_url', 'chop_url'];
+  v_lock text[] := array['portal_domain', 'link_domain', 'link_hosts_more', 'short_domain', 'sender_domain', 'cdn_base',
+    'verify_url', 'service_terms_url', 'privacy_url'];
+  v_system text[] := array['deploy_key_expires'];
+  v_label jsonb := jsonb_build_object('trading_name', 'Trading name', 'legal_name', 'Legal name',
+    'reg_no', 'Business Registration Number (BRN)', 'tax_no', 'Tax Registration Number', 'address', 'Address', 'phone', 'Phone',
+    'website', 'Website', 'facebook_url', 'Facebook', 'instagram_url', 'Instagram', 'linkedin_url', 'LinkedIn', 'map_url', 'Map link', 'wordmark_url', 'Wordmark',
+    'monogram_url', 'Monogram', 'favicon_url', 'Browser tab icon', 'touch_icon_url', 'Home screen icon',
+    'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
+    'font_mark', 'Agency name font', 'country', 'Country', 'time_zone', 'Time zone', 'currency', 'Currency',
+    'currency_sign', 'Currency sign', 'locale', 'Number format', 'tax_label', 'Tax name',
+    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'link_hosts_more', 'Previous short link domains', 'short_domain', 'File access domain',
+    'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
+    'service_terms_url', 'Service Terms address', 'privacy_url', 'Privacy Policy address',
+    'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordicon, dark mode',
+    'facebook_icon_url', 'Facebook icon', 'facebook_icon_light_url', 'Facebook icon, dark mode',
+    'instagram_icon_url', 'Instagram icon', 'instagram_icon_light_url', 'Instagram icon, dark mode',
+    'linkedin_icon_url', 'LinkedIn icon', 'linkedin_icon_light_url', 'LinkedIn icon, dark mode',
+    'deploy_key_expires', 'Deploy key expires on', 'chop_url', 'Company chop');
+  v_k text;
+  v_v text;
+  v_old text;
+  v_ok boolean;
+  v_new jsonb := '{}'::jsonb;
+  v_said text[] := '{}';
+  v_prof jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  if p_values is null or jsonb_typeof(p_values) <> 'object' then
+    return jsonb_build_object('error', 'bad-request');
+  end if;
+  perform pg_advisory_xact_lock(hashtext('agency_profile'));
+  -- Every value checked before any is written.
+  for v_k, v_v in select e.key, btrim(replace(coalesce(e.value, ''), E'\r', '')) from jsonb_each_text(p_values) e loop
+    if not (v_k = any(v_edit) or v_k = any(v_lock) or v_k = any(v_system)) then
+      return jsonb_build_object('error', 'bad-key', 'key', v_k);
+    end if;
+    -- The web addresses and the deploy key's day: the System account's alone.
+    if (v_k = any(v_lock) or v_k = any(v_system)) and not coalesce(me.system, false) then
+      return jsonb_build_object('error', 'system-only', 'key', v_k);
+    end if;
+    if v_k = 'phone' then v_v := regexp_replace(v_v, '[^0-9]', '', 'g'); end if;
+    if v_k in ('website', 'portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'verify_url', 'service_terms_url', 'privacy_url') then
+      v_v := lower(regexp_replace(v_v, '^https?://', '', 'i'));
+      v_v := regexp_replace(v_v, '/+$', '');
+    end if;
+    -- Previous short link domains: a list, a comma between (2026-12-06).
+    if v_k = 'link_hosts_more' then
+      v_v := lower(regexp_replace(regexp_replace(v_v, 'https?://', '', 'gi'), '[\s/]+', '', 'g'));
+    end if;
+    v_ok := case
+      when v_k in ('trading_name', 'legal_name') then length(v_v) between 1 and 120
+      when v_k in ('reg_no', 'tax_no') then length(v_v) <= 40
+      when v_k = 'address' then length(v_v) between 1 and 400
+      when v_k = 'phone' then v_v ~ '^[0-9]{8,15}$'
+      when v_k in ('portal_domain', 'link_domain', 'short_domain', 'sender_domain') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
+      when v_k = 'link_hosts_more' then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(,[a-z0-9-]+(\.[a-z0-9-]+)+){0,9}$'
+      when v_k in ('website', 'verify_url', 'service_terms_url', 'privacy_url') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s"''<>`\\]*)?$'
+      when v_k in ('facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'cdn_base', 'wordmark_url') then v_v ~ '^https://[^\s"''<>`\\]+$'
+      -- An email's pictures: an address on the web alone, a mail app
+      -- loading no other (2026-11-29).
+      when v_k in ('mail_wordmark_url', 'mail_wordmark_light_url', 'facebook_icon_url', 'facebook_icon_light_url',
+        'instagram_icon_url', 'instagram_icon_light_url', 'linkedin_icon_url', 'linkedin_icon_light_url')
+        then v_v ~ '^https://[^\s"''<>`\\]+\.png$'
+      -- The company chop: a picture on the web or the site, or none.
+      when v_k = 'chop_url' then v_v = '' or v_v ~ '^(https://|/)[^\s"''<>`\\]+$'
+      when v_k in ('monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark')
+        then v_v ~ '^(https://|/)[^\s"''<>`\\]+$'
+      when v_k = 'country' then v_v ~ '^[A-Z]{2}$'
+      when v_k = 'currency' then v_v ~ '^[A-Z]{3}$'
+      when v_k = 'currency_sign' then length(v_v) between 1 and 6
+      when v_k = 'locale' then v_v ~ '^[a-z]{2}-[A-Z]{2}$'
+      when v_k = 'tax_label' then length(v_v) between 1 and 12
+      when v_k = 'deploy_key_expires' then v_v = '' or (v_v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and pg_input_is_valid(v_v, 'date'))
+      when v_k = 'time_zone' then exists (select 1 from pg_timezone_names z where z.name = v_v)
+      else false end;
+    if not v_ok then return jsonb_build_object('error', 'bad-value', 'key', v_k); end if;
+    v_new := v_new || jsonb_build_object(v_k, v_v);
+  end loop;
+  -- A value changed since the page read it refuses the save whole.
+  if p_expected is not null and jsonb_typeof(p_expected) = 'object' then
+    for v_k, v_v in select e.key, e.value from jsonb_each_text(p_expected) e loop
+      -- A key never saved reads as empty on the page: absent and empty agree.
+      v_old := case when v_k = any(v_system) then (select f.note from public.app_flags f where f.key = v_k)
+                    else (select a.value from public.agency_profile a where a.key = v_k) end;
+      if coalesce(v_old, '') is distinct from coalesce(v_v, '') then
+        return jsonb_build_object('error', 'stale', 'profile', public.agency_profile_read());
+      end if;
+    end loop;
+  end if;
+  for v_k, v_v in select e.key, e.value from jsonb_each_text(v_new) e loop
+    v_old := case when v_k = any(v_system) then (select f.note from public.app_flags f where f.key = v_k)
+                  else (select a.value from public.agency_profile a where a.key = v_k) end;
+    if coalesce(v_old, '') = v_v then continue; end if;
+    -- The deploy key's day is the pages' state, kept in app_flags (r16a).
+    if v_k = any(v_system) then
+      insert into public.app_flags (key, on_now, note, set_by, set_at) values (v_k, v_v <> '', v_v, me.name, now())
+        on conflict (key) do update set on_now = excluded.on_now, note = excluded.note, set_by = excluded.set_by, set_at = excluded.set_at;
+    else
+      insert into public.agency_profile (key, value) values (v_k, v_v)
+        on conflict (key) do update set value = excluded.value;
+    end if;
+    v_said := v_said || ((v_label ->> v_k) || ': ' || coalesce(nullif(replace(v_old, E'\n', ', '), ''), 'Not set')
+      || ' → ' || coalesce(nullif(replace(v_v, E'\n', ', '), ''), 'Not set'));
+    if v_k = 'sender_domain' then
+      update public.mail_senders s set address = split_part(s.address, '@', 1) || '@' || v_v
+       where split_part(s.address, '@', 2) is distinct from v_v;
+    end if;
+  end loop;
+  if array_length(v_said, 1) is not null then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Agency profile', array_to_string(v_said, ' · '));
+  end if;
+  v_prof := public.agency_profile_read();
+  return jsonb_build_object('ok', true, 'changed', coalesce(array_length(v_said, 1), 0), 'profile', v_prof);
+end $$;
+
+revoke all on function public.agency_profile_set(jsonb, jsonb) from public, anon;
+grant execute on function public.agency_profile_set(jsonb, jsonb) to authenticated;
+
+/* The stored addresses that are built from other keys, each one that no
+   longer matches its parts (r16a, S4's storage part): read by the release
+   and `tests/profiledriftsql.js`; the service role's alone. */
+create or replace function public.agency_profile_drift()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  with p as (select a.key, a.value from public.agency_profile a),
+  b(key, built) as (
+    select 'verify_url', (select value from p where key = 'portal_domain') || '/verify'
+    union all select 'wordmark_url', (select value from p where key = 'cdn_base') || '/'
+      || regexp_replace((select value from p where key = 'wordmark_url'), '^.*/', '')
+    union all select x.key, 'https://' || (select value from p where key = 'portal_domain') || '/img/mail/' || x.file || '.png'
+      from (values ('mail_wordmark_url', 'wordmark'), ('mail_wordmark_light_url', 'wordmark-light'),
+                   ('facebook_icon_url', 'facebook'), ('facebook_icon_light_url', 'facebook-light'),
+                   ('instagram_icon_url', 'instagram'), ('instagram_icon_light_url', 'instagram-light'),
+                   ('linkedin_icon_url', 'linkedin'), ('linkedin_icon_light_url', 'linkedin-light')) x(key, file))
+  select coalesce(jsonb_agg(jsonb_build_object('key', b.key, 'stored', p.value, 'built', b.built) order by b.key), '[]'::jsonb)
+    from b left join p on p.key = b.key
+   where p.value is distinct from b.built;
+$$;
+revoke all on function public.agency_profile_drift() from public, anon, authenticated;
+grant execute on function public.agency_profile_drift() to service_role;
+
+-- END OF APP FLAGS HOLD THE PAGES' STATE -------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- OPS SETTINGS DROPPED (audit 2, release 16a, S5; QR, 2026-12-09; approved
+-- by the coordinator for QR, 2026-12-11)
+-- ===========================================================================
+-- WHY: `ops_settings` held one row, the 2026-09-24 clear's marker, read by
+-- nothing but that file. APP FLAGS HOLD THE PAGES' STATE copied it to
+-- `app_flags` (`test_tasks_cleared`), where the clear now also looks.
+--
+-- WHAT: drop table public.ops_settings.
+--
+-- ORDER: after 2026-12-11-app-flags-ops-and-deploy.sql, once
+--   `select note from public.app_flags where key = 'test_tasks_cleared'`
+--   answers the row. Safe to run twice. Refuses (and drops nothing) where
+--   the marker has not been copied.
+--
+-- BEFORE APPLYING: the coordinator keeps the row, e.g.
+--   select coalesce(json_agg(o), '[]') from public.ops_settings o;
+--
+-- ROLLBACK: create table public.ops_settings (key text primary key, value
+--   jsonb not null default '{}'::jsonb, updated_at timestamptz not null
+--   default now()); alter table public.ops_settings enable row level
+--   security; insert the row kept above. Nothing reads it.
+-- ===========================================================================
+
+-- OPS SETTINGS DROPPED -------------------------------------------------------
+
+do $$
+declare
+  n integer := 0;
+begin
+  if to_regclass('public.ops_settings') is not null
+     and not exists (select 1 from public.app_flags f where f.key = 'test_tasks_cleared') then
+    execute 'select count(*) from public.ops_settings' into n;
+  end if;
+  if n > 0 then
+    raise exception 'ops_settings still holds a row app_flags does not: run 2026-12-11-app-flags-ops-and-deploy.sql first';
+  end if;
+end $$;
+drop table if exists public.ops_settings;
+
+-- END OF OPS SETTINGS DROPPED ------------------------------------------------
 
 select public.functions_tidy();
