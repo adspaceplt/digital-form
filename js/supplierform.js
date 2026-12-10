@@ -46,7 +46,7 @@
   var update = false, bankHeld = false, nricHeld = false;
   /* The form in steps (the user, 2026-11-25): the opening page (0), then a
      step a section, the last the authorisation and Submit. */
-  var at = 0, sentAt = null, reqRef = '';
+  var at = 0, sentAt = null, reqRef = '', lockMin = 0;
   var STEPS = [
     { glyph: 'building', name: 'Billing details', line: 'Supplier type, Registered Company Name, Business Registration No., Tax Identification Number (TIN), SST Registration No., office or mobile number and billing address.',
       keys: ['kind', 'name', 'brn', 'nric', 'tin', 'sst_no', 'phone', 'address'] },
@@ -176,6 +176,8 @@
     if (state === 'loading') return;
     /* A supplier has no account manager (CP-11). */
     if (state === 'bad') { cover(W.notFound, W.contactAdspace); return; }
+    /* Too many keys tried from this address (KEY TRIES, 2026-12-10). */
+    if (state === 'locked') { cover(W.lockedTitle, window.ADspaceWords.lockedLine(W, lockMin, W.keyLockedText)); return; }
     if (state === 'fail') { cover(W.failTitle, W.failTextAdspace); return; }
     if (state === 'expired') { cover(W.linkExpired, W.contactAdspace); return; }
     if (state === 'submitted') { paintDone(W.formSubmitted); return; }
@@ -295,6 +297,7 @@
       if (d.error === 'submitted') { reqRef = d.request_ref || ''; state = 'submitted'; paint(); return; }
       if (d.error === 'expired') { state = 'expired'; paint(); return; }
       if (d.error === 'not_found') { state = 'bad'; paint(); return; }
+      if (d.error === 'locked') { state = 'locked'; lockMin = d.minutes; paint(); return; }
       var k = d.error && d.error.indexOf('bad-') === 0 ? d.error.slice(4) : null;
       if (k && ID[k]) {
         go(stepOfKey(k));
@@ -343,6 +346,7 @@
     if (r.error) throw r.error;
     if (d.error === 'expired') state = 'expired';
     else if (d.error === 'submitted') { state = 'submitted'; reqRef = d.request_ref || ''; }
+    else if (d.error === 'locked') { state = 'locked'; lockMin = d.minutes; }
     else if (d.error || !d.ok) state = 'bad';
     else if (!both[1] || !both[2]) state = 'fail';
     else {
