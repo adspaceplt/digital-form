@@ -13083,3 +13083,8 @@ The seven creator emails move into `templates` as `creator.<purpose>` (`2026-12-
 
 ## 2026-12-10: the Daily reminder refused its own {count}
 QR, 10 Dec 2026 (phone): Messages › Email templates › Team › Daily reminder outlined its Subject red with "Unknown field {count}. Remove it from the wording." while the preview read "2 waiting for you"; the template could not be saved. Cause: `js/mailtpl.js` kept its own `KIND_FIELDS` map from an editor kind to the database's list, and the three families added since (payments `pos`, signing `docsign`, team reminders `team`) were never put in it, so their list was empty and every field read as unknown. The database (`template_fields('team')`) and the sender (`team_mail_due`) agreed throughout. Fix at the cause: the map is gone and the editor reads `template_fields_all()` under the template's own kind, so a new family cannot be left out. `tests/settings.js` now opens the two reminders, the payment and the signing emails as seeded and saves them, holds every editor kind to a key of `template_fields_all`, and every field `team_mail_due` fills to `template_fields('team')`.
+
+
+### 2026-12-10 · Candidate emails on templates (audit 2 release 13.4)
+
+The sixteen candidate emails move into `templates` as `candidate.<kind>` (`2026-12-10-candidate-emails-on-templates.sql`), version 1 live from each one's last saved day. Each send switch stays in `hiring_email_templates` until r16. The list, the save and `hiring_mail_gate` read the version in force; the gate runs as the service role for hiring-mail, so it reads through `template_in_force`, never `template_render`, which refuses a caller with no colleague. Held by `candidateemailtplsql`.
