@@ -26630,7 +26630,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var d = r.data;
             if (r.error || !d || d.error) return { data: { error: 'not_allowed' }, error: null };
             if (window.__mediaOff) return { data: { off: true }, error: null };
-            var exp = Math.floor(Date.now() / 1000) + (window.__mediaHours || 12) * 3600;
+
+            var exp = Math.floor(Date.now() / 1000) + (window.__mediaHours ? window.__mediaHours * 3600 : (window.__mediaMinutes || 30) * 60);
 
             var folders = [];
             var cf = function (id) { if (id) folders.push('/content/' + id + '/'); };
@@ -26645,7 +26646,37 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (String(c.access_code || '').toUpperCase() !== String(mp.creator).toUpperCase()) return;
               (DB.campaign_options || []).forEach(function (o) { if (o.creator_id === c.id) of(o.id); });
             });
-            else if (opsMe()) folders = null;
+            else if (opsMe()) {
+
+              var me = opsMe(), ma = opsAccess(me);
+              var mrole = DB.team_roles.filter(function (x) { return x.slug === me.role; })[0];
+              var mscope = me.client_scope || (mrole && mrole.client_scope) || 'all';
+              var held = function (k) { var v = ma.map[k]; return (RANK[v || 'none'] || 0) >= RANK.view; };
+              var content = ma.admin || ['clients', 'review', 'campaigns', 'reports', 'scripts', 'ops'].some(held);
+              if (ma.admin || (content && mscope === 'all')) folders = null;
+              else {
+                folders = ['/content/agency/'];
+                if (content) {
+                  var seenC = function (id) { var c = (DB.clients || []).filter(function (x) { return x.id === id; })[0];
+                    return !!c && scopeRowOk(c.stage, c.owner, c.owner_id, 'view', c.sales_by); };
+                  var noDrafts = ['option', 'shortlisted', 'backup', 'withdrawn', 'replaced'];
+                  (mp.want || []).forEach(function (w) {
+                    var mw = /^\/?content\/(creator\/)?([A-Za-z0-9-]+)\/$/.exec(String(w || ''));
+                    if (!mw) return;
+                    if (mw[1]) { var o = (DB.campaign_options || []).filter(function (x) { return x.id === mw[2]; })[0];
+                      var oc = o && (DB.campaigns || []).filter(function (x) { return x.id === o.campaign_id; })[0];
+                      if (oc && seenC(oc.client_id)) of(o.id); }
+                    else if (seenC(mw[2])) cf(mw[2]);
+                  });
+                  (DB.clients || []).forEach(function (c) { if (seenC(c.id)) cf(c.id); });
+                  (DB.campaign_options || []).forEach(function (o) {
+                    var oc = (DB.campaigns || []).filter(function (x) { return x.id === o.campaign_id; })[0];
+                    if (oc && noDrafts.indexOf(o.state) < 0 && folders.indexOf('/content/' + oc.client_id + '/') >= 0) of(o.id);
+                  });
+                }
+                folders = folders.slice(0, window.__mediaCap || 40);
+              }
+            }
             else (DB.client_contacts || []).forEach(function (c) {
               if (c.portal_access && !c.archived_at && String(c.email || '').toLowerCase() === whoNow() && portalOpen(c.client_id)) cf(c.client_id);
             });
@@ -26690,7 +26721,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
             return m.active && !m.removed_at && !m.erased_at && String(m.email || '').toLowerCase() === e;
           });
           if (ok) window.__logins = (window.__logins || []).concat([e]);
-          return Promise.resolve({ data: { ok: ok }, error: null });
+
+          var pb = (opts && opts.body) || {};
+          if (pb.send === 'client' || pb.send === 'admin') {
+            window.__codeAsks = (window.__codeAsks || []).concat([{ email: e, send: pb.send, token: pb.captchaToken || '' }]);
+            if (window.__captchaBad) return Promise.resolve({ data: { error: 'captcha' }, error: null });
+            var sent = ok && window.__stubOtp ? window.__stubOtp({ email: e, options: { shouldCreateUser: false,
+              emailRedirectTo: location.origin + (pb.send === 'admin' ? '/admin/' : '/client/'), captchaToken: pb.captchaToken || undefined } })
+              : Promise.resolve({ error: null });
+            return sent.then(function () { return { data: { ok: true }, error: null }; });
+          }
+          return Promise.resolve({ data: { ok: true }, error: null });
         }
 
         if (name === 'meet-create' && opts && opts.body && (opts.body.interviewId || opts.body.action === 'busy')) {
@@ -28475,7 +28516,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return Promise.resolve({ data: { session: session }, error: session ? null : { message: 'no session' } }); },
       onAuthStateChange: function (fn) { listener = fn; return { data: {} }; },
 
-      signInWithOtp: function (o) {
+      signInWithOtp: window.__stubOtp = function (o) {
         var e = String((o && o.email) || '');
         if (window.__otpLimit) return Promise.resolve({ error: { message: 'email rate limit exceeded', status: 429 } });
         if (/^nologin/.test(e) && (window.__logins || []).indexOf(e.toLowerCase()) < 0) {
