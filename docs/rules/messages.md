@@ -23,7 +23,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   in it (the user, 2026-11-17: "All outgoing WhatsApp messages and emails
   should be logged inside"; `2026-11-17-every-email-in-messages.sql`): a
   sender with no log of its own files each send once Resend answers
-  (`system_emails`, RLS on, no policy, no grant; `system_email_file` and
+  (`email_log` section system, RLS on, no policy, no grant; `system_email_file` and
   `_shared/mail.ts` `fileSent`, the service role's): hiring-mail's
   invitation, confirmation, time change, outcome and document at the candidate's own
   access (`hiring_role`), its document code (Code, Requested by Candidate,
@@ -44,13 +44,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `extra`; `creator_mail_claim` answers creator-mail's names; the Activity
   notes and a quotation's sent stamp fire on it by section; the `creator-mail-drain` job wakes on it;
   `mail_queue.email_log_id` keys the queue to it, a feedback row's null;
-  `tests/emaillogreadersql.js`). Until step 4 the six old logs stay real
-  tables, read by nothing, kept level by `email_log_back` (the row written back through
-  `email_log_{section}`, its shape column for column, only the columns that
-  changed set, so the old logs' own triggers see what they saw); a write
-  still naming an old log is copied the other way (`email_log_copy`), one
-  transaction mark keeping the two from answering each other
-  (`tests/emaillogsql.js`, `tests/emaillogwritersql.js`).
+  `tests/emaillogreadersql.js`). The six old logs (`system_emails` …
+  `invoice_emails`), their views and copies are dropped (step 4,
+  `2026-12-11-old-email-logs-dropped.sql`); each one's kinds, statuses and
+  fields held not null stand on `email_log` as `email_log_{section}_check`
+  (`tests/emaillogdropsql.js`). A suite seeding an old log by hand loads
+  `schemafns.retiredEmailLogs()`.
 - No ghost sends (the user, 2026-12-01: "I cannot have ghost emails or ghost
   messages sent out without anyone of us knowing"): every email and
   WhatsApp the portal sends, or a colleague copies to send by hand, is in
@@ -73,22 +72,22 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 
   | Send | To | Log | Messages |
   |---|---|---|---|
-  | supplier-mail: supplier approved, details request, document | Supplier | `supplier_emails` | Email |
-  | supplier-mail: quotation, Letter of Offer, client letter, Ask for details | Client | `client_emails` | Email |
-  | supplier-mail: New email, Send again | Client, supplier, other | `team_emails` | Email |
+  | supplier-mail: supplier approved, details request, document | Supplier | `email_log` supplier | Email |
+  | supplier-mail: quotation, Letter of Offer, client letter, Ask for details | Client | `email_log` client | Email |
+  | supplier-mail: New email, Send again | Client, supplier, other | `email_log` team | Email |
   | supplier-mail: feedback request, and an open one sent again on its own link (`request`) | Client | `feedback_requests` | Email |
   | supplier-mail: the Undo send queue's drain | as queued | its sender's own log | Email |
-  | bukku-sync: invoice email, overdue reminder | Client | `invoice_emails` | Email |
-  | hiring-mail: every step email, by hand or on its schedule; a document code | Candidate | `system_emails` | Email |
-  | creator-mail: the creator emails (queue, pg_cron) | Creator | `creator_emails` | Email |
+  | bukku-sync: invoice email, overdue reminder | Client | `email_log` invoice | Email |
+  | hiring-mail: every step email, by hand or on its schedule; a document code | Candidate | `email_log` system | Email |
+  | creator-mail: the creator emails (queue, pg_cron) | Creator | `email_log` creator | Email |
   | quote-request: a quotation's signing code | Client, prospect | `quote_sign_codes` | Email (Code sent, never the code) |
-  | invite-member: an invitation (Resend or Supabase) | Colleague, client | `system_emails` | Email |
-  | pay-create: a payment link emailed by hand; pay-hook: the receipt once paid (`docs/rules/payments.md`) | Client, walk-in payer | `system_emails` `pos_link`, `pos_receipt` | Email |
-  | doc-sign: a document's request to sign (Send for signature) and its signed copy (Email signed copy), each by hand; the signing code (`docs/rules/documents.md`) | Client | `system_emails` `doc_sign_request`, `doc_sign_copy`, `ref_id` the document: the Email log reads it as its document is read (its family's register, its client in scope), one filed without it at HR's register too; the code as quote-request's, unfiled | Email |
-  | team-mail: a colleague's daily reminder and urgent reminder (pg_cron `team-mail`, `team_mails`) | Colleague | `system_emails` `team_digest`, `team_urgent` | Email |
-  | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
-  | Supabase: a sign-in code (the console and the client portal asked through portal-login; My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
-  | Supabase: a security notice, sent only when its sign-in service changes a login directly (`docs/SIGN-IN-EMAILS.md`): password changed, address changed (to the address it left) | Colleague, client | `system_emails` `auth_code` | Email |
+  | invite-member: an invitation (Resend or Supabase) | Colleague, client | `email_log` system | Email |
+  | pay-create: a payment link emailed by hand; pay-hook: the receipt once paid (`docs/rules/payments.md`) | Client, walk-in payer | `email_log` system `pos_link`, `pos_receipt` | Email |
+  | doc-sign: a document's request to sign (Send for signature) and its signed copy (Email signed copy), each by hand; the signing code (`docs/rules/documents.md`) | Client | `email_log` system `doc_sign_request`, `doc_sign_copy`, `ref_id` the document: the Email log reads it as its document is read (its family's register, its client in scope), one filed without it at HR's register too; the code as quote-request's, unfiled | Email |
+  | team-mail: a colleague's daily reminder and urgent reminder (pg_cron `team-mail`, `team_mails`) | Colleague | `email_log` system `team_digest`, `team_urgent` | Email |
+  | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `email_log` system `xmas_thanks` (no address) | Email |
+  | Supabase: a sign-in code (the console and the client portal asked through portal-login; My records, HR forms) | Colleague, client | `email_log` system `auth_code` | Email |
+  | Supabase: a security notice, sent only when its sign-in service changes a login directly (`docs/SIGN-IN-EMAILS.md`): password changed, address changed (to the address it left) | Colleague, client | `email_log` system `auth_code` | Email |
   | Supabase: a security notice of a sign-in method or two-step verification added or removed: not filed, as the database cannot tell it from the portal's own writes; the portal makes none of these changes | Colleague, client | none | Email |
   | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule, an overdue invoice reminder by hand) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
   | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |
@@ -100,7 +99,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   console's own lines, English and 中文) wherever no colleague sent it and
   nobody asked for it, sent by Automatic; the database's copy is
   `auto_send_kinds()`, and `tests/autosend.js` holds the two equal, every
-  creator purpose and every `system_emails` kind named. A new automatic
+  creator purpose and every system section kind named. A new automatic
   send joins both maps in the push that builds it. No message names a
   control or describes the click (QR, 7 Dec 2026).
 
@@ -167,8 +166,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Messages by the recipient's name and the number of copies, never an
   address; Send by email's `client_email_done`, `supplier_email_done` and
   `invoice_email_done` alike; 2026-11-04). One to or copying a finance
-  email is marked (`team_emails.finance`) and read on the client and in the
-  log at Clients: Billing View alone (`2026-11-04-emails-keep-billing-and-history.sql`). `team_emails` (no foreign key, RLS on, no policy, no grant)
+  email is marked (`email_log` team `extra.finance`) and read on the client and in the
+  log at Clients: Billing View alone (`2026-11-04-emails-keep-billing-and-history.sql`). A team email (section team of `email_log`)
   joins the Email log (a row's subject over its file), Resend's word and
   `mail_sweep`. Email templates, New email under Clients' or Suppliers' own
   (Settings, Emails: Client email templates or Supplier email templates; `ADspaceMailTpl`, `team.settings`, a supplier's at Suppliers
@@ -191,7 +190,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   queued again in its first words as the colleague's
   (`creator_email_again`, Creators: Creators at Work; `already`,
   `not-failed`, `gone`), never held by Automatic emails off; a hiring email
-  by hiring-mail for the record it was about (`system_emails.ref_id`), an
+  by hiring-mail for the record it was about (`email_log.ref_id`), an
   invitation by invite-member, each with `againOf`, filed on the email it
   sends again (`again_of`). Asked first (Send again?), said in place (Sent
   again.), offered once. A document's or a reminder's email is sent again
