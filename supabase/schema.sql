@@ -24051,30 +24051,6 @@ revoke all on function public.supplier_number_ok(text, boolean) from public, ano
 -- drop the eight functions and the two tables.
 -- ===========================================================================
 
-create table if not exists public.supplier_emails (
-  id            uuid primary key default gen_random_uuid(),
-  supplier_id   uuid references public.suppliers(id) on delete set null,
-  document_id   uuid,
-  purpose       text not null check (purpose in ('approved', 'document')),
-  to_email      text not null,
-  cc_email      text,
-  subject       text not null,
-  body          text not null,
-  sent_by       uuid references public.team_members(id) on delete set null,
-  created_at    timestamptz not null default now(),
-  status        text not null default 'sending'
-                check (status in ('sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained')),
-  provider_id   text,
-  error         text,
-  sent_at       timestamptz,
-  delivered_at  timestamptz,
-  opened_at     timestamptz,
-  bounced_at    timestamptz
-);
-create index if not exists supplier_emails_supplier_idx on public.supplier_emails (supplier_id, created_at desc);
-create unique index if not exists supplier_emails_provider_idx on public.supplier_emails (provider_id) where provider_id is not null;
-alter table public.supplier_emails enable row level security;
-revoke all on table public.supplier_emails from public, anon, authenticated;
 
 /* Each {field} in a text, named in any case and spacing, takes its value; a
    field nothing answers stays as typed, where the person sees it. */
@@ -29823,32 +29799,6 @@ select public.functions_tidy();
 --   drop table if exists public.invoice_emails;
 -- ===========================================================================
 
-create table if not exists public.invoice_emails (
-  id            uuid primary key default gen_random_uuid(),
-  client_id     uuid references public.clients(id) on delete set null,
-  bukku_contact bigint not null,
-  client_name   text not null,
-  invoices      jsonb not null,
-  to_email      text not null,
-  cc_email      text,
-  subject       text not null,
-  body          text not null,
-  sent_by       uuid references public.team_members(id) on delete set null,
-  created_at    timestamptz not null default now(),
-  status        text not null default 'sending'
-                check (status in ('sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained')),
-  provider_id   text,
-  error         text,
-  sent_at       timestamptz,
-  delivered_at  timestamptz,
-  opened_at     timestamptz,
-  bounced_at    timestamptz
-);
-create index if not exists invoice_emails_contact_idx on public.invoice_emails (bukku_contact, created_at desc);
-create index if not exists invoice_emails_client_idx on public.invoice_emails (client_id, created_at desc);
-create unique index if not exists invoice_emails_provider_idx on public.invoice_emails (provider_id) where provider_id is not null;
-alter table public.invoice_emails enable row level security;
-revoke all on table public.invoice_emails from public, anon, authenticated;
 
 /* Who a client's reminder goes to: the billing contact, else the live main
    contact, with their salutation; the finance email to copy where it
@@ -32331,35 +32281,6 @@ insert into public.app_settings (key, from_date, value)
 select 'client_email_on', date '2023-08-14', 0
  where not exists (select 1 from public.app_settings s where s.key = 'client_email_on');
 
-create table if not exists public.client_emails (
-  id            uuid primary key default gen_random_uuid(),
-  client_id     uuid references public.clients(id) on delete set null,
-  kind          text not null check (kind in ('quotation', 'offer', 'letter')),
-  ref_id        uuid not null,
-  reference     text not null,
-  contact_id    uuid references public.client_contacts(id) on delete set null,
-  to_email      text not null,
-  cc_email      text,
-  reply_to      text,
-  subject       text not null,
-  body          text not null,
-  sent_by       uuid references public.team_members(id) on delete set null,
-  created_at    timestamptz not null default now(),
-  status        text not null default 'sending'
-                check (status in ('sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained')),
-  provider_id   text,
-  error         text,
-  sent_at       timestamptz,
-  delivered_at  timestamptz,
-  opened_at     timestamptz,
-  bounced_at    timestamptz
-);
-create index if not exists client_emails_client_idx on public.client_emails (client_id, created_at desc);
-create index if not exists client_emails_ref_idx on public.client_emails (kind, ref_id, created_at desc);
-create unique index if not exists client_emails_provider_idx on public.client_emails (provider_id) where provider_id is not null;
-alter table public.client_emails enable row level security;
-revoke all on table public.client_emails from public, anon, authenticated;
-
 
 /* What one email is: the record, the client's contacts holding an email,
    the one it goes to, each {field} from the record as saved, and the
@@ -33403,13 +33324,6 @@ create or replace trigger sm_reports_published_notice
 -- invoice_email_begin, invoice_reminders and mail_log from their earlier
 -- sections; the column and the table may stay.
 
-alter table public.invoice_emails add column if not exists purpose text not null default 'reminder';
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'invoice_emails_purpose_check') then
-    alter table public.invoice_emails add constraint invoice_emails_purpose_check check (purpose in ('reminder', 'invoice'));
-  end if;
-end $$;
-
 
 -- END OF INVOICES SENT BY EMAIL
 
@@ -33525,37 +33439,6 @@ create table if not exists public.email_templates (
 create unique index if not exists email_templates_name_idx on public.email_templates (audience, lower(name));
 alter table public.email_templates enable row level security;
 revoke all on table public.email_templates from public, anon, authenticated;
-
-create table if not exists public.team_emails (
-  id            uuid primary key default gen_random_uuid(),
-  audience      text not null check (audience in ('client', 'supplier', 'other')),
-  client_id     uuid,
-  supplier_id   uuid,
-  template_id   uuid,
-  to_email      text not null,
-  to_name       text,
-  cc_email      text,
-  reply_to      text,
-  subject       text not null,
-  body          text not null,
-  attachment    text,
-  idem          text,
-  sent_by       uuid,
-  created_at    timestamptz not null default now(),
-  status        text not null default 'sending'
-                check (status in ('sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained')),
-  provider_id   text,
-  error         text,
-  sent_at       timestamptz,
-  delivered_at  timestamptz,
-  opened_at     timestamptz,
-  bounced_at    timestamptz
-);
-create index if not exists team_emails_created_idx on public.team_emails (created_at desc);
-create unique index if not exists team_emails_provider_idx on public.team_emails (provider_id) where provider_id is not null;
-create unique index if not exists team_emails_idem_idx on public.team_emails (sent_by, idem) where idem is not null;
-alter table public.team_emails enable row level security;
-revoke all on table public.team_emails from public, anon, authenticated;
 
 
 /* A supplier's addresses: its email under its contact's name, then its
@@ -34116,16 +33999,8 @@ end $$;
 -- 2026-11-04-invoices-sent-by-email.sql, 2026-11-04-activity-record-wording.sql).
 -- ===========================================================================
 
-alter table public.team_emails add column if not exists finance boolean not null default false;
 -- An email sent before, to or copying a finance email a client or a billing
 -- entity holds, is marked once.
-update public.team_emails e set finance = true
- where not e.finance and e.client_id is not null
-   and exists (select 1 from (select c.finance_email as f from public.clients c
-                              union select b.finance_email from public.billing_entities b) a
-                where nullif(btrim(a.f), '') is not null
-                  and (lower(e.to_email) = lower(btrim(a.f))
-                       or lower(btrim(a.f)) = any (string_to_array(lower(replace(coalesce(e.cc_email, ''), ' ', '')), ','))));
 
 
 -- END OF EMAILS KEEP BILLING AND HISTORY WHERE THEY BELONG -------------------
@@ -35202,15 +35077,6 @@ alter table public.quotations add column if not exists sent_out_at timestamptz;
 -- Read by the Services pane: the table is read through column grants.
 grant select (sent_out_at) on table public.quotations to authenticated;
 
-update public.quotations q set sent_out_at = coalesce(q.released_at,
-         (select min(w.created_at) from public.wa_outbox w where w.ref_kind = 'quotation' and w.ref_id = q.id and coalesce(w.state, '') <> 'failed'),
-         (select min(e.created_at) from public.client_emails e where e.kind = 'quotation' and e.ref_id = q.id),
-         case when q.source = 'console' and q.access_key is not null then q.issued_at end)
- where q.sent_out_at is null
-   and (q.released_at is not null
-        or exists (select 1 from public.wa_outbox w where w.ref_kind = 'quotation' and w.ref_id = q.id and coalesce(w.state, '') <> 'failed')
-        or exists (select 1 from public.client_emails e where e.kind = 'quotation' and e.ref_id = q.id)
-        or (q.source = 'console' and q.access_key is not null));
 
 -- The quotation itself: released, or a team's quotation given its link.
 create or replace function public.quotations_sent_out()
@@ -35247,8 +35113,6 @@ exception when others then
 end $$;
 revoke all on function public.quotation_sent_by_message() from public, anon, authenticated;
 create or replace trigger wa_outbox_quotation_sent after insert on public.wa_outbox
-  for each row execute function public.quotation_sent_by_message();
-create or replace trigger client_emails_quotation_sent after insert on public.client_emails
   for each row execute function public.quotation_sent_by_message();
 
 
@@ -35628,8 +35492,6 @@ update public.wa_outbox o
    confirmed. Everything else is as QUOTATION EDITED UNTIL SENT left it. */
 revoke all on function public.quotation_sent_by_message() from public, anon, authenticated;
 create or replace trigger wa_outbox_quotation_sent after insert or update of state on public.wa_outbox
-  for each row execute function public.quotation_sent_by_message();
-create or replace trigger client_emails_quotation_sent after insert or update of status on public.client_emails
   for each row execute function public.quotation_sent_by_message();
 
 -- END OF QUOTATION SENT WHEN IT WENT -----------------------------------------
@@ -36184,30 +36046,6 @@ insert into public.creator_email_templates (purpose, subject, body, to_email) va
    E'Dear {creator name},\n\nYour payment details under reference {reference} have been approved. Payments will be made to the account ending {account ending}.\n\nYours sincerely,\nADspace', null)
 on conflict (purpose) do nothing;
 
-create table if not exists public.creator_emails (
-  id           uuid primary key default gen_random_uuid(),
-  purpose      text not null check (purpose in ('received', 'review', 'approved')),
-  creator_id   uuid,
-  request_id   uuid,
-  to_email     text not null,
-  subject      text not null,
-  body         text not null,
-  created_at   timestamptz not null default now(),
-  status       text not null default 'queued'
-               check (status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained')),
-  claimed_at   timestamptz,
-  provider_id  text,
-  error        text,
-  sent_at      timestamptz,
-  delivered_at timestamptz,
-  opened_at    timestamptz,
-  bounced_at   timestamptz
-);
-create index if not exists creator_emails_created_idx on public.creator_emails (created_at desc);
-create index if not exists creator_emails_queued_idx on public.creator_emails (created_at) where status = 'queued';
-create unique index if not exists creator_emails_provider_idx on public.creator_emails (provider_id) where provider_id is not null;
-alter table public.creator_emails enable row level security;
-revoke all on table public.creator_emails from public, anon, authenticated;
 
 /* A set's words: its method, a bank named after a bank transfer. */
 create or replace function public.creator_pay_method(p_method text, p_bank text)
@@ -36299,18 +36137,6 @@ grant execute on function public.creator_pay_decide(uuid, boolean, text) to auth
 
 /* The sender's own: queued emails claimed one at a time, never one already
    on its way. */
-
-
-do $$
-begin
-  if not exists (select 1 from pg_extension where extname = 'pg_cron') then
-    raise notice 'pg_cron is not enabled: creator emails are woken by their writes alone until it is.';
-    return;
-  end if;
-  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'creator-mail-drain';
-  perform cron.schedule('creator-mail-drain', '*/5 * * * *',
-    'select public.creator_mail_kick() where exists (select 1 from public.creator_emails e where e.status = ''queued'')');
-end $$;
 
 
 revoke all on function public.team_roles_admin_guard() from public, anon, authenticated;
@@ -36518,7 +36344,6 @@ insert into public.app_settings (key, from_date, value)
 select k, date '2026-11-01', v from (values ('creator_pay_days_myr', 10), ('creator_pay_days_other', 21)) s(k, v)
  where not exists (select 1 from public.app_settings x where x.key = s.k);
 
-alter table public.creator_emails add column if not exists option_id uuid;
 
 create table if not exists public.creator_bills (
   bill_id      bigint primary key,
@@ -36677,9 +36502,6 @@ alter table public.bukku_links add constraint bukku_links_kind_check
 alter table public.creator_email_templates drop constraint if exists creator_email_templates_purpose_check;
 alter table public.creator_email_templates add constraint creator_email_templates_purpose_check
   check (purpose in ('received', 'review', 'approved', 'request', 'posted', 'paid'));
-alter table public.creator_emails drop constraint if exists creator_emails_purpose_check;
-alter table public.creator_emails add constraint creator_emails_purpose_check
-  check (purpose in ('received', 'review', 'approved', 'request', 'posted', 'paid'));
 
 insert into public.creator_email_templates (purpose, subject, body, to_email) values
   ('request', 'Creator payment request: {job reference}',
@@ -36805,18 +36627,6 @@ grant execute on function public.creator_sheet_state(uuid) to authenticated;
 /* The sender's own: the rows waiting, each with the request's values whole,
    the creator, who approved it and the sheet. */
 
-
-do $$
-begin
-  if not exists (select 1 from pg_extension where extname = 'pg_cron') then
-    raise notice 'pg_cron is not enabled: creator emails and sheet rows are woken by their writes alone until it is.';
-    return;
-  end if;
-  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'creator-mail-drain';
-  perform cron.schedule('creator-mail-drain', '*/5 * * * *',
-    'select public.creator_mail_kick() where exists (select 1 from public.creator_emails e where e.status = ''queued'') ' ||
-    'or exists (select 1 from public.creator_sheet_rows r where r.status = ''queued'' or (r.status = ''failed'' and r.tries < 5))');
-end $$;
 
 -- Rollback: drop the trigger creator_pay_requests_sheet and the creator_sheet_*
 -- functions and tables, and run CREATOR PAYMENT DETAILS' cron block again.
@@ -44493,32 +44303,6 @@ revoke all on function public.mail_sender(text) from public, anon, authenticated
 grant execute on function public.mail_sender(text) to service_role;
 
 
-create table if not exists public.system_emails (
-  id           uuid primary key default gen_random_uuid(),
-  kind         text not null check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                                             'hiring_code', 'invite_team', 'invite_client')),
-  candidate_id uuid,
-  client_id    uuid,
-  to_email     text not null default '',
-  to_name      text,
-  subject      text not null default '',
-  body         text,
-  reference    text,
-  sent_by      uuid,
-  status       text not null default 'sent',
-  provider_id  text,
-  error        text,
-  created_at   timestamptz not null default now(),
-  sent_at      timestamptz,
-  delivered_at timestamptz,
-  opened_at    timestamptz,
-  bounced_at   timestamptz
-);
-alter table public.system_emails enable row level security;
-revoke all on public.system_emails from public, anon, authenticated;
-create index if not exists system_emails_created_idx on public.system_emails (created_at);
-create index if not exists system_emails_provider_idx on public.system_emails (provider_id) where provider_id is not null;
-
 /* Filed by its edge function after Resend answers, as the service role:
    the sender by the email it signed in with, the candidate found from the
    interview, document or candidate the email was about. */
@@ -44984,11 +44768,6 @@ alter table public.mail_senders add constraint mail_senders_address_check
 -- `system_email_file` and `mail_log` as EVERY EMAIL IN MESSAGES and the
 -- automatic switch's band state them; the columns may stay.
 -- ===========================================================================
-
-alter table public.creator_emails add column if not exists sent_by uuid;
-alter table public.creator_emails add column if not exists again_of uuid;
-alter table public.system_emails add column if not exists ref_id uuid;
-alter table public.system_emails add column if not exists again_of uuid;
 
 
 /* A creator email that did not arrive, sent again by hand from Messages'
@@ -45706,15 +45485,6 @@ alter table public.hiring_candidates add column if not exists decide_due_at time
 alter table public.hiring_candidates add column if not exists decide_moved_at timestamptz;
 
 /* The two new emails are filed for Messages' Email log as the others. */
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved'));
-  end if;
-end $$;
 
 /* A day n working days after p_day (before it, n below nought): Monday to
    Friday, never a day on the public holidays list. */
@@ -45856,16 +45626,6 @@ alter table public.hiring_interviews add column if not exists cancel_mail text;
 alter table public.hiring_interviews add column if not exists cancel_mail_at timestamptz;
 
 /* The two new emails are filed for Messages' Email log as the others. */
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled'));
-  end if;
-end $$;
 
 create or replace function public.hiring_doc_row(d public.hiring_docs)
 returns jsonb language sql stable security definer set search_path = public as $$
@@ -46002,16 +45762,6 @@ alter table public.hiring_docs add column if not exists expired_told_at timestam
 alter table public.hiring_docs add column if not exists expire_mail text;
 alter table public.hiring_docs add column if not exists expire_mail_at timestamptz;
 
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired'));
-  end if;
-end $$;
 
 /* An invitation's reply-by: 6:00pm on the setting's days after it was made,
    or the last time offered where that comes first. */
@@ -48236,16 +47986,6 @@ update public.hiring_email_templates
                       E'\n\nIf you are unable to attend at this time, please contact ADspace to reschedule:\nWhatsApp: https://wa.me/adspace\nEmail: {contact}\n\nThe details are also on your application page.\n\n')
  where kind = 'confirm' and updated_by is null and body not like '%unable to attend%';
 
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled'));
-  end if;
-end $$;
 
 /* The fields hiring-mail fills in a candidate email. */
 
@@ -49480,9 +49220,6 @@ update public.creator_email_templates
 
 alter table public.creator_email_templates drop constraint if exists creator_email_templates_purpose_check;
 alter table public.creator_email_templates add constraint creator_email_templates_purpose_check
-  check (purpose in ('received', 'review', 'approved', 'changed', 'request', 'posted', 'paid'));
-alter table public.creator_emails drop constraint if exists creator_emails_purpose_check;
-alter table public.creator_emails add constraint creator_emails_purpose_check
   check (purpose in ('received', 'review', 'approved', 'changed', 'request', 'posted', 'paid'));
 insert into public.creator_email_templates (purpose, subject, body, to_email) values
   ('changed', 'Payment details changed: {reference}',
@@ -54746,17 +54483,6 @@ insert into public.hiring_email_templates (kind, subject, body) values
    E'Dear {candidate name},\n\nAs you did not attend your interview for the position of {position}, arranged for {time} (Malaysia time), your application has been closed.\n\nThank you for your interest in joining ADspace. Should you wish to apply again in the future, please contact ADspace at {contact}.\n\n{sign-off}')
 on conflict (kind) do nothing;
 
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed'));
-  end if;
-end $$;
-
 
 /* The missed interview that closed the application: Close application
    decides Not proceed in the same transaction as the miss, so the miss's
@@ -55284,9 +55010,6 @@ end $$;
 alter table public.client_detail_forms add column if not exists quotation_id uuid references public.quotations(id) on delete set null;
 
 -- The details request emailed is a client email like the quotation's.
-alter table public.client_emails drop constraint if exists client_emails_kind_check;
-alter table public.client_emails add constraint client_emails_kind_check
-  check (kind in ('quotation', 'offer', 'letter', 'details'));
 
 insert into public.app_settings (key, from_date, value)
 select 'quote_details_days', date '2023-08-14', 3
@@ -57680,9 +57403,6 @@ alter table public.campaigns add constraint campaigns_invoice_claimed_by_fkey
 alter table public.creator_email_templates drop constraint if exists creator_email_templates_updated_by_fkey;
 alter table public.creator_email_templates add constraint creator_email_templates_updated_by_fkey
   foreign key (updated_by) references public.team_members(id) on delete set null not valid;
-alter table public.creator_emails drop constraint if exists creator_emails_sent_by_fkey;
-alter table public.creator_emails add constraint creator_emails_sent_by_fkey
-  foreign key (sent_by) references public.team_members(id) on delete set null not valid;
 alter table public.creator_pay_requests drop constraint if exists creator_pay_requests_decided_by_fkey;
 alter table public.creator_pay_requests add constraint creator_pay_requests_decided_by_fkey
   foreign key (decided_by) references public.team_members(id) on delete set null not valid;
@@ -57731,12 +57451,6 @@ alter table public.sm_report_post_links add constraint sm_report_post_links_link
 alter table public.sm_report_post_links drop constraint if exists sm_report_post_links_unlinked_by_fkey;
 alter table public.sm_report_post_links add constraint sm_report_post_links_unlinked_by_fkey
   foreign key (unlinked_by) references public.team_members(id) on delete set null not valid;
-alter table public.system_emails drop constraint if exists system_emails_sent_by_fkey;
-alter table public.system_emails add constraint system_emails_sent_by_fkey
-  foreign key (sent_by) references public.team_members(id) on delete set null not valid;
-alter table public.team_emails drop constraint if exists team_emails_sent_by_fkey;
-alter table public.team_emails add constraint team_emails_sent_by_fkey
-  foreign key (sent_by) references public.team_members(id) on delete set null not valid;
 alter table public.team_invites drop constraint if exists team_invites_caller_id_fkey;
 alter table public.team_invites add constraint team_invites_caller_id_fkey
   foreign key (caller_id) references public.team_members(id) on delete cascade not valid;
@@ -57764,36 +57478,21 @@ alter table public.ops_month_invoices add constraint ops_month_invoices_client_i
 alter table public.sm_reports drop constraint if exists sm_reports_label_client_fkey;
 alter table public.sm_reports add constraint sm_reports_label_client_fkey
   foreign key (label_client) references public.clients(id) on delete set null not valid;
-alter table public.system_emails drop constraint if exists system_emails_client_id_fkey;
-alter table public.system_emails add constraint system_emails_client_id_fkey
-  foreign key (client_id) references public.clients(id) on delete set null not valid;
-alter table public.team_emails drop constraint if exists team_emails_client_id_fkey;
-alter table public.team_emails add constraint team_emails_client_id_fkey
-  foreign key (client_id) references public.clients(id) on delete set null not valid;
 alter table public.wa_outbox drop constraint if exists wa_outbox_client_id_fkey;
 alter table public.wa_outbox add constraint wa_outbox_client_id_fkey
   foreign key (client_id) references public.clients(id) on delete set null not valid;
-alter table public.creator_emails drop constraint if exists creator_emails_again_of_fkey;
-alter table public.creator_emails add constraint creator_emails_again_of_fkey
-  foreign key (again_of) references public.creator_emails(id) on delete set null not valid;
 alter table public.creator_pay_requests drop constraint if exists creator_pay_requests_prior_id_fkey;
 alter table public.creator_pay_requests add constraint creator_pay_requests_prior_id_fkey
   foreign key (prior_id) references public.creator_pay_requests(id) on delete set null not valid;
 alter table public.hiring_docs drop constraint if exists hiring_docs_replaces_fkey;
 alter table public.hiring_docs add constraint hiring_docs_replaces_fkey
   foreign key (replaces) references public.hiring_docs(id) on delete set null not valid;
-alter table public.system_emails drop constraint if exists system_emails_again_of_fkey;
-alter table public.system_emails add constraint system_emails_again_of_fkey
-  foreign key (again_of) references public.system_emails(id) on delete set null not valid;
 alter table public.ai_drafts drop constraint if exists ai_drafts_script_id_fkey;
 alter table public.ai_drafts add constraint ai_drafts_script_id_fkey
   foreign key (script_id) references public.video_scripts(id) on delete set null not valid;
 alter table public.ops_notifications drop constraint if exists ops_notifications_script_id_fkey;
 alter table public.ops_notifications add constraint ops_notifications_script_id_fkey
   foreign key (script_id) references public.video_scripts(id) on delete cascade not valid;
-alter table public.supplier_emails drop constraint if exists supplier_emails_document_id_fkey;
-alter table public.supplier_emails add constraint supplier_emails_document_id_fkey
-  foreign key (document_id) references public.documents(id) on delete set null not valid;
 alter table public.ops_recurring_made drop constraint if exists ops_recurring_made_source_task_id_fkey;
 alter table public.ops_recurring_made add constraint ops_recurring_made_source_task_id_fkey
   foreign key (source_task_id) references public.ops_tasks(id) on delete set null not valid;
@@ -57818,15 +57517,6 @@ alter table public.brand_analyses add constraint brand_analyses_press_id_fkey
 alter table public.client_entities drop constraint if exists client_entities_bill_contact_id_fkey;
 alter table public.client_entities add constraint client_entities_bill_contact_id_fkey
   foreign key (bill_contact_id) references public.client_contacts(id) on delete set null not valid;
-alter table public.creator_emails drop constraint if exists creator_emails_creator_id_fkey;
-alter table public.creator_emails add constraint creator_emails_creator_id_fkey
-  foreign key (creator_id) references public.creators(id) on delete set null not valid;
-alter table public.creator_emails drop constraint if exists creator_emails_request_id_fkey;
-alter table public.creator_emails add constraint creator_emails_request_id_fkey
-  foreign key (request_id) references public.creator_pay_requests(id) on delete set null not valid;
-alter table public.creator_emails drop constraint if exists creator_emails_option_id_fkey;
-alter table public.creator_emails add constraint creator_emails_option_id_fkey
-  foreign key (option_id) references public.campaign_options(id) on delete set null not valid;
 alter table public.ops_notifications drop constraint if exists ops_notifications_notice_id_fkey;
 alter table public.ops_notifications add constraint ops_notifications_notice_id_fkey
   foreign key (notice_id) references public.team_notices(id) on delete cascade not valid;
@@ -57842,15 +57532,6 @@ alter table public.quotations add constraint quotations_version_id_fkey
 alter table public.sm_report_post_links drop constraint if exists sm_report_post_links_post_id_fkey;
 alter table public.sm_report_post_links add constraint sm_report_post_links_post_id_fkey
   foreign key (post_id) references public.sm_report_posts(id) on delete cascade not valid;
-alter table public.system_emails drop constraint if exists system_emails_candidate_id_fkey;
-alter table public.system_emails add constraint system_emails_candidate_id_fkey
-  foreign key (candidate_id) references public.hiring_candidates(id) on delete set null not valid;
-alter table public.team_emails drop constraint if exists team_emails_supplier_id_fkey;
-alter table public.team_emails add constraint team_emails_supplier_id_fkey
-  foreign key (supplier_id) references public.suppliers(id) on delete set null not valid;
-alter table public.team_emails drop constraint if exists team_emails_template_id_fkey;
-alter table public.team_emails add constraint team_emails_template_id_fkey
-  foreign key (template_id) references public.email_templates(id) on delete set null not valid;
 alter table public.delete_requests drop constraint if exists delete_requests_kind_fkey;
 alter table public.delete_requests add constraint delete_requests_kind_fkey
   foreign key (kind) references public.delete_kinds(kind) on delete restrict not valid;
@@ -60964,18 +60645,6 @@ select public.functions_tidy();
 -- A queued email and a cancelled one are states of the email's own row, so
 -- every list that reads the row (the Email log, a record's Emails, a
 -- document's emailed line) reads them without a reader of its own.
-alter table public.supplier_emails drop constraint if exists supplier_emails_status_check;
-alter table public.supplier_emails add constraint supplier_emails_status_check
-  check (status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled'));
-alter table public.client_emails drop constraint if exists client_emails_status_check;
-alter table public.client_emails add constraint client_emails_status_check
-  check (status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled'));
-alter table public.team_emails drop constraint if exists team_emails_status_check;
-alter table public.team_emails add constraint team_emails_status_check
-  check (status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled'));
-alter table public.invoice_emails drop constraint if exists invoice_emails_status_check;
-alter table public.invoice_emails add constraint invoice_emails_status_check
-  check (status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled'));
 alter table public.feedback_requests drop constraint if exists feedback_requests_mail_status_check;
 alter table public.feedback_requests add constraint feedback_requests_mail_status_check
   check (mail_status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'cancelled'));
@@ -67123,9 +66792,6 @@ select 'linkedin', a.value, 'LinkedIn', public.agency('trading_name')
 on conflict (slug) do nothing;
 
 -- Supplier emails: Details request.
-alter table public.supplier_emails drop constraint if exists supplier_emails_purpose_check;
-alter table public.supplier_emails add constraint supplier_emails_purpose_check
-  check (purpose in ('approved', 'document', 'request'));
 
 -- The quotation's email, version 2: the steps to confirm it.
 insert into public.templates (key, kind, language, version, subject, body, status, effective_from, published_at)
@@ -67599,17 +67265,6 @@ insert into public.hiring_email_templates (kind, subject, body) values
    || E'If you have any questions, please email {contact}.\n\n{button}\n\n{sign-off}')
 on conflict (kind) do nothing;
 
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen')) not valid;
-  end if;
-end $$;
 
 /* The screening's two lines a candidate agrees to (the template store's
    kind `consent`): the call's consent, the health declaration's words
@@ -68951,18 +68606,6 @@ update public.hiring_email_templates
                    then replace(body, E'\n\n{sign-off}', E'\n\nReference: {reference}\n\n{sign-off}')
                    else body || E'\n\nReference: {reference}' end
  where position('Reference: {reference}' in body) = 0;
-
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired'));
-  end if;
-end $$;
 
 
 /* The candidate's request reference an email names (`{reference}`), for
@@ -71039,17 +70682,6 @@ select public.functions_tidy();
 -- before putting the kind check back without it.
 -- ===========================================================================
 
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code'));
-  end if;
-end $$;
 
 /* A code Supabase's own mail sent (EVERY SEND IN MESSAGES, 2026-12-01):
    filed as the account's sent time moves, in the same transaction, so a
@@ -73089,17 +72721,6 @@ begin
 end $$;
 
 /* A thank-you is filed in Messages without its address (no ghost sends). */
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code', 'xmas_thanks'));
-  end if;
-end $$;
 
 /* Messages' Email log reads a Christmas thank-you at Team View. */
 
@@ -73908,18 +73529,6 @@ grant execute on function public.pos_account_set(bigint, text) to authenticated;
 
 /* A payment's two emails are filed in Messages' Email log (no ghost
    sends), read there at Clients: Billing View on a client in scope. */
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code', 'xmas_thanks',
-                      'pos_link', 'pos_receipt'));
-  end if;
-end $$;
 
 -- END OF PAYMENTS AT /POS ----------------------------------------------------
 
@@ -74698,18 +74307,6 @@ revoke all on function public.doc_sign_code(text, jsonb) from public, anon, auth
 grant execute on function public.doc_sign_code(text, jsonb) to service_role;
 
 /* The two emails are filed in Messages' Email log (no ghost sends). */
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code', 'xmas_thanks',
-                      'pos_link', 'pos_receipt', 'doc_sign_request', 'doc_sign_copy'));
-  end if;
-end $$;
 
 
 grant execute on function public.activity_section(text) to authenticated;
@@ -74969,18 +74566,6 @@ grant execute on function public.team_mail_done(uuid, text, text) to service_rol
 
 /* The reminders are filed in Messages' Email log (no ghost sends), read
    there at Team View. */
-do $$
-begin
-  if to_regclass('public.system_emails') is not null then
-    alter table public.system_emails drop constraint if exists system_emails_kind_check;
-    alter table public.system_emails add constraint system_emails_kind_check
-      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
-                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
-                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code', 'xmas_thanks',
-                      'pos_link', 'pos_receipt', 'doc_sign_request', 'doc_sign_copy', 'team_digest', 'team_urgent'));
-  end if;
-end $$;
 
 do $$
 begin
@@ -94579,25 +94164,19 @@ comment on column public.bukku_links.contact_id is 'external: Bukku''s contact i
 comment on column public.bukku_links_gone.contact_id is 'external: Bukku''s contact id, stored once';
 comment on column public.campaigns.bukku_invoice_id is 'external: Bukku''s invoice id, stored once';
 comment on column public.client_ad_debtors.contact_id is 'external: Bukku''s contact id, stored once';
-comment on column public.client_emails.provider_id is 'external: the mail provider''s message id, stored once';
 comment on column public.client_touches.meet_event_id is 'external: Google Calendar''s event id, stored once';
 comment on column public.creator_bills.bill_id is 'external: Bukku''s bill id, stored once';
 comment on column public.creator_bills.contact_id is 'external: Bukku''s contact id, stored once';
-comment on column public.creator_emails.provider_id is 'external: the mail provider''s message id, stored once';
 comment on column public.creator_sheet_settings.spreadsheet_id is 'external: Google Sheets'' spreadsheet id, stored once';
 comment on column public.drive_assets.drive_id is 'external: Google Drive''s file id, stored once';
 comment on column public.hiring_interviews.meeting_event_id is 'external: Google Calendar''s event id, stored once';
-comment on column public.invoice_emails.provider_id is 'external: the mail provider''s message id, stored once';
 comment on column public.mail_queue.provider_id is 'external: the mail provider''s message id, stored once';
 comment on column public.ops_engagements.meeting_event_id is 'external: Google Calendar''s event id, stored once';
 comment on column public.pos_payments.hitpay_id is 'external: HitPay''s payment request id, stored once';
 comment on column public.pos_payments.invoice_doc_id is 'external: Bukku''s invoice id, stored once';
 comment on column public.quotation_invoices.bukku_id is 'external: Bukku''s document id, stored once';
 comment on column public.signin_last.session_id is 'external: the sign-in service''s session id, stored once';
-comment on column public.supplier_emails.provider_id is 'external: the mail provider''s message id, stored once';
-comment on column public.system_emails.provider_id is 'external: the mail provider''s message id, stored once';
 comment on column public.tax_codes.bukku_id is 'external: Bukku''s tax code id, stored once';
-comment on column public.team_emails.provider_id is 'external: the mail provider''s message id, stored once';
 comment on column public.voice_agents.agent_id is 'external: the voice provider''s agent id, stored once';
 comment on column public.voice_calls.conversation_id is 'external: the voice provider''s conversation id, stored once';
 comment on column public.wa_outbox.wa_id is 'external: WhatsApp''s message id, stored once';
@@ -94610,7 +94189,6 @@ comment on column public.clients.owner is 'derived: written from owner_id by own
 comment on column public.document_signing.sealed_by is 'history: the name as it was';
 comment on column public.document_signing.sent_by is 'history: the name as it was';
 comment on column public.hiring_screens.sent_by is 'history: the name as it was';
-comment on column public.invoice_emails.client_name is 'snapshot: the client as the email went out';
 comment on column public.ops_engagement_events.actor_email is 'history: the address as it was';
 comment on column public.ops_task_events.actor_email is 'history: the address as it was';
 comment on column public.perf_events.actor_email is 'history: the address as it was';
@@ -97049,9 +96627,6 @@ create trigger quote_sign_codes_void after update on public.quotations
 
 /* A document's signing email filed before its document id was kept: its
    id from the serial, where one document alone holds it. */
-update public.system_emails e set ref_id = (select d.id from public.documents d where d.serial = e.reference)
- where e.kind in ('doc_sign_request', 'doc_sign_copy') and e.ref_id is null and e.reference is not null
-   and (select count(*) from public.documents d where d.serial = e.reference) = 1;
 
 
 create or replace function public.doc_template_issue(p_template uuid, p_client uuid, p_values jsonb,
@@ -106293,8 +105868,6 @@ comment on column public.signing_steps.doc_id is 'history: the document a signin
 comment on column public.activity_log.ref is 'history: the record an entry names (by its action); the entry outlives the record';
 comment on column public.wa_outbox.ref_id is 'history: the record a message is about (by its purpose); the message outlives it';
 comment on column public.wa_outbox.to_id is 'history: the contact or colleague a message went to (by to_kind); the message outlives them';
-comment on column public.system_emails.ref_id is 'history: the record an email is about (by its kind); the email outlives it';
-comment on column public.client_emails.ref_id is 'history: the record an email is about (by its kind); the email outlives it';
 comment on column public.verify_checks.doc_id is 'history: the document a reference check read (by its kind); the check outlives it';
 comment on column public.verify_check_totals.doc_id is 'history: the document a count of checks names (by its kind); the count outlives it';
 comment on column public.agent_schedules.condition_ref is 'history: the record a scheduled act waits on (by its condition); the schedule outlives it';
@@ -108696,145 +108269,13 @@ alter table public.email_log enable row level security;
 revoke all on public.email_log from public, anon, authenticated;
 
 /* One old row, read as an email_log row. */
-create or replace function public.email_log_from(p_section text, r jsonb)
-returns public.email_log
-language sql
-immutable
-set search_path = public
-as $$
-  select jsonb_populate_record(null::public.email_log, r || jsonb_build_object(
-    'section', p_section,
-    'kind', case when p_section in ('supplier', 'creator', 'invoice') then r ->> 'purpose'
-                 when p_section = 'team' then r ->> 'audience' else r ->> 'kind' end,
-    'sent_by_id', r -> 'sent_by',
-    'extra', case p_section
-      when 'team' then (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(jsonb_build_object('attachment', r -> 'attachment', 'finance', r -> 'finance')) e where e.value <> 'null'::jsonb)
-      when 'invoice' then (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(jsonb_build_object('bukku_contact', r -> 'bukku_contact', 'client_name', r -> 'client_name', 'invoices', r -> 'invoices')) e where e.value <> 'null'::jsonb)
-      else '{}'::jsonb end));
-$$;
-revoke all on function public.email_log_from(text, jsonb) from public, anon, authenticated;
 
 /* An old log's insert, update or delete, copied into email_log. */
-create or replace function public.email_log_copy()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  e public.email_log;
-begin
-  if coalesce(current_setting('adspace.email_log_sync', true), '') = 'on' then return null; end if;
-  perform set_config('adspace.email_log_sync', 'on', true);
-  if tg_op = 'DELETE' then
-    delete from public.email_log l where l.id = old.id;
-  else
-    e := public.email_log_from(tg_argv[0], to_jsonb(new));
-    insert into public.email_log select e.*
-    on conflict (id) do update set
-      (section, kind, candidate_id, client_id, supplier_id, creator_id, contact_id, document_id, request_id,
-       option_id, template_id, ref_id, reference, to_email, to_name, cc_email, reply_to, subject, body, status,
-       provider_id, error, claimed_at, sent_at, delivered_at, opened_at, bounced_at, idem, again_of, sent_by_id,
-       extra, created_at) =
-      (excluded.section, excluded.kind, excluded.candidate_id, excluded.client_id, excluded.supplier_id,
-       excluded.creator_id, excluded.contact_id, excluded.document_id, excluded.request_id, excluded.option_id,
-       excluded.template_id, excluded.ref_id, excluded.reference, excluded.to_email, excluded.to_name,
-       excluded.cc_email, excluded.reply_to, excluded.subject, excluded.body, excluded.status,
-       excluded.provider_id, excluded.error, excluded.claimed_at, excluded.sent_at, excluded.delivered_at,
-       excluded.opened_at, excluded.bounced_at, excluded.idem, excluded.again_of, excluded.sent_by_id,
-       excluded.extra, excluded.created_at);
-  end if;
-  perform set_config('adspace.email_log_sync', '', true);
-  return null;
-end;
-$$;
-revoke all on function public.email_log_copy() from public, anon, authenticated;
 
 /* The backfill: every row, level with its source on a re-run. */
-do $el$
-declare
-  t text;
-begin
-  foreach t in array array['system', 'client', 'supplier', 'creator', 'team', 'invoice'] loop
-    execute format($q$
-      insert into public.email_log select (public.email_log_from(%L, to_jsonb(o))).* from public.%I o
-      on conflict (id) do update set
-        (section, kind, candidate_id, client_id, supplier_id, creator_id, contact_id, document_id, request_id,
-         option_id, template_id, ref_id, reference, to_email, to_name, cc_email, reply_to, subject, body, status,
-         provider_id, error, claimed_at, sent_at, delivered_at, opened_at, bounced_at, idem, again_of, sent_by_id,
-         extra, created_at) =
-        (excluded.section, excluded.kind, excluded.candidate_id, excluded.client_id, excluded.supplier_id,
-         excluded.creator_id, excluded.contact_id, excluded.document_id, excluded.request_id, excluded.option_id,
-         excluded.template_id, excluded.ref_id, excluded.reference, excluded.to_email, excluded.to_name,
-         excluded.cc_email, excluded.reply_to, excluded.subject, excluded.body, excluded.status,
-         excluded.provider_id, excluded.error, excluded.claimed_at, excluded.sent_at, excluded.delivered_at,
-         excluded.opened_at, excluded.bounced_at, excluded.idem, excluded.again_of, excluded.sent_by_id,
-         excluded.extra, excluded.created_at)$q$, t, t || '_emails');
-  end loop;
-  /* A row its source no longer holds goes (a re-run after a delete with no trigger). */
-  delete from public.email_log l where not exists (
-    select 1 from public.system_emails o where o.id = l.id and l.section = 'system' union all
-    select 1 from public.client_emails o where o.id = l.id and l.section = 'client' union all
-    select 1 from public.supplier_emails o where o.id = l.id and l.section = 'supplier' union all
-    select 1 from public.creator_emails o where o.id = l.id and l.section = 'creator' union all
-    select 1 from public.team_emails o where o.id = l.id and l.section = 'team' union all
-    select 1 from public.invoice_emails o where o.id = l.id and l.section = 'invoice');
-end $el$;
 
-drop trigger if exists system_emails_email_log on public.system_emails;
-create trigger system_emails_email_log after insert or update or delete on public.system_emails
-  for each row execute function public.email_log_copy('system');
-drop trigger if exists client_emails_email_log on public.client_emails;
-create trigger client_emails_email_log after insert or update or delete on public.client_emails
-  for each row execute function public.email_log_copy('client');
-drop trigger if exists supplier_emails_email_log on public.supplier_emails;
-create trigger supplier_emails_email_log after insert or update or delete on public.supplier_emails
-  for each row execute function public.email_log_copy('supplier');
-drop trigger if exists creator_emails_email_log on public.creator_emails;
-create trigger creator_emails_email_log after insert or update or delete on public.creator_emails
-  for each row execute function public.email_log_copy('creator');
-drop trigger if exists team_emails_email_log on public.team_emails;
-create trigger team_emails_email_log after insert or update or delete on public.team_emails
-  for each row execute function public.email_log_copy('team');
-drop trigger if exists invoice_emails_email_log on public.invoice_emails;
-create trigger invoice_emails_email_log after insert or update or delete on public.invoice_emails
-  for each row execute function public.email_log_copy('invoice');
 
 /* Each old table's shape, read back from email_log, column for column. */
-create or replace view public.email_log_system with (security_invoker = true) as
-  select l.id, l.kind, l.candidate_id, l.client_id, l.to_email, l.to_name, l.subject, l.body, l.reference,
-         l.sent_by_id as sent_by, l.status, l.provider_id, l.error, l.created_at, l.sent_at, l.delivered_at,
-         l.opened_at, l.bounced_at, l.ref_id, l.again_of
-    from public.email_log l where l.section = 'system';
-create or replace view public.email_log_client with (security_invoker = true) as
-  select l.id, l.client_id, l.kind, l.ref_id, l.reference, l.contact_id, l.to_email, l.cc_email, l.reply_to,
-         l.subject, l.body, l.sent_by_id as sent_by, l.created_at, l.status, l.provider_id, l.error, l.sent_at,
-         l.delivered_at, l.opened_at, l.bounced_at
-    from public.email_log l where l.section = 'client';
-create or replace view public.email_log_supplier with (security_invoker = true) as
-  select l.id, l.supplier_id, l.document_id, l.kind as purpose, l.to_email, l.cc_email, l.subject, l.body,
-         l.sent_by_id as sent_by, l.created_at, l.status, l.provider_id, l.error, l.sent_at, l.delivered_at,
-         l.opened_at, l.bounced_at
-    from public.email_log l where l.section = 'supplier';
-create or replace view public.email_log_creator with (security_invoker = true) as
-  select l.id, l.kind as purpose, l.creator_id, l.request_id, l.to_email, l.subject, l.body, l.created_at,
-         l.status, l.claimed_at, l.provider_id, l.error, l.sent_at, l.delivered_at, l.opened_at, l.bounced_at,
-         l.option_id, l.sent_by_id as sent_by, l.again_of
-    from public.email_log l where l.section = 'creator';
-create or replace view public.email_log_team with (security_invoker = true) as
-  select l.id, l.kind as audience, l.client_id, l.supplier_id, l.template_id, l.to_email, l.to_name, l.cc_email,
-         l.reply_to, l.subject, l.body, l.extra ->> 'attachment' as attachment, l.idem, l.sent_by_id as sent_by,
-         l.created_at, l.status, l.provider_id, l.error, l.sent_at, l.delivered_at, l.opened_at, l.bounced_at,
-         coalesce((l.extra ->> 'finance')::boolean, false) as finance
-    from public.email_log l where l.section = 'team';
-create or replace view public.email_log_invoice with (security_invoker = true) as
-  select l.id, l.client_id, (l.extra ->> 'bukku_contact')::bigint as bukku_contact, l.extra ->> 'client_name' as client_name,
-         l.extra -> 'invoices' as invoices, l.to_email, l.cc_email, l.subject, l.body, l.sent_by_id as sent_by,
-         l.created_at, l.status, l.provider_id, l.error, l.sent_at, l.delivered_at, l.opened_at, l.bounced_at,
-         l.kind as purpose
-    from public.email_log l where l.section = 'invoice';
-revoke all on public.email_log_system, public.email_log_client, public.email_log_supplier,
-  public.email_log_creator, public.email_log_team, public.email_log_invoice from public, anon, authenticated;
 
 -- END OF ONE EMAIL LOG ------------------------------------------------------
 
@@ -108891,49 +108332,11 @@ select public.functions_tidy();
 
 /* An old log's insert, update or delete, copied into email_log; not while
    email_log_back is writing that log. */
-revoke all on function public.email_log_copy() from public, anon, authenticated;
 
 /* An email_log row, written back into its old log in that log's shape (its
    section's view), only the columns that changed set. */
-create or replace function public.email_log_back()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_t   text;
-  v_old jsonb;
-  v_new jsonb;
-  v_set text;
-  v_col text;
-begin
-  if coalesce(current_setting('adspace.email_log_sync', true), '') = 'on' then return null; end if;
-  perform set_config('adspace.email_log_sync', 'on', true);
-  if tg_op = 'DELETE' or (tg_op = 'UPDATE' and old.section <> new.section) then
-    execute format('delete from public.%I o where o.id = $1', old.section || '_emails') using old.id;
-  end if;
-  if tg_op <> 'DELETE' then
-    v_t := new.section || '_emails';
-    execute format('select to_jsonb(v) from public.%I v where v.id = $1', 'email_log_' || new.section) into v_new using new.id;
-    execute format('select to_jsonb(o) from public.%I o where o.id = $1', v_t) into v_old using new.id;
-    if v_old is null then
-      select string_agg(quote_ident(k), ', ') into v_col from jsonb_object_keys(v_new) k;
-      execute format('insert into public.%I (%s) select %s from public.%I v where v.id = $1', v_t, v_col, v_col, 'email_log_' || new.section) using new.id;
-    else
-      select string_agg(format('%I = v.%I', k, k), ', ') into v_set from jsonb_object_keys(v_new) k where v_new -> k is distinct from v_old -> k;
-      execute format('update public.%I o set %s from public.%I v where v.id = $1 and o.id = $1', v_t, coalesce(v_set, 'id = o.id'), 'email_log_' || new.section) using new.id;
-    end if;
-  end if;
-  perform set_config('adspace.email_log_sync', '', true);
-  return null;
-end;
-$$;
-revoke all on function public.email_log_back() from public, anon, authenticated;
 
 drop trigger if exists email_log_back on public.email_log;
-create trigger email_log_back after insert or update or delete on public.email_log
-  for each row execute function public.email_log_back();
 
 /* hiring-mail files a send's outcome on email_log as the service role. */
 grant select, insert, update on public.email_log to service_role;
@@ -110848,10 +110251,6 @@ grant execute on function public.supplier_email_status(text, text, timestamptz) 
 /* The Activity record's notes and a quotation's sent stamp, on email_log by
    section (a delete's own trigger: a WHEN on a delete cannot name NEW), off
    the old logs. */
-drop trigger if exists client_emails_activity_client on public.client_emails;
-drop trigger if exists invoice_emails_activity_client on public.invoice_emails;
-drop trigger if exists creator_emails_activity_creator on public.creator_emails;
-drop trigger if exists client_emails_quotation_sent on public.client_emails;
 drop trigger if exists email_log_activity_client on public.email_log;
 create trigger email_log_activity_client after insert or update on public.email_log
   for each row when (new.section in ('client', 'invoice')) execute function public.activity_client_note();
@@ -110888,5 +110287,144 @@ begin
     'select public.creator_mail_kick() where exists (select 1 from public.email_log e where e.section = ''creator'' and e.status = ''queued'') ' ||
     'or exists (select 1 from public.creator_sheet_rows r where r.status = ''queued'' or (r.status = ''failed'' and r.tries < 5))');
 end $$;
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- OLD EMAIL LOGS DROPPED (audit 2, release 18, step 4 of 4; T11; approved
+-- for QR by the coordinator, 2026-12-11)
+-- ===========================================================================
+-- WHY: steps 1 to 3 made `email_log` the one email log, written and read by
+-- every function; the six old logs (`system_emails`, `client_emails`,
+-- `supplier_emails`, `creator_emails`, `team_emails`, `invoice_emails`) are
+-- read by nothing, kept level only by `email_log_back`.
+--
+-- WHAT IT CHANGES
+--   * Each old log's checks stand on `email_log`, one a section: its kinds,
+--     its statuses and the fields it held not null (an invoice email's
+--     contact, client and list; a team email's finance mark), added
+--     `not valid` and validated, so a kind or status the old log refused is
+--     still refused.
+--   * Dropped: `email_log_back` and its trigger, `email_log_copy` and the
+--     old logs' copy triggers, the six `email_log_{section}` views,
+--     `email_log_from`, and the six old logs.
+--   * Refuses, dropping nothing, while a function other than the copies
+--     names an old log or a view, a scheduled job names an old log, or an
+--     old log holds a row `email_log` does not.
+--
+-- ORDER: after 2026-12-11-email-log-readers.sql. No page or edge function
+-- reads an old log. An old tab meets nothing new. Safe to run twice.
+--
+-- BEFORE APPLYING: the coordinator keeps the rows, e.g.
+--   select json_build_object('system', (select json_agg(t) from public.system_emails t),
+--     'client', (select json_agg(t) from public.client_emails t),
+--     'supplier', (select json_agg(t) from public.supplier_emails t),
+--     'creator', (select json_agg(t) from public.creator_emails t),
+--     'team', (select json_agg(t) from public.team_emails t),
+--     'invoice', (select json_agg(t) from public.invoice_emails t));
+--
+-- ROLLBACK: drop the six `email_log_*_check` constraints; recreate the six
+-- tables from their create blocks in schema.sql at the step 3 merge (with
+-- their later alters), rerun 2026-12-11-one-email-log.sql (views, copies,
+-- backfill from email_log is not needed: insert the rows kept above), then
+-- the email_log_back half of 2026-12-11-email-log-writers.sql. Nothing reads
+-- the old logs, so no function changes.
+-- ===========================================================================
+
+-- OLD EMAIL LOGS DROPPED -----------------------------------------------------
+
+do $$
+declare
+  t text;
+  n bigint;
+  v text;
+begin
+  select string_agg(p.proname, ' ') into v from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+   where s.nspname = 'public' and p.proname not in ('email_log_back', 'email_log_copy', 'email_log_from')
+     and p.prosrc ~* '(public\.(system|client|supplier|creator|team|invoice)_emails|email_log_(system|client|supplier|creator|team|invoice))\M';
+  if v is not null then raise exception 'still reading an old email log: % (run 2026-12-11-email-log-readers.sql first)', v; end if;
+  if to_regclass('cron.job') is not null then
+    execute $q$select string_agg(j.jobname, ' ') from cron.job j
+      where j.command ~* 'public\.(system|client|supplier|creator|team|invoice)_emails\M'$q$ into v;
+    if v is not null then raise exception 'a scheduled job still reads an old email log: % (run 2026-12-11-email-log-readers.sql first)', v; end if;
+  end if;
+  foreach t in array array['system', 'client', 'supplier', 'creator', 'team', 'invoice'] loop
+    if to_regclass('public.' || t || '_emails') is not null then
+      execute format('select count(*) from public.%I o where not exists (select 1 from public.email_log l where l.id = o.id and l.section = %L)',
+                     t || '_emails', t) into n;
+      if n > 0 then raise exception '% rows of %_emails are not in email_log', n, t; end if;
+    end if;
+  end loop;
+end $$;
+
+/* Each old log's checks, kept on email_log by section (one check a
+   section: its kinds, its statuses, and the fields it held not null). */
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'email_log_system_check') then
+    alter table public.email_log add constraint email_log_system_check check (section <> 'system' or (
+      kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc', 'hiring_code', 'invite_team',
+               'invite_client', 'hiring_held', 'hiring_moved', 'hiring_confirmed', 'hiring_cancelled', 'hiring_expired',
+               'hiring_rescheduled', 'hiring_missed', 'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired',
+               'auth_code', 'xmas_thanks', 'pos_link', 'pos_receipt', 'doc_sign_request', 'doc_sign_copy', 'team_digest',
+               'team_urgent'))) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'email_log_client_check') then
+    alter table public.email_log add constraint email_log_client_check check (section <> 'client' or (
+      kind in ('quotation', 'offer', 'letter', 'details')
+      and status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled')
+      and ref_id is not null and reference is not null and body is not null)) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'email_log_supplier_check') then
+    alter table public.email_log add constraint email_log_supplier_check check (section <> 'supplier' or (
+      kind in ('approved', 'document', 'request')
+      and status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled')
+      and body is not null)) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'email_log_creator_check') then
+    alter table public.email_log add constraint email_log_creator_check check (section <> 'creator' or (
+      kind in ('received', 'review', 'approved', 'changed', 'request', 'posted', 'paid')
+      and status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained')
+      and body is not null)) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'email_log_team_check') then
+    alter table public.email_log add constraint email_log_team_check check (section <> 'team' or (
+      kind in ('client', 'supplier', 'other')
+      and status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled')
+      and body is not null and jsonb_typeof(extra -> 'finance') = 'boolean')) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'email_log_invoice_check') then
+    alter table public.email_log add constraint email_log_invoice_check check (section <> 'invoice' or (
+      kind in ('reminder', 'invoice')
+      and status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled')
+      and body is not null and jsonb_typeof(extra -> 'bukku_contact') = 'number' and jsonb_typeof(extra -> 'client_name') = 'string'
+      and jsonb_typeof(extra -> 'invoices') = 'array')) not valid;
+  end if;
+end $$;
+alter table public.email_log validate constraint email_log_system_check;
+alter table public.email_log validate constraint email_log_client_check;
+alter table public.email_log validate constraint email_log_supplier_check;
+alter table public.email_log validate constraint email_log_creator_check;
+alter table public.email_log validate constraint email_log_team_check;
+alter table public.email_log validate constraint email_log_invoice_check;
+
+/* The copies, the views and the old logs. */
+drop trigger if exists email_log_back on public.email_log;
+drop function if exists public.email_log_back();
+drop view if exists public.email_log_system;
+drop view if exists public.email_log_client;
+drop view if exists public.email_log_supplier;
+drop view if exists public.email_log_creator;
+drop view if exists public.email_log_team;
+drop view if exists public.email_log_invoice;
+drop table if exists public.system_emails;
+drop table if exists public.client_emails;
+drop table if exists public.supplier_emails;
+drop table if exists public.creator_emails;
+drop table if exists public.team_emails;
+drop table if exists public.invoice_emails;
+drop function if exists public.email_log_copy();
+drop function if exists public.email_log_from(text, jsonb);
+
+-- END OF OLD EMAIL LOGS DROPPED ----------------------------------------------
 
 select public.functions_tidy();
