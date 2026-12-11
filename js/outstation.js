@@ -547,6 +547,8 @@
     var can = mayRemove(trip, x);
     var facts = [['Taken', C.date(p.taken_at) + ', ' + C.clock(p.taken_at)],
       ['Accuracy', p.accuracy_m != null ? Math.round(Number(p.accuracy_m)) + ' m' : 'Not available']]
+      .concat(p.lat != null ? [['Coordinates', coords(p.lat, p.lng)]] : [])
+      .concat(trip.ref ? [['Trip number', trip.ref]] : [])
       .concat(s.address ? [['Address', s.address + (zoneSaid(s) ? '' : ' · ' + ZONE[s.zone])]] : [])
       .concat(p.removed_at ? [['Removed', (p.removed_by || 'Former colleague') + ' · ' + C.date(p.removed_at) + ', ' + C.clock(p.removed_at)]] : []);
     viewer.innerHTML = '<div class="sheet-card formsheet ost-viewer" role="dialog" aria-modal="true" aria-labelledby="ostPhotoH" data-narrow="560">' +
@@ -556,6 +558,9 @@
         '<button class="iconbtn" type="button" data-a="x" aria-label="Close">' + X + '</button></div>' +
       '<div class="sheet-body">' +
         '<div class="ost-view' + (p.removed_at ? ' is-removed' : '') + '" id="ostPhotoBox"><span class="pageload-spin ost-view-spin" role="status" aria-label="Loading"></span></div>' +
+        /* A photo from before the stamp reads its details under it instead. */
+        (stamped(p) ? '' : '<p class="ost-view-cap">' + esc([C.date(p.taken_at) + ', ' + C.clock(p.taken_at), spotWords(p.lat, p.lng, p.accuracy_m)].filter(Boolean).join(' · ')) +
+          '<br>' + esc([placeName(s), trip.ref || ''].filter(Boolean).join(' · ')) + '</p>') +
         '<dl class="ovfacts ost-view-facts">' + facts.map(function (f) { return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>' +
         '<p class="msg" id="ostPhotoMsg" role="status"></p>' +
       '</div></div>';
@@ -682,7 +687,7 @@
       st.pending.push(wait);
       paint();
       quickSpot().then(function (spot) {
-        return addPhoto(trip.id, stop.id, { file: f, at: new Date().toISOString(), spot: spot });
+        return addPhoto(trip, stop, { file: f, at: new Date().toISOString(), spot: spot });
       }).then(function (t) {
         done(); keep(t); st.msg = { text: 'Photo added.', tone: 'ok' }; paint(); st.msg = null;
       }).catch(function (e) {
@@ -825,23 +830,124 @@
   }
 
   /* ---- Photos ----------------------------------------------------------- */
-  function shrink(file) {
-    return new Promise(function (ok, no) {
-      var img = new Image(), url = URL.createObjectURL(file);
-      img.onload = function () {
-        var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        c.toBlob(function (b) { if (b) ok(b); else no(new Error('The photo could not be read. Take it again.')); }, 'image/jpeg', 0.82);
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); no(new Error('The photo could not be read. Take it again.')); };
-      img.src = url;
+  /* The stamp (OUTSTATION PHOTO STAMP, 2026-12-11; QR chose the band): the
+     photo's time, its coordinates and accuracy, the client and venue and
+     the trip number burned into the foot of the picture on a dark fade, the
+     agency's wordmark small at the top right, drawn in the one 1600px step.
+     A burned picture, not a screen: its white words and fade are the
+     photo's, never a theme's. Sizes are in units of the long side / 1600. */
+  var STAMP = { ink: '#fff', fade: 'rgba(0,0,0,', text: 34, line: 44, side: 44, top: 90, foot: 34, gap: 24,
+    mark: { w: 220, top: 36, right: 40, alpha: 0.6, blur: 6, shadow: 'rgba(0,0,0,.35)' } };
+  /* Photos taken before the stamp shipped carry none; the sheet captions
+     them. The day it shipped, Malaysia's midnight: the last photo before it
+     was taken on 9 Dec 2026. */
+  var STAMP_FROM = Date.parse('2026-12-11T00:00:00+08:00');
+  function stamped(p) { return Date.parse(p.taken_at) >= STAMP_FROM; }
+  function coords(lat, lng) {
+    if (lat == null || lng == null) return '';
+    lat = Number(lat); lng = Number(lng);
+    /* Each half held whole (a no-break space), so a narrow column breaks
+       after the comma, never before a lone N or E. */
+    return Math.abs(lat).toFixed(5) + '° ' + (lat < 0 ? 'S' : 'N') + ', ' + Math.abs(lng).toFixed(5) + '° ' + (lng < 0 ? 'W' : 'E');
+  }
+  function spotWords(lat, lng, acc) {
+    var c = coords(lat, lng);
+    return c ? c + (acc == null ? '' : ' · ±' + Math.round(Number(acc)) + ' m') : '';
+  }
+  /* The wordmark, white, read once a page from the agency profile's address:
+     fetched as a file (CORS, never the cache the bar's own copy filled), so
+     the canvas is never tainted; none, and the photo is stamped without it. */
+  var markOnce = null;
+  function wordmark() {
+    if (markOnce) return markOnce;
+    var url = (window.ADSPACE_CONFIG || {}).brandLogo;
+    if (!url || !window.fetch) return Promise.resolve(null);
+    markOnce = fetch(url, { mode: 'cors', cache: 'no-store', credentials: 'omit' }).then(function (r) {
+      if (!r.ok) throw new Error('mark');
+      return r.blob();
+    }).then(function (b) {
+      return new Promise(function (ok, no) {
+        var im = new Image(), u = URL.createObjectURL(b);
+        im.onload = function () {
+          var c = document.createElement('canvas');
+          c.width = im.naturalWidth; c.height = im.naturalHeight;
+          var x = c.getContext('2d');
+          x.drawImage(im, 0, 0);
+          x.globalCompositeOperation = 'source-in';
+          x.fillStyle = STAMP.ink; x.fillRect(0, 0, c.width, c.height);
+          URL.revokeObjectURL(u); ok(c);
+        };
+        im.onerror = function () { URL.revokeObjectURL(u); no(new Error('mark')); };
+        im.src = u;
+      });
+    }).catch(function () { markOnce = null; return null; });
+    return markOnce;
+  }
+  /* The mark is waited for four seconds at most: a photo is never held for it. */
+  function wordmarkSoon() {
+    return Promise.race([wordmark(), new Promise(function (ok) { setTimeout(function () { ok(null); }, 4000); })]);
+  }
+  function fit(x, s, w) {
+    if (!s || x.measureText(s).width <= w) return s;
+    while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1);
+    return s + '…';
+  }
+  function drawStamp(c, st, mark) {
+    var x = c.getContext('2d'), u = Math.max(c.width, c.height) / 1600;
+    var family = getComputedStyle(document.body).fontFamily;
+    var bold = '600 ' + Math.round(STAMP.text * u) + 'px ' + family, plain = '500 ' + Math.round(STAMP.text * u) + 'px ' + family;
+    var side = STAMP.side * u, room = c.width - 2 * side, gap = STAMP.gap * u;
+    var rows = [[{ t: st.when, f: bold }, { t: st.ref, f: plain }], [{ t: st.place, f: plain }, { t: st.spot, f: plain }]];
+    var wide = c.width >= c.height && rows.every(function (r) {
+      x.font = r[0].f; var a = x.measureText(r[0].t || '').width;
+      x.font = r[1].f; return a + gap + x.measureText(r[1].t || '').width <= room;
+    });
+    /* Two rows on a landscape photo; one fact a line on a portrait one. */
+    var lines = wide ? rows : [rows[0][0], rows[0][1], rows[1][0], rows[1][1]].filter(function (o) { return o.t; }).map(function (o) { return [o]; });
+    var lh = STAMP.line * u, h = STAMP.top * u + lines.length * lh + STAMP.foot * u;
+    var g = x.createLinearGradient(0, c.height, 0, c.height - h);
+    g.addColorStop(0, STAMP.fade + '.62)'); g.addColorStop(0.6, STAMP.fade + '.38)'); g.addColorStop(1, STAMP.fade + '0)');
+    x.fillStyle = g; x.fillRect(0, c.height - h, c.width, h);
+    x.fillStyle = STAMP.ink; x.textBaseline = 'alphabetic';
+    lines.forEach(function (r, i) {
+      var y = c.height - STAMP.foot * u - (lines.length - 1 - i) * lh - lh * 0.22;
+      x.font = r[0].f; x.textAlign = 'left'; x.fillText(fit(x, r[0].t || '', room), side, y);
+      if (r[1] && r[1].t) { x.font = r[1].f; x.textAlign = 'right'; x.fillText(r[1].t, c.width - side, y); }
+    });
+    if (mark) {
+      var mw = STAMP.mark.w * u, mh = mw * mark.height / mark.width;
+      x.save();
+      x.globalAlpha = STAMP.mark.alpha; x.shadowColor = STAMP.mark.shadow; x.shadowBlur = STAMP.mark.blur * u;
+      x.drawImage(mark, c.width - STAMP.mark.right * u - mw, STAMP.mark.top * u, mw, mh);
+      x.restore();
+    }
+  }
+  function shrink(file, st) {
+    return (st ? wordmarkSoon() : Promise.resolve(null)).then(function (mark) {
+      return new Promise(function (ok, no) {
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onload = function () {
+          var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          if (st) drawStamp(c, st, mark);
+          c.toBlob(function (b) { if (b) ok(b); else no(new Error('The photo could not be read. Take it again.')); }, 'image/jpeg', 0.82);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); no(new Error('The photo could not be read. Take it again.')); };
+        img.src = url;
+      });
     });
   }
-  function addPhoto(tripId, stopId, p) {
-    var cfg = window.ADSPACE_CONFIG || {};
-    return shrink(p.file).then(function (blob) {
+  /* What a photo's stamp reads: its own time and reading, its stop's place
+     and its trip's number. */
+  function stampOf(trip, stop, p) {
+    var s = p.spot || {};
+    return { when: C.date(p.at) + ', ' + C.clock(p.at), ref: trip.ref || '', place: placeName(stop), spot: spotWords(s.lat, s.lng, s.acc) };
+  }
+  function addPhoto(trip, stop, p) {
+    var cfg = window.ADSPACE_CONFIG || {}, tripId = trip.id, stopId = stop.id;
+    return shrink(p.file, stampOf(trip, stop, p)).then(function (blob) {
       return db.functions.invoke((cfg.s3 && cfg.s3.functionName) || 'sign-upload', {
         body: { purpose: 'outstation', tripId: tripId, ext: 'jpg', size: blob.size }
       }).then(function (r) {
@@ -1042,7 +1148,7 @@
       var chain = Promise.resolve(t), failed = 0;
       shots.forEach(function (p) {
         chain = chain.then(function (cur) {
-          return addPhoto(t.id, stop.id, p).catch(function () { failed++; return cur; });
+          return addPhoto(t, stop, p).catch(function () { failed++; return cur; });
         });
       });
       return chain.then(function (cur) {
@@ -1325,5 +1431,5 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  window.ADspaceOutstation = { draw: draw, urlPart: urlPart };
+  window.ADspaceOutstation = { draw: draw, urlPart: urlPart, stamp: drawStamp };
 })();
