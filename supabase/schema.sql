@@ -109049,7 +109049,6 @@ end $$;
 revoke all on function public.creator_mail_job(text, uuid) from public, anon, authenticated;
 
 
-
 create or replace function public.quote_details_mail_begin(p_id uuid)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
