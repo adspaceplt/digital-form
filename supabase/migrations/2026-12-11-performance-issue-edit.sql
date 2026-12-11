@@ -212,6 +212,7 @@ declare v_err text; v_me public.team_members; v_b public.perf_breaches; v_st tex
 begin
   v_err := public.perf_check(p_token, 'manage');
   if v_err is not null then return jsonb_build_object('error', v_err); end if;
+  if not public.allowed('team.performance', 'manage') then return jsonb_build_object('error', 'denied'); end if;
   v_me := public.ops_me();
   select * into v_b from public.perf_breaches where id = p_breach for update;
   if v_b.id is null then return jsonb_build_object('error', 'not-found'); end if;
