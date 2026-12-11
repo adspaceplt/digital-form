@@ -109048,26 +109048,6 @@ begin
 end $$;
 revoke all on function public.creator_mail_job(text, uuid) from public, anon, authenticated;
 
-create or replace function public.creator_mail_claim(p_n int default 5)
-returns setof public.creator_emails
-language plpgsql volatile security definer set search_path = public as $$
-begin
-  /* Automatic emails off: an email queued before the switch moved is kept
-     as Not sent, never sent later; one a colleague sent again by hand goes
-     (SEND AGAIN, 2026-11-18). */
-  if not public.auto_send_on('email') then
-    update public.email_log x set status = 'failed', error = 'off: Automatic emails are off.'
-     where x.section = 'creator' and x.status = 'queued' and x.sent_by_id is null;
-  end if;
-  return query
-  update public.email_log x set status = 'sending', claimed_at = now()
-   where x.section = 'creator' and x.id in (select y.id from public.email_log y where y.section = 'creator' and y.status = 'queued'
-                   order by y.created_at limit least(greatest(coalesce(p_n, 5), 1), 10) for update skip locked)
-  returning x.id, x.kind, x.creator_id, x.request_id, x.to_email, x.subject, x.body, x.created_at, x.status, x.claimed_at,
-    x.provider_id, x.error, x.sent_at, x.delivered_at, x.opened_at, x.bounced_at, x.option_id, x.sent_by_id, x.again_of;
-end $$;
-revoke all on function public.creator_mail_claim(int) from public, anon, authenticated;
-grant execute on function public.creator_mail_claim(int) to service_role;
 
 
 create or replace function public.quote_details_mail_begin(p_id uuid)
@@ -109449,7 +109429,8 @@ select public.functions_tidy();
 --   * The Activity record's client and creator notes and a quotation's sent
 --     stamp fire on `email_log` (by section) and no longer on the old logs.
 --   * `mail_queue.email_log_id`: the queue's email, keyed to `email_log`
---     (generated from `log_id`, a feedback request's left out).
+--     (generated from `log_id`, a feedback request's left out; every live
+--     row's email stands, so the key is checked as it is added).
 --   * An index on an invoice email's Bukku contact.
 --   * The creator emails' drain (`creator-mail-drain`, pg_cron) wakes on a
 --     creator email queued in `email_log`.
@@ -110893,18 +110874,8 @@ create trigger email_log_quotation_sent after insert or update of status on publ
    A generated column cannot be set null, so a delete is refused while the
    queue names the email (nothing deletes an email). */
 alter table public.mail_queue add column if not exists email_log_id uuid
-  generated always as (case when source <> 'feedback' then log_id end) stored;
+  generated always as (case when source <> 'feedback' then log_id end) stored references public.email_log (id);
 comment on column public.mail_queue.email_log_id is 'derived: log_id when the queued email is in email_log (every source but feedback)';
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'mail_queue_email_log_id_fkey') then
-    alter table public.mail_queue add constraint mail_queue_email_log_id_fkey
-      foreign key (email_log_id) references public.email_log (id) not valid;
-  end if;
-  if not exists (select 1 from public.mail_queue q where q.email_log_id is not null
-                   and not exists (select 1 from public.email_log l where l.id = q.email_log_id)) then
-    alter table public.mail_queue validate constraint mail_queue_email_log_id_fkey;
-  end if;
-end $$;
 
 /* The creator emails' drain, woken by a creator email queued in email_log. */
 do $$

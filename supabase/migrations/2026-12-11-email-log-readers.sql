@@ -26,7 +26,8 @@
 --   * The Activity record's client and creator notes and a quotation's sent
 --     stamp fire on `email_log` (by section) and no longer on the old logs.
 --   * `mail_queue.email_log_id`: the queue's email, keyed to `email_log`
---     (generated from `log_id`, a feedback request's left out).
+--     (generated from `log_id`, a feedback request's left out; every live
+--     row's email stands, so the key is checked as it is added).
 --   * An index on an invoice email's Bukku contact.
 --   * The creator emails' drain (`creator-mail-drain`, pg_cron) wakes on a
 --     creator email queued in `email_log`.
@@ -1498,18 +1499,8 @@ create trigger email_log_quotation_sent after insert or update of status on publ
    A generated column cannot be set null, so a delete is refused while the
    queue names the email (nothing deletes an email). */
 alter table public.mail_queue add column if not exists email_log_id uuid
-  generated always as (case when source <> 'feedback' then log_id end) stored;
+  generated always as (case when source <> 'feedback' then log_id end) stored references public.email_log (id);
 comment on column public.mail_queue.email_log_id is 'derived: log_id when the queued email is in email_log (every source but feedback)';
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'mail_queue_email_log_id_fkey') then
-    alter table public.mail_queue add constraint mail_queue_email_log_id_fkey
-      foreign key (email_log_id) references public.email_log (id) not valid;
-  end if;
-  if not exists (select 1 from public.mail_queue q where q.email_log_id is not null
-                   and not exists (select 1 from public.email_log l where l.id = q.email_log_id)) then
-    alter table public.mail_queue validate constraint mail_queue_email_log_id_fkey;
-  end if;
-end $$;
 
 /* The creator emails' drain, woken by a creator email queued in email_log. */
 do $$
