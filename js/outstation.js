@@ -846,11 +846,13 @@
   function coords(lat, lng) {
     if (lat == null || lng == null) return '';
     lat = Number(lat); lng = Number(lng);
-    return Math.abs(lat).toFixed(5) + '° ' + (lat < 0 ? 'S' : 'N') + ', ' + Math.abs(lng).toFixed(5) + '° ' + (lng < 0 ? 'W' : 'E');
+    /* Each half held whole (a no-break space), so a narrow column breaks
+       after the comma, never before a lone N or E. */
+    return Math.abs(lat).toFixed(5) + '° ' + (lat < 0 ? 'S' : 'N') + ', ' + Math.abs(lng).toFixed(5) + '° ' + (lng < 0 ? 'W' : 'E');
   }
   function spotWords(lat, lng, acc) {
     var c = coords(lat, lng);
-    return c ? c + (acc == null ? '' : ' · ±' + Math.round(Number(acc)) + ' m') : '';
+    return c ? c + (acc == null ? '' : ' · ±' + Math.round(Number(acc)) + ' m') : '';
   }
   /* The wordmark, white, read once a page from the agency profile's address:
      fetched as a file (CORS, never the cache the bar's own copy filled), so
