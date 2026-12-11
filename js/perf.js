@@ -254,6 +254,7 @@
     'bad-severity': 'Choose a lower level than the issue has now.',
     'what-needed': 'Enter a description.',
     'withdrawn': 'This issue has been withdrawn. Restore it to edit it.',
+    'issue-not-found': 'This issue no longer exists. Refresh the page.',
     'reason-needed': 'Enter a reason.',
     'cannot-return': 'Only a shared month with no query can go back to draft.',
     'open-dispute': 'Answer the query first.',
@@ -271,6 +272,8 @@
     'not-reviewed': 'That month is not open to rate.',
     'not-found': 'This review no longer exists. Refresh the page.'
   };
+  /* An issue's own refusal names the issue, never the review. */
+  function issueErr(d) { return d && d.error === 'not-found' ? { error: 'issue-not-found' } : d; }
   function said(d) {
     if (!d || !d.error) return '';
     if (d.error === 'db') {
@@ -1536,6 +1539,8 @@
                 repeated: yes, late: yes };
     return ': ' + ch.map(function (c) {
       var name = ISSUE_FIELD[c.key] || c.key, f = fmt[c.key];
+      /* A level names itself (Level 2 · Moderate). */
+      if (c.key === 'severity') return f(c.from) + ' → ' + f(c.to);
       return f ? name + ' ' + f(c.from) + ' → ' + f(c.to) : name;
     }).join(', ');
   }
@@ -2040,7 +2045,7 @@
       b.addEventListener('click', function () {
         shutBreachMenus();
         call('perf_breach_restore', { p_token: token, p_breach: b.getAttribute('data-brestore') }, function (d) {
-          if (d.error) { msg('pvMsg', said(d), 'err'); return; }
+          if (d.error) { msg('pvMsg', said(issueErr(d)), 'err'); return; }
           st.editing = null; sheetDirty = true;
           reread(function () { msg('pvMsg', 'Restored. ' + num(d.deduction) + ' this month.', 'ok'); });
         });
@@ -2082,8 +2087,9 @@
         if (!pay.client_id) pay.client_id = null;
         call('perf_breach_edit', { p_token: token, p_breach: editing, p_payload: pay, p_rev: Number(was.rev) || 0 }, function (d) {
           if (d.error) {
+            d = issueErr(d);
             msg('pvMsg', said(d), 'err');
-            if (d.error === 'stale' || d.error === 'withdrawn' || d.error === 'not-found') { st.editing = null; reread(function () { msg('pvMsg', said(d), 'err'); }); }
+            if (d.error === 'stale' || d.error === 'withdrawn' || d.error === 'issue-not-found') { st.editing = null; reread(function () { msg('pvMsg', said(d), 'err'); }); }
             return;
           }
           st.editing = null; sheetDirty = !d.unchanged || sheetDirty;
