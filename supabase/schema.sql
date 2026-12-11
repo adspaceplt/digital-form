@@ -108336,8 +108336,6 @@ select public.functions_tidy();
 /* An email_log row, written back into its old log in that log's shape (its
    section's view), only the columns that changed set. */
 
-drop trigger if exists email_log_back on public.email_log;
-
 /* hiring-mail files a send's outcome on email_log as the service role. */
 grant select, insert, update on public.email_log to service_role;
 
@@ -110390,14 +110388,14 @@ do $$ begin
     alter table public.email_log add constraint email_log_team_check check (section <> 'team' or (
       kind in ('client', 'supplier', 'other')
       and status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled')
-      and body is not null and jsonb_typeof(extra -> 'finance') = 'boolean')) not valid;
+      and body is not null and jsonb_typeof(extra -> 'finance') is not distinct from 'boolean')) not valid;
   end if;
   if not exists (select 1 from pg_constraint where conname = 'email_log_invoice_check') then
     alter table public.email_log add constraint email_log_invoice_check check (section <> 'invoice' or (
       kind in ('reminder', 'invoice')
       and status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'delivered', 'opened', 'bounced', 'complained', 'cancelled')
-      and body is not null and jsonb_typeof(extra -> 'bukku_contact') = 'number' and jsonb_typeof(extra -> 'client_name') = 'string'
-      and jsonb_typeof(extra -> 'invoices') = 'array')) not valid;
+      and body is not null and jsonb_typeof(extra -> 'bukku_contact') is not distinct from 'number' and jsonb_typeof(extra -> 'client_name') is not distinct from 'string'
+      and jsonb_typeof(extra -> 'invoices') is not distinct from 'array')) not valid;
   end if;
 end $$;
 alter table public.email_log validate constraint email_log_system_check;
