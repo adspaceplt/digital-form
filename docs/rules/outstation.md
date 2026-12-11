@@ -97,6 +97,17 @@ Form"; claims are release 2. One place per fact, as CLAUDE.md §0.
   `private/outstation/{trip}/` (sign-upload `outstation`, asked of
   `outstation_photo_may`; read back through sign-download `outstation`,
   asked of `outstation_photo_key`). Ten a stop, twenty stops a trip.
+- The stamp (OUTSTATION PHOTO STAMP, 2026-12-11; QR chose the band): each
+  photo is drawn down with its time (Malaysia's clock), its coordinates and
+  accuracy, its stop's place (the client and venue, else the venue) and the
+  trip number burned into a band at its foot on a dark fade, and the
+  agency's wordmark (`brandLogo`) white and small at its top right
+  (`drawStamp`); never the address. The wordmark is fetched as a CORS file,
+  never an `<img>` (the bar's cached copy would taint the canvas); none in
+  four seconds, and the photo is stamped and saved without it. Only the
+  stamped file is kept. A photo taken before the stamp (`STAMP_FROM`, 11 Dec
+  2026) reads the same details as a caption under it in the sheet; the
+  sheet's facts add Location and Trip.
 - The next stop and check-out wait for a photo at the stop in hand
   (`no-photo`).
 - A client stop, once left, files a visit on the client's Calls and visits
