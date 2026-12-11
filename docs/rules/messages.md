@@ -39,8 +39,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   keyed column, `sent_by_id`, a section's own fields in `extra`; RLS on, no
   policy, no grant), its id the old log row's (ONE EMAIL LOG, release 18).
   Every function and hiring-mail write it, `section` named in each where
-  (step 2). Until step 4 the six old logs stay real tables, what every
-  reader reads, kept level by `email_log_back` (the row written back through
+  (step 2), and every function reads it (step 3: `purpose` and `audience`
+  read as `kind`, `sent_by` as `sent_by_id`, a section's own fields from
+  `extra`; `creator_mail_claim` answers creator-mail's names; the Activity
+  notes and a quotation's sent stamp fire on it by section; the `creator-mail-drain` job wakes on it;
+  `mail_queue.email_log_id` keys the queue to it, a feedback row's null;
+  `tests/emaillogreadersql.js`). Until step 4 the six old logs stay real
+  tables, read by nothing, kept level by `email_log_back` (the row written back through
   `email_log_{section}`, its shape column for column, only the columns that
   changed set, so the old logs' own triggers see what they saw); a write
   still naming an old log is copied the other way (`email_log_copy`), one
