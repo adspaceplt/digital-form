@@ -76,7 +76,7 @@ begin
     select jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'ref_id', e.ref_id, 'reference', e.reference,
              'to', e.to_email, 'cc', e.cc_email, 'subject', e.subject, 'status', e.status, 'created_at', e.created_at,
              'delivered_at', e.delivered_at, 'opened_at', e.opened_at, 'bounced_at', e.bounced_at, 'by', m.name)
-             order by e.created_at desc)
+             order by e.created_at desc, e.id)
       from public.email_log e
       left join public.team_members m on m.id = e.sent_by_id
      where e.section = 'client' and e.client_id = p_client and public.client_email_may(e.kind, 'view')), '[]'::jsonb));
@@ -96,7 +96,7 @@ begin
   end if;
   v_all := public.client_scope_free('view');
   return jsonb_build_object('ok', true, 'rows', coalesce((
-    select jsonb_agg(r order by (r->>'at') desc) from (
+    select jsonb_agg(r order by (r->>'at') desc, r->>'id') from (
       select jsonb_build_object('id', e.id, 'contact', (e.extra ->> 'bukku_contact')::bigint, 'client', e.client_id,
                'purpose', e.kind, 'invoices', e.extra -> 'invoices', 'to', e.to_email, 'cc', e.cc_email, 'subject', e.subject,
                'status', e.status, 'error', e.error, 'at', e.created_at, 'delivered_at', e.delivered_at,
@@ -105,7 +105,7 @@ begin
         left join public.team_members m on m.id = e.sent_by_id
        where e.section = 'invoice' and (e.extra ->> 'bukku_contact')::bigint = any(coalesce(p_contacts, '{}'::bigint[]))
          and (case when e.client_id is null then v_all else public.client_seen(e.client_id, 'view') end)
-       order by e.created_at desc
+       order by e.created_at desc, e.id
        limit 500) q), '[]'::jsonb));
 end $$;
 revoke all on function public.invoice_reminders(bigint[]) from public, anon;
@@ -161,7 +161,7 @@ begin
                         left join public.team_members a on a.id = r.entered_by
                        where r.creator_id = p_creator), '[]'::jsonb),
     'emails', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'purpose', e.kind, 'to_email', e.to_email,
-                          'status', e.status, 'created_at', e.created_at) order by e.created_at desc)
+                          'status', e.status, 'created_at', e.created_at) order by e.created_at desc, e.id)
                          from public.email_log e where e.section = 'creator' and e.creator_id = p_creator), '[]'::jsonb));
 end $$;
 revoke all on function public.creator_pay_list(uuid) from public, anon;
@@ -239,7 +239,7 @@ begin
     'withdrawn', q.withdrawn_at is not null, 'declined', q.declined_at is not null,
     'seal', case when q.seal_key is null then null else jsonb_build_object('sha', q.seal_sha, 'pages_sha', q.seal_pages_sha,
                  'at', q.sealed_at, 'by', q.sealed_by) end,
-    'steps', coalesce((select jsonb_agg(x order by (x->>'at')::timestamptz, x->>'step') from jsonb_array_elements(v_steps) x), '[]'::jsonb));
+    'steps', coalesce((select jsonb_agg(x order by (x->>'at')::timestamptz, x->>'step', x::text) from jsonb_array_elements(v_steps) x), '[]'::jsonb));
 end $$;
 revoke all on function public.quotation_record(uuid) from public, anon;
 grant execute on function public.quotation_record(uuid) to authenticated;
@@ -293,7 +293,7 @@ begin
              'to_name', e.to_name, 'cc_email', e.cc_email, 'subject', e.subject, 'body', e.body, 'reference', e.extra ->> 'attachment',
              'status', e.status, 'error', e.error, 'created_at', e.created_at, 'sent_at', e.sent_at,
              'delivered_at', e.delivered_at, 'opened_at', e.opened_at, 'bounced_at', e.bounced_at,
-             'sent_by', m.name, 'sent_by_id', e.sent_by_id, 'client_id', e.client_id) order by e.created_at desc)
+             'sent_by', m.name, 'sent_by_id', e.sent_by_id, 'client_id', e.client_id) order by e.created_at desc, e.id)
       from public.email_log e
       left join public.team_members m on m.id = e.sent_by_id
      where e.section = 'team' and e.client_id = p_client and (not coalesce((e.extra ->> 'finance')::boolean, false) or public.allowed('clients.billing', 'view'))), '[]'::jsonb));
@@ -309,7 +309,7 @@ begin
     return jsonb_build_object('error', 'denied');
   end if;
   return jsonb_build_object('ok', true, 'rows', coalesce((
-    select jsonb_agg(x.r order by x.at desc) from (
+    select jsonb_agg(x.r order by x.at desc, x.r->>'id') from (
       select jsonb_build_object('id', e.id, 'purpose', e.kind, 'to', e.to_email, 'cc', e.cc_email,
                'subject', e.subject, 'status', e.status, 'error', e.error, 'created_at', e.created_at,
                'delivered_at', e.delivered_at, 'opened_at', e.opened_at, 'bounced_at', e.bounced_at,
@@ -480,7 +480,7 @@ begin
     select * into r from public.email_log x
      where x.section = 'client' and x.kind = p_kind and x.ref_id = p_ref and x.status not in ('failed', 'cancelled')
        and x.created_at > now() - make_interval(secs => hours * 3600)
-     order by x.created_at desc limit 1;
+     order by x.created_at desc, x.id desc limit 1;
   end if;
   return jsonb_build_object('ok', true,
     'client_id', c.id, 'client', c.name,
@@ -528,7 +528,7 @@ begin
     select * into f from public.supplier_forms x
      where x.supplier_id = s.id and x.purpose = 'details' and x.voided_at is null and x.submitted_at is null
        and x.expires_at > now()
-     order by x.created_at desc limit 1;
+     order by x.created_at desc, x.id desc limit 1;
     if f.id is null then return jsonb_build_object('error', 'no-form'); end if;
   end if;
   if p_purpose = 'document' then
@@ -551,7 +551,7 @@ begin
     select * into r from public.email_log x
      where x.section = 'supplier' and x.supplier_id = s.id and x.kind = p_purpose and x.document_id is not distinct from d.id
        and x.status not in ('failed', 'cancelled') and x.created_at > now() - make_interval(secs => hours * 3600)
-     order by x.created_at desc limit 1;
+     order by x.created_at desc, x.id desc limit 1;
   end if;
   return jsonb_build_object('ok', true,
     'to', jsonb_build_object('name', coalesce(s.contact_name, coalesce(s.name, s.code)), 'email', s.email),
@@ -596,7 +596,7 @@ begin
   return jsonb_build_object(
     'month', v_from,
     'senders', (select jsonb_object_agg(m.key, m.name || ' <' || m.address || '>') from public.mail_senders m),
-    'items', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+    'items', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc, x.source, x.id) from (
         select * from (
           select 'supplier'::text as source, e.id, e.kind, e.to_email, e.cc_email, e.subject, e.body,
                  t.name as sent_by, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
@@ -724,7 +724,7 @@ begin
            where v_quo and g.created_at >= v_a and g.created_at < v_b
              and (case when q.client_id is null then v_all else public.client_seen(q.client_id, 'view') end)
         ) u
-        order by u.created_at desc
+        order by u.created_at desc, u.source, u.id
         limit 2000) x), '[]'::jsonb));
 end $$;
 
@@ -1139,13 +1139,13 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('invoice-mail:' || p_contact::text, 0));
   select * into r from public.email_log x
    where x.section = 'invoice' and (x.extra ->> 'bukku_contact')::bigint = p_contact and x.status = 'sending' and x.created_at > now() - interval '10 minutes'
-   order by x.created_at desc limit 1;
+   order by x.created_at desc, x.id desc limit 1;
   if r.id is not null then return jsonb_build_object('error', 'sending'); end if;
   hours := public.app_setting_must('wa_repeat_hours', (now() at time zone public.agency_tz())::date);
   if hours > 0 and not coalesce(p_again, false) then
     select * into r from public.email_log x
      where x.section = 'invoice' and (x.extra ->> 'bukku_contact')::bigint = p_contact and x.kind = p_purpose and x.status not in ('failed', 'cancelled') and x.created_at > now() - make_interval(secs => hours * 3600)
-     order by x.created_at desc limit 1;
+     order by x.created_at desc, x.id desc limit 1;
     if r.id is not null then
       return jsonb_build_object('error', 'recent', 'recent', jsonb_build_object('at', r.created_at, 'to', r.to_email,
         'by', (select m.name from public.team_members m where m.id = r.sent_by_id)));
