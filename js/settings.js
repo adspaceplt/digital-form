@@ -1543,7 +1543,7 @@
        SIGNING, 2026-12-05): a picture's address, or one uploaded here. */
     'ag-chop': { name: 'Company chop', keys: [['chop_url', 'Company chop']], meta: function () { return fileOf(pv('chop_url')) || 'Not set'; } },
     'ag-country': { name: 'Country, currency and tax', keys: [['country', 'Country', 0, 'Country'], ['time_zone', 'Time zone'],
-      ['currency', 'Currency', 0, 'Currency'], ['currency_sign', 'Currency sign'], ['locale', 'Number format'], ['tax_label', 'Tax name', 0, 'Tax']],
+      ['currency', 'Currency', 0, 'Currency'], ['currency_name', 'Currency name'], ['currency_sign', 'Currency sign'], ['locale', 'Number format'], ['tax_label', 'Tax name', 0, 'Tax']],
       meta: function () { return parts([countryWord(pv('country')), pv('currency'), pv('tax_label')].filter(Boolean)); } },
     'ag-portal': { name: 'Portal address', system: true, locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
       meta: function () { return pv('portal_domain'); } },
@@ -1564,7 +1564,7 @@
   /* What a value needs before it is sent: the database checks the same. */
   var AG_OPTIONAL = /^(reg_no|tax_no|deploy_key_expires|chop_url)$/;
   var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
-    currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
+    currency: 'Three letters, for example MYR.', currency_name: 'For example Ringgit Malaysia.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     link_hosts_more: 'QR codes and links printed with these domains keep working. Separate each domain with a comma.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
   var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'system-only': 'You do not have permission to change this. Please ask the System account.',
