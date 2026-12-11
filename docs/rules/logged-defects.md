@@ -14,9 +14,6 @@ left (`adminparts`, `depts`, `work`, `xmashost`) were fixed at their cause
 below was seen only under a full run's load or at one hour of the day, so a
 single quiet run cannot clear it; the day's full gate reads each again.
 
-- `voicemailsql` "the later band that restates its functions runs after it" and `feedbackwasql` "the later band that restates it runs after it" (found 2026-12-11 on main 261211.fe4f): replaying AGENCY WORDING meets `health_wordings`, dropped by HEALTH WORDINGS DROPPED (r15.2), which the fixtures do not make again (as `SF.retiredTables` does for the email template tables).
-- Found under r18 step 2's affected run (2026-12-11) and failing the same on main b1c2594: `feedbackpastsql` and `abroadsql` seed `app_settings` and `settings` that ONE SETTINGS TABLE (r16b) retired or their cut-down fixtures lack (`SF.retiredSettings`); `stageahead`'s schema re-run meets `auth.sessions`, which its stub lacks since the push session's key (guards train); `hiringrolesql` "Complete by runs after it" replays `2026-11-29-voice-due-and-written-limit.sql` over today's schema.
-- `ops` "a post with only its post date is made…" and "a date typed stands…" answered `no-tasks` once under r16b's affected run (2026-12-11), passing alone twice with every detail printed.
 - Load-time stalls, each passing alone at once: `demo` at 390 reading
   Analytics, Settings, Documents or Handbook could not be loaded (2026-11-21
   to 2026-12-08); `crm` "the Clients list's Last seen" and "a written next
@@ -34,14 +31,7 @@ single quiet run cannot clear it; the day's full gate reads each again.
   earlier the same day. The suite reads the real clock; its cause is in the
   suite, not the page.
 - Found reading code (audit 2 release 12c, 2026-12-10), no suite yet: a work order whose person in charge has left cannot be saved again. `js/workorders.js` still offers the former lead in the list, and `work_order_save` refuses a lead who is not active (`bad-lead`). To fix with the live-copy release that reads `work_orders.lead_name` from the colleague's row.
-- 2026-12-10 (MYT), `ops` (Security mediums C's run, and again on main at
-  7c8605a): "a post with only its post date is made…" and "a date typed
-  stands…" answer `no-tasks`; a later run of the same commit passed both.
-  Not reached by that release (it touches no My Work function); its cause,
-  a run-order or clock dependence in the suite or the post's template, is to
-  be found.
 - 2026-12-10 (MYT), `affected.js --run` on `claude/daily-reminder-fields` (the release changes only the email editor's field lookup in `js/mailtpl.js`), the suites at tests c11b58b against main 406cc05: `settings` (Settings' page layout: Clients and Creators rows, seven pages, `numbers` row never drawn), `suppliers`, `whatsapp` and `overdue` (a Settings row click timing out) fail the same on main without the change; `policies` (`campaign_option_platforms`, `handbook_texts`), `voicesql` (`2026-12-09-voice-scorecard-link.sql` not on main), `sendguard` (`js/crm.js fbUrl`), `payanfn` and `words` (`js/notice.js:33`, `js/team.js:119`, `:1290`) read schema, copy or files the change does not touch: the suites ahead of main. The change's own checks live in `mailfields` (passes). Held here until each ships.
 - 2026-12-10 (MYT), `lowsfsql` (Audit follow-up tidy's run, and again on main at 85b65d0): "both files run twice over the schema" fails at `type "public.feedback_email_templates" does not exist`, a table #1906 dropped that the security lows F file still names. Not reached by Audit follow-up tidy.
 - 2026-12-10 (MYT), `loop` (Sign-out 2's run, and again on main at 5810a80): fails "the creator reads where to go and whom to meet" and "with no note the creator is asked to revise". Not reached by Sign-out 2.
-- 2026-12-11 (MYT), `feedbackwasql` (audit 2 r14.1's run, and again on main at b901183): "the migration runs twice over the schema" and "the later band that restates it runs after it" fail on NOTICE lines read as failures, and "a message already holding the link keeps it where it was written" fails; the release touches no feedback file.
 - 2026-12-11 (MYT), `securitydsql` (Dependencies 2's run, and again on main at 7286462): "Messages and Documents without HR's register read no HR signing email, nor one filed without its document" and "an admin reads every one" fail. Not reached by Dependencies 2 (no SQL).
