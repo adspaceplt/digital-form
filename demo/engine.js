@@ -2956,15 +2956,15 @@ function cardSlugFree(name, self, email) {
     } else if (type.family === 'client') {
 
       var day = issuedOn || kualaDay();
-      base = 'ACL/' + String((client && client.client_code) || 'NA').toUpperCase() + '/' + day.slice(2, 4) + day.slice(5, 7) + day.slice(8, 10);
+      base = refHead('client_letter') + '/' + String((client && client.client_code) || 'NA').toUpperCase() + '/' + day.slice(2, 4) + day.slice(5, 7) + day.slice(8, 10);
       for (var k = 1; k < 1000; k++) { var c = base + (k < 10 ? '0' : '') + k; if (!serialTaken(c)) return c; }
       return null;
     } else if (type.family === 'supplier') {
 
       var sday = issuedOn || kualaDay();
       base = type.id === 'supplier_sca'
-        ? 'AD/SCA/' + String((client && client.code) || 'NA').toUpperCase() + '/' + sday.slice(2, 4) + sday.slice(5, 7)
-        : 'ASL/' + String((client && client.code) || 'NA').toUpperCase() + '/' + sday.slice(2, 4) + sday.slice(5, 7) + sday.slice(8, 10);
+        ? refHead('service_agreement') + '/' + String((client && client.code) || 'NA').toUpperCase() + '/' + sday.slice(2, 4) + sday.slice(5, 7)
+        : refHead('supplier_letter') + '/' + String((client && client.code) || 'NA').toUpperCase() + '/' + sday.slice(2, 4) + sday.slice(5, 7) + sday.slice(8, 10);
       for (var sk = 1; sk < 1000; sk++) { var sc = base + (sk < 10 ? '0' : '') + sk; if (!serialTaken(sc)) return sc; }
       return null;
     } else {
@@ -7384,7 +7384,7 @@ function cardSlugFree(name, self, email) {
         r.status = 'released'; r.released_at = now.toISOString();
         r.dispute_until = new Date(now.getTime() + rwSet('dispute_days', r.period) * 864e5).toISOString(); r.reviewer_id = m.id;
         if (!r.evaluated_on) r.evaluated_on = new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10);
-        r.serial = r.serial || (refHead('hr') + '/' + String(tm.staff_code).toUpperCase() + '/PR' + r.period.slice(2, 4) + r.period.slice(5, 7));
+        r.serial = r.serial || (refHead('hr') + '/' + String(tm.staff_code).toUpperCase() + '/' + refHead('perf_review') + r.period.slice(2, 4) + r.period.slice(5, 7));
         var tell = a.p_notify !== false;
         bump(r); perfLog(r.id, r.team_member_id, 'released', { version: r.version || 1, notified: tell });
         if (tell) perfNotify(r.team_member_id, 'perf.released', 'Your ' + perfMonth(r.period) + ' performance review is ready.', 'perf.released.' + r.id + '.' + (r.version || 1) + '.' + r.rev);
@@ -8860,6 +8860,9 @@ function cardSlugFree(name, self, email) {
       if (!DB.id_formats.quote) DB.id_formats.quote = { prefix: 'QT', width: 2, next_no: 1 };
       if (!DB.id_formats.client) DB.id_formats.client = { prefix: 'AC', width: 3, next_no: 1 };
       if (!DB.id_formats.supplier) DB.id_formats.supplier = { prefix: 'AS', width: 3, next_no: 1 };
+
+      var dpx = { client_letter: 'ACL', supplier_letter: 'ASL', service_agreement: 'AD/SCA', hr_offer: 'OFR', hr_contract: 'EMP', perf_review: 'PR' };
+      Object.keys(dpx).forEach(function (k) { if (!DB.id_formats[k]) DB.id_formats[k] = { prefix: dpx[k], width: 2, next_no: 1 }; });
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
@@ -8867,7 +8870,9 @@ function cardSlugFree(name, self, email) {
       doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 },
       payment: { prefix: 'PAY', width: 4, next_no: 1 }, asset: { prefix: 'AST', width: 4, next_no: 1 }, damage: { prefix: 'DMG', width: 4, next_no: 1 },
       portal: { prefix: 'ADP', width: 2, next_no: 1 }, hr: { prefix: 'ADHR', width: 2, next_no: 1 }, quote: { prefix: 'QT', width: 2, next_no: 1 },
-      client: { prefix: 'AC', width: 3, next_no: 1 }, supplier: { prefix: 'AS', width: 3, next_no: 1 } };
+      client: { prefix: 'AC', width: 3, next_no: 1 }, supplier: { prefix: 'AS', width: 3, next_no: 1 },
+      client_letter: { prefix: 'ACL', width: 2, next_no: 1 }, supplier_letter: { prefix: 'ASL', width: 2, next_no: 1 }, service_agreement: { prefix: 'AD/SCA', width: 2, next_no: 1 },
+      hr_offer: { prefix: 'OFR', width: 2, next_no: 1 }, hr_contract: { prefix: 'EMP', width: 2, next_no: 1 }, perf_review: { prefix: 'PR', width: 2, next_no: 1 } };
     idBackfill();
     return DB.id_formats;
   }
@@ -15071,7 +15076,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'client', 'supplier', 'creator', 'campaign', 'job', 'trip', 'request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'client', 'supplier', 'client_letter', 'supplier_letter', 'service_agreement', 'hr_offer', 'hr_contract', 'perf_review', 'creator', 'campaign', 'job', 'trip', 'request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
         var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : k === 'payment' ? posRefNext() : (f.next_no || null);
@@ -15083,15 +15088,15 @@ function opsCodeRange(cid, period, ty, src, seq) {
         dOut = dO && opsMe() ? DB.id_formats.job.pattern.replace('{creator}', (dC && dC.creator_code) || '').replace('{campaign}', (dM && dM.campaign_code) || '') : null;
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else {
-        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference', asset: 'Asset reference', damage: 'Damage report reference', portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs'})[da.p_kind];
+        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference', asset: 'Asset reference', damage: 'Damage report reference', portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs', client_letter: 'Client Letters', supplier_letter: 'Supplier Letters', service_agreement: 'Service Agreements', hr_offer: 'Employment Offers', hr_contract: 'Employment Contracts', perf_review: 'Performance reviews'})[da.p_kind];
 
         var dTk = String(da.p_prefix || '').trim().toUpperCase();
         var dTaken = dTk && Object.keys(DB.id_formats).filter(function (k) { return k !== da.p_kind && String(DB.id_formats[k].prefix || '').toUpperCase() === dTk; })[0];
         if (!dF) dOut = { error: 'not-found' };
         else if (da.p_kind !== 'job' && dTaken) dOut = { error: 'prefix-taken', kind: dTaken };
-        else if (da.p_kind === 'portal' || da.p_kind === 'hr' || da.p_kind === 'quote' || da.p_kind === 'client' || da.p_kind === 'supplier') {
+        else if (['portal', 'hr', 'quote', 'client', 'supplier', 'client_letter', 'supplier_letter', 'service_agreement', 'hr_offer', 'hr_contract', 'perf_review'].indexOf(da.p_kind) >= 0) {
           var dH = String(da.p_prefix || '').trim().toUpperCase();
-          if (!/^[A-Z]{1,6}$/.test(dH)) dOut = { error: 'bad-prefix' };
+          if (!(/^(client_letter|supplier_letter|service_agreement)$/.test(da.p_kind) ? /^[A-Z]{1,6}(\/[A-Z]{1,6})?$/ : /^[A-Z]{1,6}$/).test(dH)) dOut = { error: 'bad-prefix' };
           else { if (dH !== dF.prefix) { logAct('team.changed', 'Reference prefixes', dW + ': ' + dF.prefix + ' → ' + dH); dF.prefix = dH; } dOut = { ok: true }; }
         } else if (da.p_kind === 'job') {
           var dT = String(da.p_pattern || '').trim();
@@ -24228,7 +24233,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             ser = old.serial; old.state = 'void'; old.void_note = 'Replaced'; old.voided_at = nowD; old.voided_by = hMe.name;
           } else {
             var yymm = (window.ADspaceClock ? window.ADspaceClock.today() : nowD.slice(0, 10)).slice(2, 7).replace('-', '');
-            var pre = refHead('hr') + '/' + (hd.kind === 'offer' ? 'OFR' : 'EMP') + yymm;
+            var pre = refHead('hr') + '/' + refHead(hd.kind === 'offer' ? 'hr_offer' : 'hr_contract') + yymm;
             var nmax = DB.hiring_docs.map(function (d) { return d.serial; }).concat(DB.hiring_serials_kept || [])
               .filter(function (x) { return String(x || '').indexOf(pre) === 0; }).map(function (x) { return Number(x.slice(-3)); });
             ser = pre + ('00' + ((nmax.length ? Math.max.apply(null, nmax) : 0) + 1)).slice(-3);

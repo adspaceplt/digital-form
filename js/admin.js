@@ -955,7 +955,8 @@
      (Reference prefixes, `id_formats`), from `id_formats_list`'s rows;
      a head not read is ''. */
   function refHeads(rows) {
-    var o = { portal: '', hr: '', quote: '', client: '', supplier: '' };
+    var o = { portal: '', hr: '', quote: '', client: '', supplier: '', client_letter: '', supplier_letter: '', service_agreement: '',
+      hr_offer: '', hr_contract: '', perf_review: '' };
     (Array.isArray(rows) ? rows : []).forEach(function (f) { if (f && o[f.kind] === '' && f.prefix) o[f.kind] = String(f.prefix); });
     return o;
   }
