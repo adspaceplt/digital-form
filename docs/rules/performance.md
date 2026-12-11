@@ -23,11 +23,18 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   - An issue may name the client it concerns (`perf_breaches.client_id`,
     the issue sheet's Client, optional; `bad-client`); on a VIC client's
     work it is stamped `vic` at logging (trigger `perf_breaches_vic`, never
-    changed after: `vic-stamped`) and its points are times `ded_vic` (2,
+    changed after but by a client corrected through Edit: `vic-stamped`) and its points are times `ded_vic` (2,
     from Q3 2026, Performance settings' Months part, 1 to 10;
     `perf_deduction_vic_at`), still under `ded_cap`; the review sheet, the
     member's page and the printed record read "VIC client · ×2" on it
     (`2026-10-15-vic-performance.sql`). Never a score in a notification.
+- An issue's ⋯ in a draft month holds Edit (Add issue's fields filled,
+  `perf_breach_edit`, `rev` refusing `stale`, filed `breach_edited` field
+  by field) and Withdraw; a withdrawn issue stays on management's list,
+  faded, Withdrawn with its reason, its points not counted, its ⋯ holding
+  Restore (`perf_breach_restore`); never Delete. Every issue write pings
+  the review's channel (`perf_breaches_live`)
+  (`2026-12-11-performance-issue-edit.sql`).
 - A member sees nothing of a month, breaches included, until it is released.
   - A dispute window from release of the month's `dispute_days` setting
     (7; 3 before 2026-10-01; a month keeps the window it was given), item

@@ -253,6 +253,7 @@
     'bad-client': 'Choose a client from the list.',
     'bad-severity': 'Choose a lower level than the issue has now.',
     'what-needed': 'Enter a description.',
+    'withdrawn': 'This issue has been withdrawn. Restore it to edit it.',
     'reason-needed': 'Enter a reason.',
     'cannot-return': 'Only a shared month with no query can go back to draft.',
     'open-dispute': 'Answer the query first.',
@@ -1316,28 +1317,42 @@
 
   function breachCard(r, draft) {
     var list = r.breaches || [];
-    var rows = list.map(function (b) {
+    /* A withdrawn issue stays on the list, faded, its points not counted
+       (QR, 2026-12-11): management's copy alone carries them (`voided`). */
+    var all = list.concat(manage() ? r.voided || [] : []).slice().sort(function (a, b) {
+      return String(a.occurred_on).localeCompare(String(b.occurred_on)) || String(a.logged_at || '').localeCompare(String(b.logged_at || ''));
+    });
+    var rows = all.map(function (b) {
+      var off = Boolean(b.voided_at);
+      if (draft && !off && st.editing === 'bedit:' + b.id) {
+        return '<div class="perf-breach" data-breach="' + esc(b.id) + '">' + breachForm(r, b) + '</div>';
+      }
       var flags = [];
       if (b.repeated) flags.push('Repeated in the quarter');
       if (b.late) flags.push('Reported late');
       var voiding = st.editing === 'void:' + b.id;
-      /* Withdraw is the issue's lifecycle act: its ⋯ on the title line, after
-         the points (the menu standard), never a button under the row. */
+      /* Edit and Withdraw, or Restore on one withdrawn, are the issue's acts:
+         its ⋯ on the title line, after the points (the menu standard). */
+      var items = off ? [['data-brestore', 'Restore', 1]] : [['data-bedit', 'Edit', 1], ['data-void', 'Withdraw', 5]];
       var act = draft && !voiding ? '<span class="team-act perf-breach-act">' +
         '<button class="kmenu-btn" data-a="bmenu" type="button" aria-label="More actions" aria-expanded="false">' +
         window.ADspaceIcons.glyph('more') + '</button>' +
-        '<div class="kmenu" data-menu hidden><button class="kmenu-item" data-g="5" data-void="' + esc(b.id) + '" type="button" role="menuitem">Withdraw</button></div></span>' : '';
-      return '<div class="perf-breach" data-breach="' + esc(b.id) + '">' +
-        '<div class="perf-breach-top"><span class="perf-breach-sev">' + esc(SEV_WORD[b.severity]) + '</span>' + vicMark(b) + '<span class="perf-breach-pts">' + esc(num(b.deduction)) + '</span>' + act + '</div>' +
+        '<div class="kmenu" data-menu hidden>' + items.map(function (x) {
+          return '<button class="kmenu-item" data-g="' + x[2] + '" ' + x[0] + '="' + esc(b.id) + '" type="button" role="menuitem">' + x[1] + '</button>';
+        }).join('') + '</div></span>' : '';
+      var mark = off ? '<span class="chip is-off">Withdrawn</span>' : '<span class="perf-breach-pts">' + esc(num(b.deduction)) + '</span>';
+      return '<div class="perf-breach' + (off ? ' is-off' : '') + '" data-breach="' + esc(b.id) + '">' +
+        '<div class="perf-breach-top"><span class="perf-breach-sev">' + esc(SEV_WORD[b.severity]) + '</span>' + vicMark(b) + mark + act + '</div>' +
         '<p class="perf-breach-what">' + esc(b.what) + '</p>' +
         '<small>' + esc([dateWord(b.occurred_on), BREACH_CAT[b.category], b.client_name].concat(flags).filter(Boolean).join(' · ')) + '</small>' +
         (b.evidence && manage() ? '<small class="perf-breach-ev">' + esc(b.evidence) + '</small>' : '') +
+        (off && b.void_reason ? '<small>Reason: ' + esc(b.void_reason) + '</small>' : '') +
         (voiding ? '<form class="qform" id="pvVoidForm" autocomplete="off"><label class="field-label" for="pvVoidWhy">Reason</label>' +
           '<textarea class="input" id="pvVoidWhy" rows="1" data-oneline maxlength="300"></textarea><div class="qform-acts">' +
           '<button class="btn btn-sm btn-warn" type="submit">Withdraw</button><button class="btn btn-sm btn-quiet" type="button" data-a="cancel">Cancel</button></div></form>' : '') +
       '</div>';
     }).join('');
-    var empty = list.length ? '' : '<p class="perf-quiet">None recorded.</p>';
+    var empty = all.length ? '' : '<p class="perf-quiet">None recorded.</p>';
     var act = draft && r.id !== undefined && st.editing !== 'breach'
       ? '<button class="btn btn-quiet btn-sm qcard-act" id="pvBreachAdd" type="button">' + window.ADspaceIcons.glyph('plus') + 'Add issue</button>' : '';
     var form = draft && st.editing === 'breach' ? breachForm(r) : '';
@@ -1361,29 +1376,34 @@
       then();
     }).catch(function () { issueClients = []; then(); });
   }
-  function breachForm(r) {
+  /* Add issue's fields; Edit opens them filled from the issue (b). */
+  function breachForm(r, b) {
     var today = ADspaceClock.today(), last = ADspaceClock.addDays(ADspaceClock.addMonths(String(r.period).slice(0, 7), 1) + '-01', -1);
     var iso = today < last ? today : last;
-    var opt = function (o) { return Object.keys(o).map(function (k) { return '<option value="' + k + '">' + esc(o[k]) + '</option>'; }).join(''); };
+    var sel = function (on) { return on ? ' selected' : ''; };
+    var opt = function (o, v) { return Object.keys(o).map(function (k) { return '<option value="' + k + '"' + sel(b && k === v) + '>' + esc(o[k]) + '</option>'; }).join(''); };
     /* The points are the month's own settings (`points`, 2026-10-05); a
        result from before them names the level alone. */
     var pts = (r.result || {}).points || {};
     var less = function (k) { return pts[k] == null ? '' : ' (−' + num(pts[k]) + ')'; };
     return '<form class="qform" id="pvBreachForm" autocomplete="off">' +
-      '<div class="row"><div><label class="field-label" for="pvBDate">Date</label><input class="input" id="pvBDate" type="date" value="' + iso + '" min="' + r.period + '" max="' + iso + '"></div>' +
+      '<div class="row"><div><label class="field-label" for="pvBDate">Date</label><input class="input" id="pvBDate" type="date" value="' + esc(b ? b.occurred_on : iso) + '" min="' + r.period + '" max="' + iso + '"></div>' +
       '<div><label class="field-label" for="pvBSev">Level</label><select class="select" id="pvBSev">' +
-        Object.keys(SEV_WORD).map(function (k) { return '<option value="' + k + '">' + esc(SEV_WORD[k] + less(k)) + '</option>'; }).join('') + '</select></div></div>' +
-      '<div class="row"><div><label class="field-label" for="pvBCat">Category</label><select class="select" id="pvBCat">' + opt(BREACH_CAT) + '</select></div>' +
-      '<div><label class="field-label" for="pvBRep">Repeated in the quarter</label><select class="select" id="pvBRep"><option value="">Automatic</option><option value="yes">Yes' + less('repeat') + '</option><option value="no">No</option></select></div></div>' +
+        Object.keys(SEV_WORD).map(function (k) { return '<option value="' + k + '"' + sel(b && Number(k) === Number(b.severity)) + '>' + esc(SEV_WORD[k] + less(k)) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="row"><div><label class="field-label" for="pvBCat">Category</label><select class="select" id="pvBCat">' + opt(BREACH_CAT, b && b.category) + '</select></div>' +
+      '<div><label class="field-label" for="pvBRep">Repeated in the quarter</label><select class="select" id="pvBRep"><option value="">Automatic</option><option value="yes"' + sel(b && b.repeated) + '>Yes' + less('repeat') + '</option><option value="no"' + sel(b && !b.repeated) + '>No</option></select></div></div>' +
       '<label class="field-label" for="pvBClient" data-module="clients">Client</label><select class="select" id="pvBClient" data-module="clients"><option value="">None</option>' +
         (issueClients || []).map(function (c) {
           var F = window.ADspaceForm, A = window.ADspaceAdmin;
-          return '<option value="' + esc(c.id) + '">' + esc((F && F.named ? F.named(c.client_code, c.name) : c.name) + (A && A.vic && A.vic(c.id) ? ' · VIC' : '')) + '</option>';
-        }).join('') + '</select>' +
-      '<label class="field-label" for="pvBWhat">Description</label><textarea class="input" id="pvBWhat" rows="2" maxlength="1000"></textarea>' +
-      '<label class="field-label" for="pvBEv">Reference</label><textarea class="input" id="pvBEv" rows="1" data-oneline maxlength="500" placeholder="Optional"></textarea>' +
-      '<label class="tickline"><input type="checkbox" id="pvBLate"> <span>Reported late' + less('late') + '</span></label>' +
-      '<div class="qform-acts"><button class="btn btn-sm btn-primary" type="submit">Add issue</button>' +
+          return '<option value="' + esc(c.id) + '"' + sel(b && c.id === b.client_id) + '>' + esc((F && F.named ? F.named(c.client_code, c.name) : c.name) + (A && A.vic && A.vic(c.id) ? ' · VIC' : '')) + '</option>';
+        }).join('') +
+        /* A client no longer listed stays the issue's until it is changed. */
+        (b && b.client_id && !(issueClients || []).some(function (c) { return c.id === b.client_id; })
+          ? '<option value="' + esc(b.client_id) + '" selected>' + esc(b.client_name || 'Client') + '</option>' : '') + '</select>' +
+      '<label class="field-label" for="pvBWhat">Description</label><textarea class="input" id="pvBWhat" rows="2" maxlength="1000">' + esc(b ? b.what : '') + '</textarea>' +
+      '<label class="field-label" for="pvBEv">Reference</label><textarea class="input" id="pvBEv" rows="1" data-oneline maxlength="500" placeholder="Optional">' + esc(b && b.evidence || '') + '</textarea>' +
+      '<label class="tickline"><input type="checkbox" id="pvBLate"' + (b && b.late ? ' checked' : '') + '> <span>Reported late' + less('late') + '</span></label>' +
+      '<div class="qform-acts"><button class="btn btn-sm btn-primary" type="submit">' + (b ? 'Save' : 'Add issue') + '</button>' +
       '<button class="btn btn-sm btn-quiet" type="button" data-a="cancel">Cancel</button></div></form>';
   }
 
@@ -1476,7 +1496,8 @@
 
   var EVENT_WORD = { started: 'Started', scored: 'Saved', released: 'Shared', returned: 'Reverted to draft',
     disputed: 'Query raised', decided: 'Query answered', acknowledged: 'Acknowledged', finalised: 'Finalised',
-    reopened: 'Reopened', breach_logged: 'Issue added', breach_voided: 'Issue withdrawn', printed: 'Downloaded', profile: 'Profile changed',
+    reopened: 'Reopened', breach_logged: 'Issue added', breach_voided: 'Issue withdrawn',
+    breach_edited: 'Issue edited', breach_restored: 'Issue restored', printed: 'Downloaded', profile: 'Profile changed',
     opened: 'Opened', 'self.saved': 'Self-rating saved' };
   /* What a save changed, named (the user, 2026-09-26: "scores saved should
      show which score"): each scorecard and rate from and to, then the notes
@@ -1502,6 +1523,22 @@
       return moved(name, c.from, c.to, function (x) { return num(x) + (rate ? '%' : ''); });
     }).join(', ');
   }
+  /* What an edit to an issue changed: each field named, a level, a date, a
+     category or a client from and to; the words named alone. */
+  var ISSUE_FIELD = { occurred_on: 'Date', severity: 'Level', category: 'Category', client: 'Client',
+                      repeated: 'Repeated in the quarter', late: 'Reported late', what: 'Description', evidence: 'Reference' };
+  function editWord(d) {
+    var ch = d && d.changed;
+    if (!ch || !ch.length) return '';
+    var yes = function (x) { return x ? 'Yes' : 'No'; };
+    var fmt = { occurred_on: dateWord, severity: function (x) { return SEV_WORD[x] || x; },
+                category: function (x) { return BREACH_CAT[x] || x; }, client: function (x) { return x || 'None'; },
+                repeated: yes, late: yes };
+    return ': ' + ch.map(function (c) {
+      var name = ISSUE_FIELD[c.key] || c.key, f = fmt[c.key];
+      return f ? name + ' ' + f(c.from) + ' → ' + f(c.to) : name;
+    }).join(', ');
+  }
   /* A save that only fills empty figures is the first entry. */
   function firstSave(d) {
     var ch = (d && d.changed) || [];
@@ -1525,7 +1562,8 @@
      entry is never folded into another. */
   function historyItems(r) {
     return inOrder(r.events || []).slice(0, 20).map(function (e) {
-      var why = e.kind === 'scored' ? savedWord(e.detail) : e.detail && e.detail.reason ? ': ' + e.detail.reason : '';
+      var why = e.kind === 'scored' ? savedWord(e.detail) : e.kind === 'breach_edited' ? editWord(e.detail)
+        : e.detail && e.detail.reason ? ': ' + e.detail.reason : '';
       var word = e.kind === 'scored' && firstSave(e.detail) ? 'Scores entered' : EVENT_WORD[e.kind] || e.kind;
       /* A month settled by itself when its queries closed (2026-10-07). */
       var auto = Boolean(e.detail && e.detail.auto);
@@ -1667,9 +1705,19 @@
     Object.keys(fstate).forEach(function (f) { var el = fieldEl(f); if (el) keep[f] = el.value; });
     var af = fieldOfId(aid);
     if (af && !(af in keep) && fieldEl(af)) keep[af] = fieldEl(af).value;
+    /* An issue being added, edited or withdrawn keeps its typing. */
+    var forms = {};
+    Array.prototype.forEach.call(body.querySelectorAll('#pvBreachForm [id], #pvVoidForm [id]'), function (el) {
+      forms[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+    });
     st.rec = d;
     painted = '';
     paintSheet();
+    Object.keys(forms).forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      if (el.type === 'checkbox') el.checked = forms[id]; else el.value = forms[id];
+    });
     restoring = true;
     Object.keys(keep).forEach(function (f) {
       var el = fieldEl(f);
@@ -1981,6 +2029,23 @@
     Array.prototype.forEach.call($('pvBody').querySelectorAll('[data-void]'), function (b) {
       b.addEventListener('click', function () { shutBreachMenus(); st.editing = 'void:' + b.getAttribute('data-void'); paintSheet(); var f = $('pvVoidWhy'); if (f) f.focus(); });
     });
+    Array.prototype.forEach.call($('pvBody').querySelectorAll('[data-bedit]'), function (b) {
+      b.addEventListener('click', function () {
+        shutBreachMenus();
+        var id = b.getAttribute('data-bedit');
+        readIssueClients(function () { st.editing = 'bedit:' + id; paintSheet(); var f = $('pvBWhat'); if (f) f.focus(); });
+      });
+    });
+    Array.prototype.forEach.call($('pvBody').querySelectorAll('[data-brestore]'), function (b) {
+      b.addEventListener('click', function () {
+        shutBreachMenus();
+        call('perf_breach_restore', { p_token: token, p_breach: b.getAttribute('data-brestore') }, function (d) {
+          if (d.error) { msg('pvMsg', said(d), 'err'); return; }
+          st.editing = null; sheetDirty = true;
+          reread(function () { msg('pvMsg', 'Restored. ' + num(d.deduction) + ' this month.', 'ok'); });
+        });
+      });
+    });
 
     var rf = $('pvReasonForm');
     if (rf) rf.addEventListener('submit', function (e) {
@@ -2010,6 +2075,22 @@
                   what: what, evidence: $('pvBEv').value.trim(), late: $('pvBLate').checked };
       if ($('pvBClient') && $('pvBClient').value) pay.client_id = $('pvBClient').value;
       if ($('pvBRep').value) pay.repeated = $('pvBRep').value === 'yes';
+      var editing = /^bedit:/.test(st.editing || '') ? st.editing.slice(6) : null;
+      if (editing) {
+        var was = (r.breaches || []).filter(function (x) { return x.id === editing; })[0];
+        if (!was) { st.editing = null; reread(); return; }
+        if (!pay.client_id) pay.client_id = null;
+        call('perf_breach_edit', { p_token: token, p_breach: editing, p_payload: pay, p_rev: Number(was.rev) || 0 }, function (d) {
+          if (d.error) {
+            msg('pvMsg', said(d), 'err');
+            if (d.error === 'stale' || d.error === 'withdrawn' || d.error === 'not-found') { st.editing = null; reread(function () { msg('pvMsg', said(d), 'err'); }); }
+            return;
+          }
+          st.editing = null; sheetDirty = !d.unchanged || sheetDirty;
+          reread(function () { msg('pvMsg', d.unchanged ? 'No changes.' : 'Saved. ' + num(d.deduction) + ' this month' + (d.repeated ? ', as a repeat' : '') + (d.vic ? ', on a VIC client\'s work' : '') + '.', 'ok'); });
+        });
+        return;
+      }
       var go = function () {
         call('perf_breach_log', { p_token: token, p_member: r.team_member_id, p_payload: pay }, function (d) {
           if (d.error) { msg('pvMsg', said(d), 'err'); return; }
