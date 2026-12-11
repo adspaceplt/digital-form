@@ -1069,8 +1069,42 @@
       snapshot: JSON.parse(JSON.stringify({
         services: DB.services.slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0) || String(a.slug).localeCompare(b.slug); })
           .map(function (x) { var o = {}; rcKeep.forEach(function (k) { o[k] = x[k] === undefined ? null : x[k]; }); return o; }),
-        text: DB.rate_card_text.reduce(function (o, b) { o[b.key] = b.value; return o; }, {}),
+        text: rateCardText(),
         settings: { sst_pct: 8, term_1_3: 25, term_4_5: 15, term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10 } })) });
+  }
+
+  function rateCardValues(lines) {
+    var A = window.ADspaceAgency || {}, P = DB.agency_profile || {};
+    var pv = function (k) { var x = k in P ? P[k] : A[k]; return x == null || String(x) === '' ? null : String(x); };
+    var plan = (DB.services || []).filter(function (x) { return x.active !== false && (x.spec || {}).role === 'plan'; })
+      .reduce(function (m, x) { return Math.max(m, Number(x.min_months) || 0); }, 0);
+    var ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+      'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    var TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+    var words = function (x) { return x < 20 ? ONES[x] : x < 100 ? TENS[Math.floor(x / 10)] + (x % 10 ? '-' + ONES[x % 10] : '') : String(x); };
+    var v = { 'currency name': pv('currency_name'), 'currency sign': pv('currency_sign'), 'tax name': pv('tax_label'), 'tax rate': '8%',
+      'minimum term': plan ? String(plan) : null, 'minimum term in words': plan ? words(plan) : null };
+    if (lines) (DB.rate_card_text || []).forEach(function (b) { if (b.shared) v[b.key.replace(/_/g, ' ')] = b.value || ''; });
+    return v;
+  }
+  function rateCardFill(text, v) {
+    return String(text || '').replace(/\{([^{}]*)\}/g, function (all, k) {
+      var x = v[String(k).toLowerCase().replace(/\s+/g, ' ').trim()];
+      return x == null || String(x).trim() === '' ? all : x;
+    });
+  }
+
+  function rateCardText() {
+    var v = rateCardValues(true);
+    return (DB.rate_card_text || []).reduce(function (o, b) { if (!b.shared) o[b.key] = rateCardFill(b.value, v); return o; }, {});
+  }
+  function rateCardBlocks() {
+    return (DB.rate_card_text || []).slice().sort(function (x, y) {
+      return (Number(x.position) || 0) - (Number(y.position) || 0) || String(x.key).localeCompare(String(y.key));
+    }).map(function (b) {
+      return { key: b.key, label: b.label, page: b.page, position: b.position, value: b.value, shared: !!b.shared,
+        shown: rateCardFill(b.value, rateCardValues(!b.shared)) };
+    });
   }
 
   if (window.__vic && window.__vic.length) (DB.clients || []).forEach(function (c) {
@@ -19944,7 +19978,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return JSON.parse(JSON.stringify({
           services: DB.services.slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0) || String(a.slug).localeCompare(b.slug); })
             .map(function (x) { var o = {}; keep.forEach(function (k) { o[k] = x[k] === undefined ? null : x[k]; }); return o; }),
-          text: DB.rate_card_text.reduce(function (o, b) { o[b.key] = b.value; return o; }, {}),
+          text: rateCardText(),
           settings: { sst_pct: 8, term_1_3: 25, term_4_5: 15, term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10 } }));
       };
       var rcLast = function () {
@@ -19960,9 +19994,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
 
       if (name === 'rate_card_text_read') {
-        return rcOk(rcMe && opsAllowed('services', 'view') ? (DB.rate_card_text || []).slice().sort(function (x, y) {
-          return (Number(x.position) || 0) - (Number(y.position) || 0) || String(x.key).localeCompare(String(y.key));
-        }).map(function (b) { return { key: b.key, label: b.label, page: b.page, position: b.position, value: b.value }; }) : []);
+
+        return rcOk(rcMe && opsAllowed('services', 'view') ? rateCardBlocks() : []);
       }
       if (name === 'rate_card_current') {
         var rcL = rcLast();
@@ -19998,10 +20031,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!rcB) return rcOk({ error: 'bad-key' });
         var rcV = String(args.p_value || '').trim();
         if (rcV.length > 4000) return rcOk({ error: 'too-long' });
-        if (rcV === rcB.value) return rcOk({ ok: true, same: true });
+
+        var rcFields = ['agency', 'agency legal name', 'agency registration no', 'agency tax no', 'agency address', 'agency phone',
+          'agency email', 'agency website', 'agency portal', 'agency link domain', 'agency short domain'].concat(Object.keys(rateCardValues(!rcB.shared)))
+          .concat(rcB.key === 'terms' ? ['valid until'] : []).sort();
+        var rcBad = (rcV.match(/\{\s*[^{}]*?\s*\}/g) || []).filter(function (f) {
+          return rcFields.indexOf(f.slice(1, -1).toLowerCase().replace(/\s+/g, ' ').trim()) < 0; })[0];
+        if (rcBad) return rcOk({ error: 'unknown-field', field: rcBad, fields: rcFields });
+        if (rcV === rcB.value) return rcOk({ ok: true, same: true, blocks: rateCardBlocks() });
         rcB.value = rcV; rcB.updated_at = new Date().toISOString(); rcB.updated_by = rcMe.name;
         DB.activity_log.unshift({ id: nid('al'), actor: rcMe.name, action: 'service.changed', subject: 'Rate Card wording', detail: rcB.label + ' changed', created_at: new Date().toISOString() });
-        return rcOk({ ok: true });
+        return rcOk({ ok: true, blocks: rateCardBlocks() });
       }
       if (name === 'rate_card_publish') {
         var rcVer = String(args.p_version || '').trim();
@@ -20713,13 +20753,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (!apV || typeof apV !== 'object' || Array.isArray(apV)) return apNo('bad-request');
       var AP_EDIT = ['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website', 'facebook_url', 'map_url', 'wordmark_url',
         'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
-        'currency', 'currency_sign', 'locale', 'tax_label', 'chop_url'];
+        'currency', 'currency_name', 'currency_sign', 'locale', 'tax_label', 'chop_url'];
       var AP_LOCK = ['portal_domain', 'link_domain', 'link_hosts_more', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
       var AP_SYSTEM = ['deploy_key_expires'];
       var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Business Registration Number (BRN)', tax_no: 'Tax Registration Number', address: 'Address',
         phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
         favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
-        font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_sign: 'Currency sign',
+        font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_name: 'Currency name', currency_sign: 'Currency sign',
         locale: 'Number format', tax_label: 'Tax name', portal_domain: 'Portal address', link_domain: 'Short links', link_hosts_more: 'Previous short link domains', short_domain: 'File access domain',
         sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address',
         deploy_key_expires: 'Deploy key expires on', chop_url: 'Company chop' };
@@ -20737,6 +20777,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (k === 'chop_url') return v === '' || new RegExp('^(https://|/)' + apSafe + '+$').test(v);
         if (k === 'country') return /^[A-Z]{2}$/.test(v);
         if (k === 'currency') return /^[A-Z]{3}$/.test(v);
+        if (k === 'currency_name') return v.length >= 1 && v.length <= 40;
         if (k === 'currency_sign') return v.length >= 1 && v.length <= 6;
         if (k === 'locale') return /^[a-z]{2}-[A-Z]{2}$/.test(v);
         if (k === 'tax_label') return v.length >= 1 && v.length <= 12;

@@ -41,7 +41,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (`rate_card_text` a block's key, label, page and position; its words the
   template store's, kind `rate-card`, `ratecard.<key>`, each save the next
   version; read by `rate_card_text_read()`, never the table; changed only
-  by `rate_card_text_save`; RATE CARD WORDING ON TEMPLATES, 2026-12-11)
+  by `rate_card_text_save`; RATE CARD WORDING ON TEMPLATES, 2026-12-11;
+  a figure that is a setting or the profile's is a field, never typed:
+  {currency name}, {currency sign}, {tax name}, {tax rate}, {minimum term},
+  {minimum term in words}, filled by `rate_card_values` in the draft and in
+  `shown`, a line several blocks share a `shared` block they include by its
+  field ({account management}), {valid until} the Terms' alone, any other
+  field refused `unknown-field`; RATE CARD FIELDS, 2026-12-11)
   are a draft; Publish (`rate_card_publish(p_version, p_valid_until,
   p_note)`, Services Full Access; `bad-version`, `version-taken`,
   `bad-date`, `no-change`; filed `service.published`) keeps the lines, the
