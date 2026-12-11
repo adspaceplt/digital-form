@@ -182,7 +182,8 @@
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('prefixes');
         var h = seeHeads(r.data);
         return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote, 'Client ' + h.client, 'Supplier ' + h.supplier,
-          'Letters ' + [h.client_letter, h.supplier_letter, h.service_agreement].filter(Boolean).join(', ')]) : '';
+          'Letters and agreements ' + [h.client_letter, h.supplier_letter, h.service_agreement].filter(Boolean).join(', '),
+          'HR documents ' + [h.hr_offer, h.hr_contract, h.perf_review].filter(Boolean).join(', ')]) : '';
       });
     },
     /* Request and quotation numbers: the next request's shape, as the
@@ -1848,7 +1849,7 @@
     return f.prefix + n;
   }
   var IDS_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-separator': 'Choose a separator.',
-    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'bad-letter-prefix': 'Enter 1 to 6 capital letters, or two such parts joined by a slash.','prefix-taken': 'This prefix is already in use. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
+    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'bad-letter-prefix': 'Enter a prefix of 1 to 6 capital letters, with one optional slash.', 'prefix-taken': 'This prefix is already in use. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
     'bad-next': 'Enter a next number of 1 or more.', 'bad-pattern': 'Enter a job reference of up to 40 characters that includes {creator} and {campaign}.',
     'bad-request-pattern': 'Enter a payment details reference of up to 40 characters that includes {creator} and {nnn}.' };
   /* ---- Creator payments sheet (2026-11-09) ----------------------------------
@@ -1983,11 +1984,12 @@
   /* Reference prefixes: each an `id_formats` row; one issued keeps its own. */
   var HEAD_KINDS = ['portal', 'hr', 'quote', 'client', 'supplier', 'client_letter', 'supplier_letter', 'service_agreement', 'hr_offer', 'hr_contract', 'perf_review'];
   var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs',
-    client_letter: 'Client letters', supplier_letter: 'Supplier letters', service_agreement: 'Service agreements',
-    hr_offer: 'Offers', hr_contract: 'Contracts', perf_review: 'Performance reviews' };
+    client_letter: 'Client Letters', supplier_letter: 'Supplier Letters', service_agreement: 'Service Agreements',
+    hr_offer: 'Employment Offers', hr_contract: 'Employment Contracts', perf_review: 'Performance reviews' };
   /* The group a prefix is drawn under in the sheet; a letter's may hold one
      slash (AD/SCA), every other is capitals alone. */
-  var HEAD_GROUP = { client_letter: 'Letters', hr_offer: 'HR documents' };
+  var HEAD_GROUP = { client_letter: 'Letters and agreements', hr_offer: 'HR documents' };
+  var HEAD_HALF = { hr_offer: 1, hr_contract: 1, perf_review: 1 };
   var SLASH_KINDS = { client_letter: 1, supplier_letter: 1, service_agreement: 1 };
   function prefixOk(k, p) { return (SLASH_KINDS[k] ? /^[A-Z]{1,6}(\/[A-Z]{1,6})?$/ : /^[A-Z]{1,6}$/).test(p); }
   function headsWord(h) {
@@ -2009,7 +2011,7 @@
       window.ADspaceConfirm.ask({
         title: 'Reference prefixes', go: 'Save', wait: true,
         fields: HEAD_KINDS.map(function (k) {
-          return { name: k, label: HEAD_LABEL[k], head: HEAD_GROUP[k], third: true, value: by[k].prefix || '', required: true };
+          return { name: k, label: HEAD_LABEL[k], head: HEAD_GROUP[k], third: !HEAD_HALF[k], half: Boolean(HEAD_HALF[k]), value: by[k].prefix || '', required: true };
         }),
         /* One Next: preview, as every numbering sheet's. */
         preview: function (get) {

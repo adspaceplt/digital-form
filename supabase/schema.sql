@@ -110435,8 +110435,8 @@ begin
     when 'doc_internal' then 'Internal forms' when 'doc_standard' then 'Standard documents' when 'payment' then 'Payment reference' when 'asset' then 'Asset reference' when 'damage' then 'Damage report reference'
     when 'portal' then 'Portal references' when 'hr' then 'HR references' when 'quote' then 'Quotation references'
     when 'client' then 'Client IDs' when 'supplier' then 'Supplier IDs'
-    when 'client_letter' then 'Client letters' when 'supplier_letter' then 'Supplier letters' when 'service_agreement' then 'Service agreements'
-    when 'hr_offer' then 'Employment offers' when 'hr_contract' then 'Employment contracts' when 'perf_review' then 'Performance reviews' else 'Job reference' end;
+    when 'client_letter' then 'Client Letters' when 'supplier_letter' then 'Supplier Letters' when 'service_agreement' then 'Service Agreements'
+    when 'hr_offer' then 'Employment Offers' when 'hr_contract' then 'Employment Contracts' when 'perf_review' then 'Performance reviews' else 'Job reference' end;
   if p_kind = 'job' then
     if length(v_t) > 40 or position('{creator}' in v_t) = 0 or position('{campaign}' in v_t) = 0 then
       return jsonb_build_object('error', 'bad-pattern');
