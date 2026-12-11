@@ -197,13 +197,14 @@
   function isHr(t) { return Boolean(t) && (t.family === 'hr' || t.use_section === 'register.hr'); }
   /* A template upgrading a document type keeps the type's reference
      (LETTERS ON TEMPLATES, 2026-12-05), spelled with what is known: a
-     client letter ACL/{Client ID}/{YYMMDD}{NN}, an HR letter
-     {HR head}/{Employee ID}/{code}{YYMM} (ADHR/…). */
+     client letter {client letter prefix}/{Client ID}/{YYMMDD}{NN}, an HR
+     letter {HR head}/{Employee ID}/{code}{YYMM}; each prefix as Settings
+     holds it (Reference prefixes). */
   function typeRef(t, code, iso) {
     var d = String(iso || '').replace(/-/g, '').slice(2);
     var ymd = d.length === 6 ? d : '{YYMMDD}', ym = d.length === 6 ? d.slice(0, 4) : '{YYMM}';
     if (t.family === 'hr') return (st.heads || {}).hr + '/' + (code || '{Employee ID}') + '/' + (t.type_code || 'GL') + ym;
-    return 'ACL/' + (code || '{Client ID}') + '/' + ymd + '{NN}';
+    return (st.heads || {}).client_letter + '/' + (code || '{Client ID}') + '/' + ymd + '{NN}';
   }
   /* A template's PDF from words and values: the same snapshot a document
      holds, drawn by js/letters.js. */
