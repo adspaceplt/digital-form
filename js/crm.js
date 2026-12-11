@@ -8138,6 +8138,10 @@
     if (typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v))) return String(Number(v));
     return JSON.stringify(v);
   }
+  /* A block's words as printed: its fields filled from the profile and the
+     settings (`shown`); a database before RATE CARD FIELDS answers the
+     words alone. */
+  function wordsShown(b) { return b.shown != null ? b.shown : b.value; }
   /* Each named as Settings names it (QR, 2026-12-09: a saved setting reads the same everywhere). */
   var SVC_TERMS = [['sst_pct', AGENCY.tax_label], ['term_1_3', 'Under 3 months'], ['term_4_5', '3 to 5 months'], ['term_6_11', '6 to 11 months'],
     ['term_12_23', '12 to 17 months'], ['term_18_23', '18 to 23 months'], ['term_24', '24 months']];
@@ -8182,9 +8186,11 @@
     });
     out.gone = Object.keys(was).length; out.n += out.gone;
     out.goneNames = Object.keys(was).map(function (k) { return was[k].name || k; });
+    /* The words as the card prints them, each field filled (RATE CARD
+       FIELDS, 2026-12-11); a shared line counts in the blocks that include it. */
     var said = live.snapshot.text || {};
     (svcText || []).forEach(function (b) {
-      if (canon(b.value) !== canon(said[b.key])) { out.words[b.key] = 'Changed'; out.n++; }
+      if (!b.shared && canon(wordsShown(b)) !== canon(said[b.key])) { out.words[b.key] = 'Changed'; out.n++; }
     });
     return out;
   }
@@ -8371,7 +8377,7 @@
     row.className = 'svc-row cat-row rcw-row';
     /* The label's column list and the row's pipes are how the card
        stores a table; the row reads them as words (ux-audit SVC-6). */
-    var first = String(b.value || '').split('\n')[0].split(/\s*\|\s*/).join(' · ');
+    var first = String(wordsShown(b) || '').split('\n')[0].split(/\s*\|\s*/).join(' · ');
     var named = String(b.label || '').replace(/\s*\([^)]*\|[^)]*\)\s*$/, '');
     row.innerHTML = '<span class="svc-name"><b>' + esc(named) + (d.words[b.key] ? ' <span class="chip">' + d.words[b.key] + '</span>' : '') + '</b>' +
       '<small>' + (first ? esc(first) : '<span class="muted">Not set</span>') + '</small></span>' +
@@ -8540,9 +8546,13 @@
       btn.disabled = false;
       var no = r.error ? (/function|schema cache/i.test(r.error.message) ? 'This feature is not available yet. Please contact an admin.' : r.error.message)
         : r.data && r.data.error ? (r.data.error === 'denied' ? 'You do not have permission to change the Rate Card wording. Please ask an admin.'
-          : r.data.error === 'too-long' ? 'Shorten the wording.' : 'Not saved.') : '';
+          : r.data.error === 'too-long' ? 'Shorten the wording.'
+          : r.data.error === 'unknown-field' ? window.ADspaceWords.line.unknownField(r.data.field, r.data.fields) : 'Not saved.') : '';
       if (no) { msg('rcwMsg', no, 'err'); return; }
-      b.value = v;
+      /* Every block as it now reads: a shared line changes the blocks that
+         include it (RATE CARD FIELDS, 2026-12-11). */
+      if (r.data && Array.isArray(r.data.blocks)) svcText = r.data.blocks;
+      else { b.value = v; b.shown = null; }
       if (window.ADspaceSheet) window.ADspaceSheet.clean();
       diffNow = svcDiff();
       backToWords('Saved.');
