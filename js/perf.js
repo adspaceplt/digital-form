@@ -1571,7 +1571,7 @@
   function historyItems(r) {
     return inOrder(r.events || []).slice(0, 20).map(function (e) {
       var why = e.kind === 'scored' ? savedWord(e.detail) : e.kind === 'breach_edited' ? editWord(e.detail)
-        : e.kind === 'breach_deleted' && e.detail ? ': ' + [e.detail.what, e.detail.withdrawn_for && 'withdrawn: ' + e.detail.withdrawn_for].filter(Boolean).join(', ')
+        : e.kind === 'breach_deleted' && e.detail ? ': ' + [e.detail.what, e.detail.withdrawn_for && 'Reason for withdrawal: ' + e.detail.withdrawn_for].filter(Boolean).join('. ')
         : e.detail && e.detail.reason ? ': ' + e.detail.reason : '';
       var word = e.kind === 'scored' && firstSave(e.detail) ? 'Scores entered' : EVENT_WORD[e.kind] || e.kind;
       /* A month settled by itself when its queries closed (2026-10-07). */
@@ -2053,7 +2053,7 @@
         if (btn && btn.focus) btn.focus();
         window.ADspaceConfirm.ask({
           title: 'Delete this issue?',
-          body: 'The issue will be deleted. The history keeps its description and the reason it was withdrawn. It cannot be restored.',
+          body: 'The issue will be deleted. The history keeps its description and the reason it was withdrawn. This cannot be undone.',
           go: 'Delete', tone: 'danger'
         }, function () {
           call('perf_breach_delete', { p_token: token, p_breach: id }, function (d) {
