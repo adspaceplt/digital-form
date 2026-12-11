@@ -86,6 +86,12 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
     `schemafns.before()` (the file before the compaction, frozen in
     `tests/fixtures/`), never compared with the schema (2026-11-29, audit
     finding 14).
+  - A suite replaying an older migration over today's schema makes the
+    tables a later release dropped through `schemafns.retiredTables` (a new
+    drop file joins its list in the push that drops) and the old settings
+    tables through `schemafns.retiredSettings`, never a copy of its own;
+    a stub table the schema reads (`auth.sessions`) joins every suite's stub
+    that loads the whole schema (2026-12-11).
   - A function body is parsed only where a suite makes it with bodies
     checked: `auditfix` loads the whole schema as the live database does and
     fails a syntax error or a function the schema makes that never got
