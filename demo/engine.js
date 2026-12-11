@@ -1069,7 +1069,8 @@
       snapshot: JSON.parse(JSON.stringify({
         services: DB.services.slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0) || String(a.slug).localeCompare(b.slug); })
           .map(function (x) { var o = {}; rcKeep.forEach(function (k) { o[k] = x[k] === undefined ? null : x[k]; }); return o; }),
-        text: rateCardText(),
+
+        text: null,
         settings: { sst_pct: 8, term_1_3: 25, term_4_5: 15, term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10 } })) });
   }
 
@@ -19969,6 +19970,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (/^rate_card_/.test(name)) {
       var rcOk = function (d) { persist(); return Promise.resolve({ data: d, error: null }); };
+      (DB.rate_card_versions || []).forEach(function (v) { if (v.snapshot && v.snapshot.text == null) v.snapshot.text = rateCardText(); });
       var rcRef = window.__refuseRpc && window.__refuseRpc[name];
       if (rcRef) return Promise.resolve({ data: null, error: { message: rcRef } });
       var rcMe = opsMe();

@@ -21,7 +21,7 @@
 --   * `rate_card_text.shared`: a block other blocks include by its field, its
 --     key's words (`account_management` is `{account management}`). The line
 --     the three What's Included blocks share (Social Media Accounts, Without
---     Ads, With Ads) becomes the block `account_management` (Shared lines),
+--     Ads, With Ads) becomes the block `account_management` (Shared wording),
 --     its words copied from them, and each of the three takes the field in
 --     its place.
 --   * `rate_card_values(p_lines)`: the card's fields and their values today:
@@ -121,7 +121,7 @@ begin
              group by l having count(distinct t.key) = 3) x;
     if v_n = 1 then
       insert into public.rate_card_text (key, label, page, position, shared)
-      values ('account_management', 'Account management line', 'Shared lines', 9, true);
+      values ('account_management', 'Account management', 'Shared wording', 9, true);
       insert into public.templates (key, kind, language, version, subject, body, status, effective_from, published_at)
       values ('ratecard.account_management', 'rate-card', 'en', 1, '', v_line, 'live', v_today, now())
       on conflict do nothing;
@@ -284,7 +284,7 @@ declare
     'portal_domain', 'Portal address', 'link_domain', 'Short links', 'link_hosts_more', 'Previous short link domains', 'short_domain', 'File access domain',
     'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
     'service_terms_url', 'Service Terms address', 'privacy_url', 'Privacy Policy address',
-    'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordicon, dark mode',
+    'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordmark, dark mode',
     'facebook_icon_url', 'Facebook icon', 'facebook_icon_light_url', 'Facebook icon, dark mode',
     'instagram_icon_url', 'Instagram icon', 'instagram_icon_light_url', 'Instagram icon, dark mode',
     'linkedin_icon_url', 'LinkedIn icon', 'linkedin_icon_light_url', 'LinkedIn icon, dark mode',
