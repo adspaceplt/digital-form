@@ -181,7 +181,8 @@
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('prefixes');
         var h = seeHeads(r.data);
-        return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote, 'Client ' + h.client, 'Supplier ' + h.supplier]) : '';
+        return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote, 'Client ' + h.client, 'Supplier ' + h.supplier,
+          'Letters ' + [h.client_letter, h.supplier_letter, h.service_agreement].filter(Boolean).join(', ')]) : '';
       });
     },
     /* Request and quotation numbers: the next request's shape, as the
@@ -1847,7 +1848,7 @@
     return f.prefix + n;
   }
   var IDS_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-separator': 'Choose a separator.',
-    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'prefix-taken': 'This prefix is already in use. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
+    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'bad-letter-prefix': 'Enter 1 to 6 capital letters, or two such parts joined by a slash.','prefix-taken': 'This prefix is already in use. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
     'bad-next': 'Enter a next number of 1 or more.', 'bad-pattern': 'Enter a job reference of up to 40 characters that includes {creator} and {campaign}.',
     'bad-request-pattern': 'Enter a payment details reference of up to 40 characters that includes {creator} and {nnn}.' };
   /* ---- Creator payments sheet (2026-11-09) ----------------------------------
@@ -1980,17 +1981,27 @@
     }).catch(function () { rowSay('quoteno')('Could not load. Refresh the page.', 'err'); });
   }
   /* Reference prefixes: each an `id_formats` row; one issued keeps its own. */
-  var HEAD_KINDS = ['portal', 'hr', 'quote', 'client', 'supplier'];
-  var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs' };
+  var HEAD_KINDS = ['portal', 'hr', 'quote', 'client', 'supplier', 'client_letter', 'supplier_letter', 'service_agreement', 'hr_offer', 'hr_contract', 'perf_review'];
+  var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs',
+    client_letter: 'Client letters', supplier_letter: 'Supplier letters', service_agreement: 'Service agreements',
+    hr_offer: 'Employment offers', hr_contract: 'Employment contracts', perf_review: 'Performance reviews' };
+  /* The group a prefix is drawn under in the sheet; a letter's may hold one
+     slash (AD/SCA), every other is capitals alone. */
+  var HEAD_GROUP = { client_letter: 'Letters', hr_offer: 'HR documents' };
+  var SLASH_KINDS = { client_letter: 1, supplier_letter: 1, service_agreement: 1 };
+  function prefixOk(k, p) { return (SLASH_KINDS[k] ? /^[A-Z]{1,6}(\/[A-Z]{1,6})?$/ : /^[A-Z]{1,6}$/).test(p); }
   function headsWord(h) {
-    var t = window.ADspaceClock.today(), ym = String(t).slice(2, 4) + String(t).slice(5, 7);
-    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001 · ' + h.client + '001 · ' + h.supplier + '001'];
+    var t = window.ADspaceClock.today(), ym = String(t).slice(2, 4) + String(t).slice(5, 7), ymd = ym + String(t).slice(8, 10);
+    return [h.portal + '/' + h.quote + ym + '-A01 · ' + h.portal + '/REQ' + ym + '-BCD · ' + h.client + '001 · ' + h.supplier + '001',
+      h.client_letter + '/' + h.client + '001/' + ymd + '01 · ' + h.supplier_letter + '/' + h.supplier + '001/' + ymd + '01 · ' +
+        h.service_agreement + '/' + h.supplier + '001/' + ym + '01',
+      h.hr + '/' + h.hr_offer + ym + '001 · ' + h.hr + '/' + h.hr_contract + ym + '001 · ' + h.hr + '/{Staff ID}/' + h.perf_review + ym];
   }
   function openPrefixes() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
-      if (r.error || !by.portal || !by.hr || !by.quote || !by.client || !by.supplier) {
+      if (r.error || HEAD_KINDS.some(function (k) { return !by[k]; })) {
         rowSay('prefixes')(r.error && /function|schema cache/i.test(r.error.message) || !by.portal ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
         return;
       }
@@ -1998,19 +2009,20 @@
       window.ADspaceConfirm.ask({
         title: 'Reference prefixes', go: 'Save', wait: true,
         fields: HEAD_KINDS.map(function (k) {
-          return { name: k, label: HEAD_LABEL[k], third: true, value: by[k].prefix || '', required: true };
+          return { name: k, label: HEAD_LABEL[k], head: HEAD_GROUP[k], third: true, value: by[k].prefix || '', required: true };
         }),
         /* One Next: preview, as every numbering sheet's. */
         preview: function (get) {
           var h = {};
           HEAD_KINDS.forEach(function (k) {
             var p = String(get(k).value || '').trim().toUpperCase();
-            h[k] = /^[A-Z]{1,6}$/.test(p) ? p : by[k].prefix;
+            h[k] = prefixOk(k, p) ? p : by[k].prefix;
           });
           return ['Next:'].concat(headsWord(h));
         },
         check: function (v) {
-          return HEAD_KINDS.some(function (k) { return !/^[A-Za-z]{1,6}$/.test(String(v[k] || '').trim()); }) ? IDS_SAID['bad-prefix'] : '';
+          var bad = HEAD_KINDS.filter(function (k) { return !prefixOk(k, String(v[k] || '').trim().toUpperCase()); })[0];
+          return bad ? (SLASH_KINDS[bad] ? IDS_SAID['bad-letter-prefix'] : IDS_SAID['bad-prefix']) : '';
         }
       }, function (v) {
         var steps = HEAD_KINDS.filter(function (k) { return String(v[k]).trim().toUpperCase() !== by[k].prefix; });
@@ -2021,7 +2033,7 @@
             p_next: Number(by[k].next) || 1, p_pattern: null }).then(function (r2) {
             if (r2.error) return /function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.';
             var d = r2.data || {};
-            if (d.error) return IDS_SAID[d.error] || 'Not saved. Please try again.';
+            if (d.error) return IDS_SAID[d.error === 'bad-prefix' && SLASH_KINDS[k] ? 'bad-letter-prefix' : d.error] || 'Not saved. Please try again.';
             return one(i + 1);
           });
         }
