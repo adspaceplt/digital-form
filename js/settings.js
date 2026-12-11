@@ -1989,7 +1989,7 @@
   /* The group a prefix is drawn under in the sheet; a letter's may hold one
      slash (AD/SCA), every other is capitals alone. */
   var HEAD_GROUP = { client_letter: 'Letters and agreements', hr_offer: 'HR documents' };
-  var HEAD_HALF = { hr_offer: 1, hr_contract: 1, perf_review: 1 };
+  var HEAD_HALF = { hr_offer: 1, hr_contract: 1 }, HEAD_FULL = { perf_review: 1 };
   var SLASH_KINDS = { client_letter: 1, supplier_letter: 1, service_agreement: 1 };
   function prefixOk(k, p) { return (SLASH_KINDS[k] ? /^[A-Z]{1,6}(\/[A-Z]{1,6})?$/ : /^[A-Z]{1,6}$/).test(p); }
   function headsWord(h) {
@@ -2011,7 +2011,7 @@
       window.ADspaceConfirm.ask({
         title: 'Reference prefixes', go: 'Save', wait: true,
         fields: HEAD_KINDS.map(function (k) {
-          return { name: k, label: HEAD_LABEL[k], head: HEAD_GROUP[k], third: !HEAD_HALF[k], half: Boolean(HEAD_HALF[k]), value: by[k].prefix || '', required: true };
+          return { name: k, label: HEAD_LABEL[k], head: HEAD_GROUP[k], third: !HEAD_HALF[k] && !HEAD_FULL[k], half: Boolean(HEAD_HALF[k]), value: by[k].prefix || '', required: true };
         }),
         /* One Next: preview, as every numbering sheet's. */
         preview: function (get) {
