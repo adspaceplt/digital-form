@@ -1984,7 +1984,7 @@
   var HEAD_KINDS = ['portal', 'hr', 'quote', 'client', 'supplier', 'client_letter', 'supplier_letter', 'service_agreement', 'hr_offer', 'hr_contract', 'perf_review'];
   var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs',
     client_letter: 'Client letters', supplier_letter: 'Supplier letters', service_agreement: 'Service agreements',
-    hr_offer: 'Employment offers', hr_contract: 'Employment contracts', perf_review: 'Performance reviews' };
+    hr_offer: 'Offers', hr_contract: 'Contracts', perf_review: 'Performance reviews' };
   /* The group a prefix is drawn under in the sheet; a letter's may hold one
      slash (AD/SCA), every other is capitals alone. */
   var HEAD_GROUP = { client_letter: 'Letters', hr_offer: 'HR documents' };
@@ -2018,7 +2018,8 @@
             var p = String(get(k).value || '').trim().toUpperCase();
             h[k] = prefixOk(k, p) ? p : by[k].prefix;
           });
-          return ['Next:'].concat(headsWord(h));
+          var lines = headsWord(h);
+          return ['Next:', lines[0], lines.slice(1).join(' · ')];
         },
         check: function (v) {
           var bad = HEAD_KINDS.filter(function (k) { return !prefixOk(k, String(v[k] || '').trim().toUpperCase()); })[0];
