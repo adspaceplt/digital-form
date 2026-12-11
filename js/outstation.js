@@ -547,8 +547,8 @@
     var can = mayRemove(trip, x);
     var facts = [['Taken', C.date(p.taken_at) + ', ' + C.clock(p.taken_at)],
       ['Accuracy', p.accuracy_m != null ? Math.round(Number(p.accuracy_m)) + ' m' : 'Not available']]
-      .concat(p.lat != null ? [['Location', coords(p.lat, p.lng)]] : [])
-      .concat(trip.ref ? [['Trip', trip.ref]] : [])
+      .concat(p.lat != null ? [['Coordinates', coords(p.lat, p.lng)]] : [])
+      .concat(trip.ref ? [['Trip number', trip.ref]] : [])
       .concat(s.address ? [['Address', s.address + (zoneSaid(s) ? '' : ' · ' + ZONE[s.zone])]] : [])
       .concat(p.removed_at ? [['Removed', (p.removed_by || 'Former colleague') + ' · ' + C.date(p.removed_at) + ', ' + C.clock(p.removed_at)]] : []);
     viewer.innerHTML = '<div class="sheet-card formsheet ost-viewer" role="dialog" aria-modal="true" aria-labelledby="ostPhotoH" data-narrow="560">' +

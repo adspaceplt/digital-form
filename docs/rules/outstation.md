@@ -107,7 +107,7 @@ Form"; claims are release 2. One place per fact, as CLAUDE.md §0.
   four seconds, and the photo is stamped and saved without it. Only the
   stamped file is kept. A photo taken before the stamp (`STAMP_FROM`, 11 Dec
   2026) reads the same details as a caption under it in the sheet; the
-  sheet's facts add Location and Trip.
+  sheet's facts add Coordinates and Trip number.
 - The next stop and check-out wait for a photo at the stop in hand
   (`no-photo`).
 - A client stop, once left, files a visit on the client's Calls and visits
