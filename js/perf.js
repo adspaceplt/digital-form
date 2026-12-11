@@ -255,6 +255,7 @@
     'what-needed': 'Enter a description.',
     'withdrawn': 'This issue has been withdrawn. Restore it to edit it.',
     'issue-not-found': 'This issue no longer exists. Refresh the page.',
+    'not-withdrawn': 'Withdraw this issue before you delete it.',
     'reason-needed': 'Enter a reason.',
     'cannot-return': 'Only a shared month with no query can go back to draft.',
     'open-dispute': 'Answer the query first.',
@@ -1336,12 +1337,14 @@
       var voiding = st.editing === 'void:' + b.id;
       /* Edit and Withdraw, or Restore on one withdrawn, are the issue's acts:
          its ⋯ on the title line, after the points (the menu standard). */
-      var items = off ? [['data-brestore', 'Restore', 1]] : [['data-bedit', 'Edit', 1], ['data-void', 'Withdraw', 5]];
+      /* Withdraw, then Delete (QR, 2026-12-11), at Manage alone. */
+      var items = off ? [['data-brestore', 'Restore', 1]].concat(may('team.performance', 'manage') ? [['data-bdelete', 'Delete', 6, ' is-danger']] : [])
+        : [['data-bedit', 'Edit', 1], ['data-void', 'Withdraw', 5]];
       var act = draft && !voiding ? '<span class="team-act perf-breach-act">' +
         '<button class="kmenu-btn" data-a="bmenu" type="button" aria-label="More actions" aria-expanded="false">' +
         window.ADspaceIcons.glyph('more') + '</button>' +
         '<div class="kmenu" data-menu hidden>' + items.map(function (x) {
-          return '<button class="kmenu-item" data-g="' + x[2] + '" ' + x[0] + '="' + esc(b.id) + '" type="button" role="menuitem">' + x[1] + '</button>';
+          return '<button class="kmenu-item' + (x[3] || '') + '" data-g="' + x[2] + '" ' + x[0] + '="' + esc(b.id) + '" type="button" role="menuitem">' + x[1] + '</button>';
         }).join('') + '</div></span>' : '';
       var mark = off ? '<span class="chip is-off">Withdrawn</span>' : '<span class="perf-breach-pts">' + esc(num(b.deduction)) + '</span>';
       return '<div class="perf-breach' + (off ? ' is-off' : '') + '" data-breach="' + esc(b.id) + '">' +
@@ -1500,7 +1503,7 @@
   var EVENT_WORD = { started: 'Started', scored: 'Saved', released: 'Shared', returned: 'Reverted to draft',
     disputed: 'Query raised', decided: 'Query answered', acknowledged: 'Acknowledged', finalised: 'Finalised',
     reopened: 'Reopened', breach_logged: 'Issue added', breach_voided: 'Issue withdrawn',
-    breach_edited: 'Issue edited', breach_restored: 'Issue restored', printed: 'Downloaded', profile: 'Profile changed',
+    breach_edited: 'Issue edited', breach_restored: 'Issue restored', breach_deleted: 'Issue deleted', printed: 'Downloaded', profile: 'Profile changed',
     opened: 'Opened', 'self.saved': 'Self-rating saved' };
   /* What a save changed, named (the user, 2026-09-26: "scores saved should
      show which score"): each scorecard and rate from and to, then the notes
@@ -1568,6 +1571,7 @@
   function historyItems(r) {
     return inOrder(r.events || []).slice(0, 20).map(function (e) {
       var why = e.kind === 'scored' ? savedWord(e.detail) : e.kind === 'breach_edited' ? editWord(e.detail)
+        : e.kind === 'breach_deleted' && e.detail ? ': ' + [e.detail.what, e.detail.withdrawn_for && 'withdrawn: ' + e.detail.withdrawn_for].filter(Boolean).join(', ')
         : e.detail && e.detail.reason ? ': ' + e.detail.reason : '';
       var word = e.kind === 'scored' && firstSave(e.detail) ? 'Scores entered' : EVENT_WORD[e.kind] || e.kind;
       /* A month settled by itself when its queries closed (2026-10-07). */
@@ -2039,6 +2043,25 @@
         shutBreachMenus();
         var id = b.getAttribute('data-bedit');
         readIssueClients(function () { st.editing = 'bedit:' + id; paintSheet(); var f = $('pvBWhat'); if (f) f.focus(); });
+      });
+    });
+    Array.prototype.forEach.call($('pvBody').querySelectorAll('[data-bdelete]'), function (b) {
+      b.addEventListener('click', function () {
+        shutBreachMenus();
+        var id = b.getAttribute('data-bdelete');
+        var btn = b.closest('.perf-breach') && b.closest('.perf-breach').querySelector('[data-a="bmenu"]');
+        if (btn && btn.focus) btn.focus();
+        window.ADspaceConfirm.ask({
+          title: 'Delete this issue?',
+          body: 'The issue will be deleted. The history keeps its description and the reason it was withdrawn. It cannot be restored.',
+          go: 'Delete', tone: 'danger'
+        }, function () {
+          call('perf_breach_delete', { p_token: token, p_breach: id }, function (d) {
+            if (d.error) { msg('pvMsg', said(issueErr(d)), 'err'); return; }
+            st.editing = null; sheetDirty = true;
+            reread(function () { msg('pvMsg', 'Deleted.', 'ok'); });
+          });
+        });
       });
     });
     Array.prototype.forEach.call($('pvBody').querySelectorAll('[data-brestore]'), function (b) {

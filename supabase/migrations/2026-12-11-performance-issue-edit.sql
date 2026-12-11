@@ -16,11 +16,18 @@
 --     and to; a save that changes nothing files nothing.
 --   * `perf_breach_restore(p_token, p_breach)`: a withdrawn issue of a
 --     draft month counted again, filed `breach_restored`.
+--   * `perf_breach_delete(p_token, p_breach)` (QR, 2026-12-11: Withdraw
+--     then Delete, as Void then Delete for a document): Performance at
+--     Manage and a live unlock, never one's own review, a draft month
+--     alone, a withdrawn issue alone (`not-withdrawn`). Files
+--     `breach_deleted` keeping the description, level and the reason it
+--     was withdrawn; a query naming it keeps its words (`perf_disputes`'
+--     key is on delete set null).
 --   * `perf_breaches_vic` restated: a client corrected by an edit stamps the
 --     issue's VIC mark from that client; any other change still refuses
 --     `vic-stamped`.
 --   * `perf_breaches_json` restated: answers `rev`.
---   * `perf_breaches_live`: an issue added, edited, withdrawn or restored
+--   * `perf_breaches_live`: an issue added, edited, withdrawn, restored or deleted
 --     pings its review's private channel as `perf_reviews_live` does (no
 --     fields, the review's status and rev, who), so every reviewer with the
 --     month open draws it within about 2 seconds. Before, only a change to
@@ -35,6 +42,7 @@
 --   drop function if exists public.perf_breaches_live();
 --   drop function if exists public.perf_breach_edit(text, uuid, jsonb, integer);
 --   drop function if exists public.perf_breach_restore(text, uuid);
+--   drop function if exists public.perf_breach_delete(text, uuid);
 --   then `perf_breaches_vic` as VIC PERFORMANCE (2026-10-15-vic-performance.sql)
 --   left it and `perf_breaches_json` as BREACH POINTS ADDED AS NUMBERS left
 --   it; the `rev` column may stay unread.
@@ -195,22 +203,51 @@ end $$;
 revoke all on function public.perf_breach_restore(text, uuid) from public, anon, authenticated;
 grant execute on function public.perf_breach_restore(text, uuid) to authenticated;
 
-/* An issue added, edited, withdrawn or restored pings its review's channel
+/* Withdraw, then Delete: a withdrawn issue of a draft month goes for good,
+   its words kept in the month's history. */
+create or replace function public.perf_breach_delete(p_token text, p_breach uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_err text; v_me public.team_members; v_b public.perf_breaches; v_st text;
+begin
+  v_err := public.perf_check(p_token, 'manage');
+  if v_err is not null then return jsonb_build_object('error', v_err); end if;
+  v_me := public.ops_me();
+  select * into v_b from public.perf_breaches where id = p_breach for update;
+  if v_b.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_b.team_member_id = v_me.id then return jsonb_build_object('error', 'own-review'); end if;
+  if v_b.voided_at is null then return jsonb_build_object('error', 'not-withdrawn'); end if;
+  select status into v_st from public.perf_reviews where team_member_id = v_b.team_member_id and period = v_b.period;
+  if v_st is not null and v_st <> 'draft' then
+    return jsonb_build_object('error', 'month-released', 'month', public.perf_month_word(v_b.period));
+  end if;
+  perform public.perf_log((select id from public.perf_reviews where team_member_id = v_b.team_member_id and period = v_b.period),
+    v_b.team_member_id, 'breach_deleted', jsonb_build_object('breach', v_b.id, 'what', v_b.what, 'severity', v_b.severity,
+      'withdrawn_for', v_b.void_reason));
+  delete from public.perf_breaches where id = v_b.id;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.perf_breach_delete(text, uuid) from public, anon, authenticated;
+grant execute on function public.perf_breach_delete(text, uuid) to authenticated;
+
+/* An issue added, edited, withdrawn, restored or deleted pings its review's channel
    as a change to the review does: no field and no value, the review's
    status and rev, who. A failed ping never fails the write. */
 create or replace function public.perf_breaches_live()
 returns trigger
 language plpgsql security definer set search_path = public as $$
-declare v_r public.perf_reviews; v_me public.team_members;
+declare
+  v_b public.perf_breaches := case when tg_op = 'DELETE' then old else new end;
+  v_r public.perf_reviews; v_me public.team_members;
 begin
   if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is null then return null; end if;
-  select * into v_r from public.perf_reviews where team_member_id = new.team_member_id and period = new.period;
+  select * into v_r from public.perf_reviews where team_member_id = v_b.team_member_id and period = v_b.period;
   v_me := public.ops_me();
   begin
     execute 'select realtime.send($1, $2, $3, true)'
       using jsonb_build_object('fields', '[]'::jsonb, 'issues', true, 'status', v_r.status, 'rev', v_r.rev,
                                'by', v_me.name, 'by_id', v_me.id),
-            'changed', 'perf:' || new.team_member_id::text || ':' || to_char(new.period, 'YYYY-MM');
+            'changed', 'perf:' || v_b.team_member_id::text || ':' || to_char(v_b.period, 'YYYY-MM');
   exception when others then
     null;
   end;
@@ -218,7 +255,7 @@ begin
 end $$;
 revoke all on function public.perf_breaches_live() from public, anon, authenticated;
 drop trigger if exists perf_breaches_live on public.perf_breaches;
-create trigger perf_breaches_live after insert or update on public.perf_breaches
+create trigger perf_breaches_live after insert or update or delete on public.perf_breaches
   for each row execute function public.perf_breaches_live();
 
 -- END OF PERFORMANCE ISSUES EDITED AND RESTORED ------------------------------

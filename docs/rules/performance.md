@@ -32,7 +32,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `perf_breach_edit`, `rev` refusing `stale`, filed `breach_edited` field
   by field) and Withdraw; a withdrawn issue stays on management's list,
   faded, Withdrawn with its reason, its points not counted, its ⋯ holding
-  Restore (`perf_breach_restore`); never Delete. Every issue write pings
+  Restore (`perf_breach_restore`) and, at Manage, Delete (Withdraw then
+  Delete, asked first; `perf_breach_delete` refuses `not-withdrawn`, files
+  `breach_deleted` with the description, level and reason). Every issue write pings
   the review's channel (`perf_breaches_live`)
   (`2026-12-11-performance-issue-edit.sql`).
 - A member sees nothing of a month, breaches included, until it is released.
