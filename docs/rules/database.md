@@ -221,3 +221,4 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   sides, as the page draws it: a null against `''` is no change by
   someone else (`agency_profile_set`; `agencysql`).
 - A table or column is retired only once nothing reads it: every function's last definition, every view and policy, and every scheduled job's command (`cron.job`, its schedule in a `do` block, not a function) are searched, live and in the schema (2026-12-11: r18 step 3's function scan missed `creator-mail-drain`, which read `creator_emails` every five minutes; `tests/emaillogreadersql.js`).
+- A list a function answers is ordered to a unique key (`created_at desc, id`): rows written in one moment otherwise come out in storage order, which a restatement or a rewrite of the table changes (2026-12-11: r18 step 3 was applied and rolled back when `creator_pay_list` answered a booking's two emails the other way round; `tests/emaillogreadersql.js`).
